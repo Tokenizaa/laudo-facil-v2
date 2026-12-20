@@ -101,7 +101,8 @@ async function fetchJsonWithTimeout(
 
 function classifyCatalogDatasetNature(title: string, notes: string): RawMarketListing['dataNature'] {
   const txt = normalizeText(`${title} ${notes}`);
-  if (/(itbi|transacao|transmissao imobiliaria|escritura)/.test(txt)) return 'cadastro_imobiliario';
+  // A catalog entry describing ITBI is metadata, not an individual recorded transaction.
+  if (/(itbi|transacao|transmissao imobiliaria|escritura)/.test(txt)) return 'outra_referencia';
   if (/(iptu|valor venal|planta generica|cadastro imobiliario|cadastro tecnico)/.test(txt)) {
     return 'cadastro_imobiliario';
   }
@@ -166,7 +167,6 @@ async function queryCkanCatalogDiscovery(
         title: title.slice(0, 220),
         description: notes.slice(0, 600) || 'Conjunto de dados público descoberto em catálogo oficial aberto.',
         propertyCategory: criteria.propertyCategory,
-        transactionType: 'transacao',
         dataNature,
         usageTerms: d.license_title || 'Licença pública do portal oficial (verificar termos na fonte).',
         confidenceLevel: 'informativa',
