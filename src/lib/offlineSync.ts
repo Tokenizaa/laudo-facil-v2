@@ -81,7 +81,10 @@ export async function enqueueOfflineItem(
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).put(fullItem);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      window.dispatchEvent(new CustomEvent('basetecnica:offline-queue-updated'));
+      resolve();
+    };
     tx.onerror = () => reject(tx.error ?? new Error('Falha ao gravar item na fila offline (IndexedDB).'));
     tx.onabort = () => reject(tx.error ?? new Error('Transação IndexedDB abortada ao gravar fila offline.'));
   });
