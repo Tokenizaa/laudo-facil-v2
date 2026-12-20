@@ -12,6 +12,7 @@ import {
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService';
 import {
   executeMarketSearch,
+  executeMarketSearch,
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
   startBackgroundMarketSearch,
@@ -389,24 +390,18 @@ export async function createApp() {
           ? body.triggerReason
           : 'cadastro_inicial';
 
-      const job = startBackgroundMarketSearch({
-        orgId: authCtx.orgId,
+      // Vercel Functions are request-scoped: do not launch fire-and-forget work in process memory.
+      // Complete the bounded research within this request and return its result for client-side Firestore persistence.
+      const startedAtIso = new Date().toISOString();
+      const result = await executeMarketSearch(criteria);
+      const finishedAtIso = new Date().toISOString();
+      res.status(200).json({
+        runId: `prun_${result.searchId}`,
         propertyId,
-        criteria,
-        propertyFingerprint:
-          typeof body.propertyFingerprint === 'string' ? body.propertyFingerprint.slice(0, 64) : undefined,
-        triggerReason,
-        force: body.force === true,
-      });
-
-      res.status(202).json({
-        runId: job.runId,
-        propertyId: job.propertyId,
-        status: job.status,
-        startedAtIso: job.startedAtIso,
-        finishedAtIso: job.finishedAtIso,
-        result: job.result,
-        errorMessage: job.errorMessage,
+        status: result.lifecycleStatus,
+        startedAtIso,
+        finishedAtIso,
+        result,
       });
     } catch (error: unknown) {
       console.error('Erro em /api/market/auto-search:', error);
