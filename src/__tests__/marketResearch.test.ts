@@ -14,6 +14,7 @@ import {
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
   mapPortoAlegreItbiRecord,
+  mapRecifeItbiRecord,
   startBackgroundMarketSearch,
 } from '../server/marketResearch';
 import type { Property } from '../types/domain';
@@ -328,6 +329,45 @@ describe('marketResearch server provider orchestration (free national open data)
       criteria,
     );
     expect(unpaid).toBeNull();
+  });
+
+
+  it('maps Recife ITBI using the published 2026 schema, including coordinates and building attributes', () => {
+    const { criteria } = buildSearchCriteriaFromProperty({
+      ...sampleProperty,
+      city: 'Recife',
+      state: 'PE',
+      neighborhood: 'Boa Viagem',
+      propertyType: 'Apartamento',
+    });
+    const valid = mapRecifeItbiRecord(
+      {
+        valor_avaliacao: '1250000.00',
+        logradouro: 'Avenida Boa Viagem',
+        numero: '500',
+        complemento: 'Apto 1201',
+        bairro: 'Boa Viagem',
+        cidade: 'Recife',
+        uf: 'PE',
+        area_construida: '125.5',
+        area_terreno: '300',
+        ano_construcao: '2018',
+        padrao_acabamento: 'Alto',
+        tipo_imovel: 'Apartamento',
+        data_transacao: '2026-09-15T00:00:00',
+        latitude: '-8.125',
+        longitude: '-34.896',
+      },
+      criteria,
+    );
+    expect(valid).not.toBeNull();
+    expect(valid?.totalPrice).toBe(1250000);
+    expect(valid?.area).toBe(125.5);
+    expect(valid?.latitude).toBe(-8.125);
+    expect(valid?.longitude).toBe(-34.896);
+    expect(valid?.neighborhood).toBe('Boa Viagem');
+    expect(valid?.publishedAt).toBe('2026-09-15T00:00:00');
+    expect(valid?.limitations).toContain('não preço comprovado');
   });
 
   it('separates aggregated/cadastral/catalog references as non-incorporable MarketSamples', () => {
