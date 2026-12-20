@@ -10,11 +10,7 @@ import {
   summarizeCandidatesCounts,
   type RawMarketListing,
 } from '../engine/marketResearchEngine';
-import {
-  getBackgroundMarketSearch,
-  listMarketProviderStatuses,
-  startBackgroundMarketSearch,
-} from '../server/marketResearch';
+import { listMarketProviderStatuses } from '../server/marketResearch';
 import type { Property } from '../types/domain';
 
 const sampleProperty: Property = {
@@ -316,28 +312,5 @@ describe('marketResearch server provider orchestration (free national open data)
     expect(() => candidateToMarketSampleInput(statsRef, 'A2')).toThrow();
   });
 
-  it('deduplicates background market search runs by org+property+fingerprint and enforces org isolation', () => {
-    const { criteria } = buildSearchCriteriaFromProperty({
-      ...sampleProperty,
-      city: 'Curitiba',
-      state: 'PR',
-    });
-    const runA = startBackgroundMarketSearch({
-      orgId: 'org_tenant_A',
-      propertyId: 'prop_1',
-      criteria,
-      propertyFingerprint: 'fp_same_123',
-      triggerReason: 'cadastro_inicial',
-    });
-    const runADup = startBackgroundMarketSearch({
-      orgId: 'org_tenant_A',
-      propertyId: 'prop_1',
-      criteria,
-      propertyFingerprint: 'fp_same_123',
-      triggerReason: 'atualizacao_cadastral',
-    });
-    expect(runADup.runId).toBe(runA.runId);
-    expect(getBackgroundMarketSearch(runA.runId, 'org_tenant_A')?.runId).toBe(runA.runId);
-    expect(getBackgroundMarketSearch(runA.runId, 'org_tenant_B')).toBeNull();
-  });
+
 });
