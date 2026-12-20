@@ -39,3 +39,10 @@ A pesquisa de mercado consulta fontes públicas e gratuitas sem depender de APIs
 6. Consultar fontes públicas com timeout, HTTPS, allowlist de host e sem seguir redirecionamentos externos.
 7. Falha de uma página/provedor não deve descartar dados já obtidos dos demais.
 8. Expansão nacional de fontes deve ocorrer por adaptadores com esquema e licença validados; encontrar um dataset em catálogo não significa que ele contenha comparáveis prontos.
+
+
+## Cobertura municipal
+
+Os adaptadores ITBI específicos descritos acima são fontes oportunistas: são consultados somente quando o imóvel pesquisado corresponde à origem dos dados. Eles **não** definem municípios permitidos nem limitam a pesquisa.
+
+A pesquisa geral aceita qualquer município brasileiro, valida a localidade pelo IBGE e consulta o catálogo nacional de dados abertos com o município informado. Não existe lista de cidades suportadas, bloqueio por município ou status de "fora de cobertura". A ausência de uma fonte transacional específica significa apenas que aquela fonte não foi encontrada; não impede a pesquisa geral, a inclusão de ofertas ou a análise de outras evidências.
