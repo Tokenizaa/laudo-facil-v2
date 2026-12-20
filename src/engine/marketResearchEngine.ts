@@ -233,7 +233,7 @@ export function normalizeAndScoreCandidate(
     typeof raw.area === 'number' && Number.isFinite(raw.area) && raw.area > 0 ? raw.area : undefined;
 
   const dataNature: ReferenceDataNature =
-    raw.dataNature ?? (raw.transactionType === 'transacao' ? 'transacao' : 'anuncio');
+    raw.dataNature ?? (raw.transactionType === 'transacao' ? 'transacao' : raw.transactionType === 'referencia' ? 'outra_referencia' : 'anuncio');
   const isIndividualComparable = dataNature === 'anuncio' || dataNature === 'transacao';
 
   if (isIndividualComparable) {
@@ -547,6 +547,9 @@ export function candidateToMarketSampleInput(
   candidate: MarketListingCandidate,
   sampleCode: string,
 ): Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'> {
+  if (candidate.transactionType === 'referencia') {
+    throw new Error('Referência de catálogo não representa oferta ou transação imobiliária individual.');
+  }
   if (
     candidate.dataNature === 'estatistica_agregada' ||
     candidate.dataNature === 'cadastro_imobiliario' ||
