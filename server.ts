@@ -8,13 +8,13 @@ import {
   createSlidingWindowRateLimiter,
   safeParseJsonObject,
   type AiAuthContext,
-} from './src/server/aiSecurity';
-import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService';
+} from './src/server/aiSecurity.ts';
+import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
 import {
   executeMarketSearch,
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
-} from './src/server/marketResearch';
+} from './src/server/marketResearch.ts';
 import type { MarketSearchCriteria } from './src/types/domain';
 
 dotenv.config();
