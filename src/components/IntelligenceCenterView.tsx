@@ -608,6 +608,7 @@ export function IntelligenceCenterView({
             <span className="text-xs font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Multiagente</span>
           </div>}
           {compact && <p className="text-sm font-semibold text-slate-900">Conversa com o Chief of Staff</p>}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5">
