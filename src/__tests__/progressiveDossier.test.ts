@@ -1,0 +1,173 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  computeProgressiveRadiusPlan,
+  computePropertyResearchFingerprint,
+  evaluateDossierCompleteness,
+  getAdaptiveFieldsForType,
+  hasSufficientLocationForSearch,
+  shouldAutoRefreshResearch,
+  validateReportReadinessForEmission,
+} from '../engine/dossierIntelligence';
+import type { MarketSample, Property } from '../types/domain';
+
+const baseProperty: Property = {
+  id: 'prop_test_1',
+  title: 'Imóvel de Teste',
+  category: 'urbano',
+  propertyType: 'Apartamento',
+  city: 'Belo Horizonte',
+  state: 'MG',
+  createdBy: 'uid_1',
+};
+
+describe('progressive onboarding & adaptive dossier intelligence', () => {
+  it('adapts physical fields accurately across all property typologies', () => {
+    const apt = getAdaptiveFieldsForType('urbano', 'Apartamento');
+    expect(apt.showPrivateArea).toBe(true);
+    expect(apt.showBedrooms).toBe(true);
+    expect(apt.showRuralAreaHa).toBe(false);
+    expect(apt.showLandArea).toBe(false);
+
+    const terreno = getAdaptiveFieldsForType('urbano', 'Terreno urbano');
+    expect(terreno.showLandArea).toBe(true);
+    expect(terreno.showBedrooms).toBe(false);
+    expect(terreno.showBuiltArea).toBe(false);
+
+    const rural = getAdaptiveFieldsForType('rural', 'Fazenda');
+    expect(rural.showRuralAreaHa).toBe(true);
+    expect(rural.showTopography).toBe(true);
+    expect(rural.showBedrooms).toBe(false);
+
+    const industrial = getAdaptiveFieldsForType('urbano', 'Galpão industrial');
+    expect(industrial.showBuiltArea).toBe(true);
+    expect(industrial.showUsefulArea).toBe(true);
+    expect(industrial.showBedrooms).toBe(false);
+
+    const comercial = getAdaptiveFieldsForType('urbano', 'Sala comercial');
+    expect(comercial.showPrivateArea).toBe(true);
+    expect(comercial.showParkingSpaces).toBe(true);
+    expect(comercial.showBedrooms).toBe(false);
+  });
+
+  it('computes progressive radius plans scaled to property typology', () => {
+    expect(computeProgressiveRadiusPlan('urbano', 'Apartamento').initialKm).toBe(1);
+    expect(computeProgressiveRadiusPlan('urbano', 'Terreno').initialKm).toBe(2);
+    expect(computeProgressiveRadiusPlan('urbano', 'Sala comercial').initialKm).toBe(1.5);
+    expect(computeProgressiveRadiusPlan('urbano', 'Galpão industrial').initialKm).toBe(3);
+    expect(computeProgressiveRadiusPlan('rural', 'Fazenda').initialKm).toBe(15);
+  });
+
+  it('accepts minimal Brazilian city+UF for initial search and distinguishes precision levels', () => {
+    expect(hasSufficientLocationForSearch({ city: '', state: 'MG' }).sufficient).toBe(false);
+    expect(hasSufficientLocationForSearch({ city: 'Palmas', state: 'TO' })).toEqual({
+      sufficient: true,
+      precisionLevel: 'parcial',
+      missing: ['Logradouro ou CEP'],
+    });
+    expect(
+      hasSufficientLocationForSearch({
+        city: 'Manaus',
+        state: 'AM',
+        street: 'Av. Eduardo Ribeiro',
+        latitude: -3.119,
+        longitude: -60.021,
+      }).precisionLevel,
+    ).toBe('completa');
+  });
+
+  it('detects relevant changes via research fingerprint while ignoring unrelated notes', () => {
+    const fp1 = computePropertyResearchFingerprint(baseProperty);
+    const withNotes = { ...baseProperty, notes: 'Anotação interna irrelevante para busca.' };
+    expect(shouldAutoRefreshResearch(withNotes, fp1).changed).toBe(false);
+
+    const moved = { ...baseProperty, neighborhood: 'Savassi', privateArea: 120 };
+    expect(shouldAutoRefreshResearch(moved, fp1).changed).toBe(true);
+  });
+
+  it('evaluates all 12 dossier sections and separates % completion from normative approval', () => {
+    const res = evaluateDossierCompleteness({
+      property: baseProperty,
+      documents: [],
+      evidence: [],
+      jobs: [],
+      researchRuns: [],
+      researchCandidates: [],
+    });
+    expect(res.sections).toHaveLength(12);
+    expect(res.disclaimer.toLowerCase()).toContain('não representa aprovação técnica');
+    expect(res.completionPct).toBeGreaterThanOrEqual(0);
+    expect(res.completionPct).toBeLessThan(100);
+    expect(res.pendingItems.length).toBeGreaterThan(0);
+  });
+
+  it('blocks valuation report emission when area, samples, calculation, or real data are missing', () => {
+    const missing = validateReportReadinessForEmission({
+      property: baseProperty,
+      samples: [],
+      hasSavedCalculation: false,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(missing.ready).toBe(false);
+    expect(missing.blockers.length).toBeGreaterThanOrEqual(3);
+
+    const demoSample: MarketSample = {
+      id: 's1',
+      code: 'AM-01',
+      source: '[DEMO] Portal X',
+      totalPrice: 500000,
+      area: 100,
+      isDemo: true,
+      createdBy: 'u1',
+    };
+    const withDemo = validateReportReadinessForEmission({
+      property: { ...baseProperty, privateArea: 100 },
+      samples: [
+        demoSample,
+        { ...demoSample, id: 's2', code: 'AM-02' },
+        { ...demoSample, id: 's3', code: 'AM-03' },
+      ],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(withDemo.ready).toBe(false);
+    expect(withDemo.blockers.some((b) => b.includes('[DEMO]'))).toBe(true);
+
+    const realSample: MarketSample = {
+      id: 'r1',
+      code: 'AM-01',
+      source: 'ITBI Porto Alegre',
+      totalPrice: 500000,
+      area: 100,
+      createdBy: 'u1',
+    };
+    const ready = validateReportReadinessForEmission({
+      property: { ...baseProperty, privateArea: 100 },
+      samples: [realSample, { ...realSample, id: 'r2' }, { ...realSample, id: 'r3' }],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(ready.ready).toBe(true);
+    expect(ready.blockers).toHaveLength(0);
+  });
+
+  it('keeps firestore.rules synchronized with new Property fields and research subcollections', () => {
+    const rules = readFileSync(resolve(process.cwd(), 'firestore.rules'), 'utf8');
+    expect(rules).toContain('match /researchRuns/{runId}');
+    expect(rules).toContain('match /researchCandidates/{candidateId}');
+    expect(rules).toContain('function isValidPropertyResearchRun(');
+    expect(rules).toContain('function isValidResearchStatus(');
+    expect(rules).toContain('function isValidDataNature(');
+    for (const field of [
+      'marketResearchStatus',
+      'marketResearchFingerprint',
+      'ibgeCode',
+      'geocodePrecision',
+      'ruralAreaHa',
+      'onboardingCompleted',
+    ]) {
+      expect(rules).toContain(`'${field}'`);
+    }
+  });
+});

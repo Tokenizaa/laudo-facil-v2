@@ -1,0 +1,54 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function memberDoc(orgId) {
+      return firestore.get(/databases/ai-studio-115300b3-bb8c-4773-aea3-6dd2b792eadd/documents/organizations/$(orgId)/members/$(request.auth.uid)).data;
+    }
+
+    function isActiveMember(orgId) {
+      return isSignedIn() && memberDoc(orgId).status == 'ativo';
+    }
+
+    function canUploadOriginal(orgId) {
+      return isActiveMember(orgId)
+        && memberDoc(orgId).role in ['admin', 'revisor', 'profissional', 'avaliador', 'perito'];
+    }
+
+    function isActiveAdmin(orgId) {
+      return isActiveMember(orgId) && memberDoc(orgId).role == 'admin';
+    }
+
+    match /organizations/{orgId}/properties/{propertyId}/{kind}/{fileName} {
+      allow read: if isValidId(orgId)
+        && isValidId(propertyId)
+        && kind in ['documents', 'evidence']
+        && isActiveMember(orgId);
+      allow create: if isValidId(orgId)
+        && isValidId(propertyId)
+        && kind in ['documents', 'evidence']
+        && resource == null
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size < 50 * 1024 * 1024
+        && canUploadOriginal(orgId);
+      // Documentos e evidências originais são imutáveis: novas versões exigem novo arquivo/registro.
+      allow update: if false;
+      allow delete: if isValidId(orgId)
+        && isValidId(propertyId)
+        && kind in ['documents', 'evidence']
+        && isActiveAdmin(orgId);
+    }
+  }
+}
