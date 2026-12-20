@@ -45,7 +45,7 @@ export interface ComparativeDirectResult {
   };
   estimatedUnitValue: number;
   estimatedTotalValue: number;
-  /** Intervalo utilizado para referência normativa de avaliação individual (predição para OLS; média amostral para fatores). */
+  /** Intervalo de confiança de 80% usado na classificação da precisão: estimativa central para fatores e média condicional para regressão. */
   interval80: { min: number; max: number; amplitudePct: number };
   /** Intervalo de confiança da média esperada (E[Y|x0]). */
   confidenceInterval80?: { min: number; max: number; amplitudePct: number };
@@ -329,12 +329,13 @@ function countSampleProvenance(active: MarketSample[]): {
   return { offerCount, transactionCount, demoSamplesCount, warnings };
 }
 
-/** Referência NBR 14653-2 (subseção 9.2.2) — amplitude do intervalo de confiança/predição a 80%. Não constitui certificação automática. */
+/** Referência NBR 14653-2 — amplitude do intervalo de confiança de 80%. O enquadramento também depende dos demais requisitos normativos. */
 export function classifyPrecision(intervalAmplitudePct: number): string {
   if (!Number.isFinite(intervalAmplitudePct) || intervalAmplitudePct <= 0) return 'Não aplicável';
   if (intervalAmplitudePct <= 30) return 'Grau III (referência ≤ 30% — validar requisitos)';
-  if (intervalAmplitudePct <= 50) return 'Grau II (referência > 30% e ≤ 50% — validar requisitos)';
-  return 'Grau I (referência > 50% — validar requisitos)';
+  if (intervalAmplitudePct <= 40) return 'Grau II (referência > 30% e ≤ 40% — validar requisitos)';
+  if (intervalAmplitudePct <= 50) return 'Grau I (referência > 40% e ≤ 50% — validar requisitos)';
+  return 'Sem grau de precisão (amplitude > 50% — justificar no diagnóstico de mercado)';
 }
 
 export function runFactorHomogenization(
@@ -797,8 +798,8 @@ export function runMultipleLinearRegression(
     },
     estimatedUnitValue: Math.max(0, estUnit),
     estimatedTotalValue: Math.max(0, estTotal),
-    // Avaliação individual utiliza Intervalo de Predição (s * sqrt(1 + h0)), não apenas IC da média.
-    interval80: { min: predMinTotal, max: predMaxTotal, amplitudePct: predAmplitudePct },
+    // A classificação normativa de precisão usa o intervalo de confiança da tendência central; o intervalo de predição permanece disponível separadamente.
+    interval80: { min: confMinTotal, max: confMaxTotal, amplitudePct: confAmplitudePct },
     confidenceInterval80: { min: confMinTotal, max: confMaxTotal, amplitudePct: confAmplitudePct },
     predictionInterval80: { min: predMinTotal, max: predMaxTotal, amplitudePct: predAmplitudePct },
     meanSe,
@@ -813,7 +814,7 @@ export function runMultipleLinearRegression(
     residuals,
     homogenizedSamples: baseHom,
     framingGrade,
-    precisionGrade: classifyPrecision(predAmplitudePct),
+    precisionGrade: classifyPrecision(confAmplitudePct),
     formulaTrace: [
       `Equação estimada: PU = ${coefficients.map((c, idx) => `${idx === 0 ? '' : c.estimate >= 0 ? ' + ' : ' - '}${Math.abs(c.estimate).toFixed(2)}${idx === 0 ? '' : ` × [${c.name}]`}`).join('')}`,
       `n = ${n} (ofertas = ${prov.offerCount}, transações = ${prov.transactionCount}) | gl = ${dfRes} | t80 = ${t80.toFixed(3)} | t90 = ${t90.toFixed(3)}`,
