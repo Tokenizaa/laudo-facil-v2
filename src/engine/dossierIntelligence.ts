@@ -3,7 +3,7 @@ import {
   normalizeText,
   type PropertyFamily,
 } from './marketResearchEngine';
-import { computeInputHash } from './valuationEngine';
+import { computeInputHash } from './valuationEngine.ts';
 import type {
   CalculationRecord,
   DossierSectionStatus,
