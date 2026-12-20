@@ -270,21 +270,14 @@ describe('marketResearch server provider orchestration (free national open data)
 
     const statuses = listMarketProviderStatuses('São Paulo', 'SP');
     const ids = statuses.map((s) => s.providerId);
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        'ibge_localidades',
-        'dados_gov_br_ckan',
-        'itbi_poa_ckan',
-        'itbi_recife_ckan',
-        'ckan_capitais_publicos',
-      ]),
-    );
+    expect(ids).toEqual(['ibge_localidades', 'dados_gov_br_ckan']);
     expect(statuses.every((s) => s.requiresContract === false)).toBe(true);
-    expect(statuses.find((s) => s.providerId === 'ibge_localidades')?.configured).toBe(true);
-    expect(statuses.find((s) => s.providerId === 'dados_gov_br_ckan')?.configured).toBe(true);
-    expect(statuses.find((s) => s.providerId === 'itbi_recife_ckan')?.configured).toBe(true);
-    expect(statuses.find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(false);
-    expect(listMarketProviderStatuses('Porto Alegre', 'RS').find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(true);
+    expect(statuses.every((s) => s.configured)).toBe(true);
+
+    // A lista de fontes não muda conforme a cidade: não existe whitelist municipal.
+    expect(listMarketProviderStatuses('Porto Alegre', 'RS')).toEqual(statuses);
+    expect(listMarketProviderStatuses('Recife', 'PE')).toEqual(statuses);
+    expect(listMarketProviderStatuses('Município sem adaptador', 'XX')).toEqual(statuses);
   });
 
 
