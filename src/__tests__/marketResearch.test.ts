@@ -310,6 +310,23 @@ describe('marketResearch server provider orchestration (free national open data)
     );
     expect(statsRef.dataNature).toBe('estatistica_agregada');
     expect(() => candidateToMarketSampleInput(statsRef, 'A2')).toThrow();
+
+    const itbiCatalogRef = normalizeAndScoreCandidate(
+      {
+        providerId: 'dados_gov_br_ckan',
+        sourceName: 'Portal Brasileiro de Dados Abertos',
+        title: 'Conjunto público de dados de ITBI',
+        propertyCategory: 'urbano',
+        transactionType: 'referencia',
+        dataNature: 'outra_referencia',
+      },
+      criteria,
+      'msq_itbi_catalog',
+      '2026-12-01T12:00:00.000Z',
+    );
+    expect(itbiCatalogRef.transactionType).toBe('referencia');
+    expect(itbiCatalogRef.dataNature).toBe('outra_referencia');
+    expect(() => candidateToMarketSampleInput(itbiCatalogRef, 'A3')).toThrow();
   });
 
 
