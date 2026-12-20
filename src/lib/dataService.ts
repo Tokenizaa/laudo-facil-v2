@@ -14,6 +14,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates';
+import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
 import type {
   AuditLog,
   CalculationRecord,
@@ -918,7 +919,18 @@ export async function issueReportVersion(
   report: TechnicalReport,
   nextStatus: 'emitido' | 'retificado',
   reason: string,
+  readiness: {
+    property?: Property;
+    samples: MarketSample[];
+    hasSavedCalculation: boolean;
+    valuationMethod?: string;
+  },
 ): Promise<number> {
+  const readinessResult = validateReportReadinessForEmission(readiness);
+  if (!readinessResult.ready) {
+    throw new Error(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
+  }
+
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
 
