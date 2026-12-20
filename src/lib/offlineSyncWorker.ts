@@ -36,6 +36,12 @@ export async function syncPendingOfflineItems(orgId: string): Promise<{ synced: 
         if (item.entityType === 'inspection') {
           const serverItems = await listInspections(item.orgId, item.jobId);
           const existing = serverItems.find((entry) => entry.id === item.entityId);
+          if (existing && item.baseSyncVersion === 0) {
+            // A new local ID already present remotely means a previous retry succeeded.
+            await removeOfflineItem(item.id);
+            synced++;
+            continue;
+          }
           if (existing && detectSyncConflict(item.baseSyncVersion, existing.syncVersion ?? 0)) {
             await updateOfflineItem({
               ...item,
@@ -44,11 +50,6 @@ export async function syncPendingOfflineItems(orgId: string): Promise<{ synced: 
               conflictMessage: 'A vistoria foi alterada no servidor desde a última versão local. Os dados locais foram preservados.',
             });
             conflicts++;
-            continue;
-          }
-          if (existing && item.baseSyncVersion === 0) {
-            await removeOfflineItem(item.id);
-            synced++;
             continue;
           }
           await saveInspection(
