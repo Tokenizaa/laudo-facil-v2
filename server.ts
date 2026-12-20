@@ -12,7 +12,6 @@ import {
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
 import {
   executeMarketSearch,
-  getBackgroundMarketSearch,
   listMarketProviderStatuses,
 } from './src/server/marketResearch.ts';
 import type { MarketSearchCriteria } from './src/types/domain';
@@ -326,7 +325,7 @@ export async function createApp() {
     }
   });
 
-  // Asynchronous background market research triggered automatically after property save (202 Accepted)
+  // Bounded synchronous market research: Vercel Functions cannot rely on in-memory background jobs.
   app.post('/api/market/auto-search', marketSearchAuth, async (req: Request, res: Response) => {
     try {
       const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
@@ -380,13 +379,6 @@ export async function createApp() {
         allowControlledRelaxation: rawCrit.allowControlledRelaxation !== false,
       };
 
-      const triggerReason =
-        body.triggerReason === 'atualizacao_cadastral' ||
-        body.triggerReason === 'manual' ||
-        body.triggerReason === 'retomada'
-          ? body.triggerReason
-          : 'cadastro_inicial';
-
       // Vercel Functions are request-scoped: do not launch fire-and-forget work in process memory.
       // Complete the bounded research within this request and return its result for client-side Firestore persistence.
       const startedAtIso = new Date().toISOString();
@@ -402,127 +394,11 @@ export async function createApp() {
       });
     } catch (error: unknown) {
       console.error('Erro em /api/market/auto-search:', error);
-      res.status(500).json({ error: 'Falha ao iniciar pesquisa automática em segundo plano.' });
+      res.status(500).json({ error: 'Falha ao executar pesquisa automática de mercado.' });
     }
   });
 
-  app.post('/api/market/auto-search/status', marketSearchAuth, async (req: Request, res: Response) => {
-    const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
-    if (!authCtx) {
-      res.status(401).json({ error: 'Contexto de autenticação ausente.' });
-      return;
-    }
-    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    const runId = typeof body.runId === 'string' ? body.runId.trim().slice(0, 128) : '';
-    if (!runId) {
-      res.status(400).json({ error: 'Informe runId.' });
-      return;
-    }
-    const state = getBackgroundMarketSearch(runId, authCtx.orgId);
-    if (!state) {
-      res.status(404).json({ error: 'Execução de pesquisa não encontrada ou sem acesso.' });
-      return;
-    }
-    res.json({
-      runId: state.runId,
-      propertyId: state.propertyId,
-      status: state.status,
-      startedAtIso: state.startedAtIso,
-      finishedAtIso: state.finishedAtIso,
-      result: state.result,
-      errorMessage: state.errorMessage,
-    });
-  });
 
-  if (!isProduction) {
-    process.env.DISABLE_HMR = 'true';
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false,
-        watch: null,
-      },
-      appType: 'spa',
-    });
-
-    // Vite 8 middlewareMode still emits /@vite/client that tries ws://host:24678 even when hmr/ws are false.
-    // Serve a WebSocket-free client shim preserving style injection and HMR context APIs.
-    const viteClientShim = `
-const sheetsMap = new Map();
-
-export function updateStyle(id, content) {
-  let style = sheetsMap.get(id);
-  if (!style) {
-    style = document.createElement('style');
-    style.setAttribute('type', 'text/css');
-    style.setAttribute('data-vite-dev-id', id);
-    style.textContent = content;
-    document.head.appendChild(style);
-    sheetsMap.set(id, style);
-  } else {
-    style.textContent = content;
-  }
-}
-
-export function removeStyle(id) {
-  const style = sheetsMap.get(id);
-  if (style) {
-    document.head.removeChild(style);
-    sheetsMap.delete(id);
-  }
-}
-
-export function injectQuery(url, queryToInject) {
-  if (!url || (url[0] !== '.' && url[0] !== '/')) return url;
-  const pathname = url.replace(/[?#].*$/, '');
-  const search = (url.match(/\\?([^#]*)/) || [])[1] || '';
-  const hash = (url.match(/(#.*)$/) || [])[1] || '';
-  return \`\${pathname}?\${queryToInject}\${search ? '&' + search : ''}\${hash}\`;
-}
-
-export function createHotContext() {
-  return {
-    data: {},
-    accept() {},
-    acceptExports() {},
-    dispose() {},
-    prune() {},
-    invalidate() {},
-    decline() {},
-    on() {},
-    off() {},
-    send() {},
-  };
-}
-
-export class ErrorOverlay {}
-`.trim();
-
-    app.get('/@vite/client', (_req: Request, res: Response) => {
-      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store');
-      res.send(viteClientShim);
-    });
-
-    app.use(vite.middlewares);
-  } else if (!process.env.VERCEL) {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.use((req: Request, res: Response, next) => {
-      if (req.path.startsWith('/api/')) {
-        next();
-        return;
-      }
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build not found.');
-      }
-    });
-  }
 
   return app;
 }
