@@ -2,7 +2,7 @@ import {
   classifyPropertyFamily,
   normalizeText,
   type PropertyFamily,
-} from './marketResearchEngine';
+} from './marketResearchEngine.ts';
 import { computeInputHash } from './valuationEngine.ts';
 import type {
   CalculationRecord,
