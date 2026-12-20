@@ -507,8 +507,23 @@ export function validateReportReadinessForEmission(params: {
     }
   }
   const activeSamples = params.samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
-  if (params.valuationMethod === 'comparativo_direto' && activeSamples.length < 3) {
-    blockers.push('Método comparativo direto exige ao menos 3 amostras válidas (não excluídas).');
+  const uniqueSampleKeys = new Set(
+    activeSamples.map((sample) => {
+      const listingUrl = sample.listingUrl?.trim().toLowerCase().replace(/[?#].*$/, '').replace(/\/$/, '');
+      if (listingUrl) return `url:${listingUrl}`;
+      if (sample.externalId) return `external:${(sample.providerId || sample.source).trim().toLowerCase()}:${sample.externalId.trim()}`;
+      return [
+        sample.source.trim().toLowerCase(),
+        (sample.address || '').trim().toLowerCase(),
+        sample.latitude ?? '',
+        sample.longitude ?? '',
+        sample.totalPrice,
+        sample.area,
+      ].join('|');
+    }),
+  );
+  if (params.valuationMethod === 'comparativo_direto' && uniqueSampleKeys.size < 3) {
+    blockers.push('Método comparativo direto exige ao menos 3 comparáveis independentes, com origem ou identificação distinta.');
   }
   if (!params.hasSavedCalculation) {
     blockers.push('Nenhuma memória de cálculo salva para fundamentar a conclusão.');
