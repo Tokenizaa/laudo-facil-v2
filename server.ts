@@ -4,7 +4,6 @@ import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import {
   createAiAuthMiddleware,
   createSlidingWindowRateLimiter,
@@ -67,7 +66,7 @@ const marketSearchAuth = createAiAuthMiddleware({
   limiter: createSlidingWindowRateLimiter({ maxRequests: 15, windowMs: 60_000 }),
 });
 
-async function startServer() {
+export async function createApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
@@ -436,6 +435,7 @@ async function startServer() {
 
   if (!isProduction) {
     process.env.DISABLE_HMR = 'true';
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -506,7 +506,7 @@ export class ErrorOverlay {}
     });
 
     app.use(vite.middlewares);
-  } else {
+  } else if (!process.env.VERCEL) {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.use((req: Request, res: Response, next) => {
@@ -523,12 +523,22 @@ export class ErrorOverlay {}
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BaseTécnica server listening on http://0.0.0.0:${PORT}`);
-  });
+  return app;
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+// Local development / standalone Node server. Vercel imports createApp through api/[...path].ts.
+const isDirectExecution =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectExecution && process.env.VERCEL !== '1') {
+  createApp()
+    .then((app) => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`BaseTécnica server listening on http://0.0.0.0:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+}
