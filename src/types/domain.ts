@@ -488,7 +488,7 @@ export interface MarketListingCandidate {
   description?: string;
   propertyCategory?: 'urbano' | 'rural';
   propertyType?: string;
-  transactionType: 'oferta' | 'transacao';
+  transactionType: 'oferta' | 'transacao' | 'referencia';
   dataNature?: ReferenceDataNature;
   usageTerms?: string;
   confidenceLevel?: 'alta' | 'media' | 'baixa' | 'informativa';
