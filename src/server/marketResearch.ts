@@ -322,33 +322,6 @@ const PUBLIC_CKAN_CATALOGS = [
     portalBase: 'https://dados.gov.br/dados/conjuntos-dados',
     scope: 'nacional',
   },
-  {
-    providerId: 'sp_prefeitura_ckan',
-    name: 'Dados Abertos Prefeitura de São Paulo',
-    host: 'dados.prefeitura.sp.gov.br',
-    packageSearchUrl: 'https://dados.prefeitura.sp.gov.br/api/3/action/package_search',
-    portalBase: 'https://dados.prefeitura.sp.gov.br/dataset',
-    cityFilter: 'sao paulo',
-    stateFilter: 'sp',
-  },
-  {
-    providerId: 'curitiba_ckan',
-    name: 'Dados Abertos Curitiba / PR',
-    host: 'dadosabertos.c3sl.ufpr.br',
-    packageSearchUrl: 'https://dadosabertos.c3sl.ufpr.br/api/3/action/package_search',
-    portalBase: 'https://dadosabertos.c3sl.ufpr.br/dataset',
-    cityFilter: 'curitiba',
-    stateFilter: 'pr',
-  },
-  {
-    providerId: 'rio_ckan',
-    name: 'DATA.RIO — Prefeitura do Rio de Janeiro',
-    host: 'dados.rio',
-    packageSearchUrl: 'https://dados.rio/api/3/action/package_search',
-    portalBase: 'https://dados.rio/dataset',
-    cityFilter: 'rio de janeiro',
-    stateFilter: 'rj',
-  },
 ];
 
 
@@ -541,80 +514,36 @@ async function queryCkanCatalogDiscovery(
   };
 }
 
-export function listMarketProviderStatuses(city?: string, state?: string): MarketProviderStatus[] {
-  const cityNorm = normalizeText(city);
-  const stateNorm = normalizeText(state);
-
+export function listMarketProviderStatuses(_city?: string, _state?: string): MarketProviderStatus[] {
+  // A lista é nacional e não funciona como whitelist de municípios.
+  // Adaptadores municipais específicos são acionados internamente apenas
+  // quando a fonte corresponde ao município pesquisado; nunca bloqueiam a pesquisa.
   return [
     {
       providerId: 'ibge_localidades',
-      name: 'IBGE Localidades (5.570 municípios)',
+      name: 'IBGE Localidades',
       kind: 'estatistica_oficial',
       dataNature: 'estatistica_agregada',
       transactionType: 'misto',
       configured: true,
-      availableForCity: true,
-      coverageNote: 'Cobertura nacional integral de identificação e código oficial de municípios brasileiros.',
+      coverageNote: 'Identificação territorial oficial para os municípios brasileiros.',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Fornece identificação territorial oficial; não fornece preços individuais de imóveis.',
-      usageTerms: 'API pública oficial do IBGE (uso livre com citação da fonte).',
+      limitations: 'Fornece identificação territorial; não fornece preços individuais de imóveis.',
+      usageTerms: 'API pública oficial do IBGE.',
     },
     {
       providerId: 'dados_gov_br_ckan',
-      name: 'Portal Brasileiro de Dados Abertos (dados.gov.br)',
+      name: 'Portal Brasileiro de Dados Abertos',
       kind: 'catalogo_descoberta',
       dataNature: 'outra_referencia',
       transactionType: 'misto',
       configured: true,
-      availableForCity: true,
-      coverageNote: 'Descoberta dinâmica nacional de bases públicas de ITBI, IPTU e valor venal (sem chave).',
+      coverageNote: 'Pesquisa nacional de conjuntos públicos conforme o município informado.',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Disponibilidade real varia conforme cada município/estado publicar bases abertas.',
-      usageTerms: 'Portal oficial do Governo Federal (verificar licença de cada conjunto).',
-    },
-    {
-      providerId: 'itbi_poa_ckan',
-      name: 'Dados Abertos Porto Alegre — ITBI (CKAN)',
-      kind: 'dados_abertos_publicos',
-      dataNature: 'transacao',
-      transactionType: 'transacao',
-      configured: Boolean((process.env.ITBI_POA_RESOURCE_ID || CKAN_ITBI_CONFIGS[0].defaultResourceId).trim()),
-      availableForCity: cityNorm ? cityNorm === 'porto alegre' && (!stateNorm || stateNorm === 'rs') : undefined,
-      coverageNote: 'Transações públicas reais de ITBI em Porto Alegre/RS (sem credenciais).',
-      requiresContract: false,
-      envVarsRequired: [],
-      limitations: 'Restrito a Porto Alegre/RS; valores declarados de transmissão (não anúncios de oferta).',
-      usageTerms: 'Lei de Acesso à Informação (Lei nº 12.527/2011).',
-    },
-    {
-      providerId: 'itbi_recife_ckan',
-      name: 'Dados Abertos Recife — ITBI (CKAN)',
-      kind: 'dados_abertos_publicos',
-      dataNature: 'transacao',
-      transactionType: 'transacao',
-      configured: Boolean((process.env.ITBI_RECIFE_RESOURCE_ID || CKAN_ITBI_CONFIGS[1].defaultResourceId).trim()),
-      availableForCity: cityNorm ? cityNorm === 'recife' && (!stateNorm || stateNorm === 'pe') : undefined,
-      coverageNote: 'Base pública oficial de ITBI Recife com descoberta automática do recurso anual mais recente via CKAN; sem chave comercial.',
-      requiresContract: false,
-      envVarsRequired: [],
-      limitations: 'Restrito a Recife/PE; valor de avaliação informado no ITBI não equivale necessariamente ao preço negociado. Recurso anual descoberto automaticamente; variável de ambiente serve apenas para sobrescrever.',
-    },
-    {
-      providerId: 'ckan_capitais_publicos',
-      name: 'Catálogos Públicos Municipais (SP, Curitiba, Rio)',
-      kind: 'catalogo_descoberta',
-      dataNature: 'cadastro_imobiliario',
-      transactionType: 'misto',
-      configured: true,
-      availableForCity: cityNorm
-        ? ['sao paulo', 'curitiba', 'rio de janeiro'].includes(cityNorm)
-        : undefined,
-      coverageNote: 'Descoberta gratuita em APIs CKAN municipais públicas sem autenticação.',
-      requiresContract: false,
-      envVarsRequired: [],
-      limitations: 'Sujeito à disponibilidade momentânea do portal municipal; retorna metadados de datasets oficiais.',
+      limitations: 'A disponibilidade depende dos dados efetivamente publicados pelos órgãos responsáveis.',
+      usageTerms: 'Portal oficial do Governo Federal; verificar a licença de cada conjunto.',
     },
   ];
 }
@@ -767,19 +696,6 @@ export async function executeMarketSearch(
       }
     }),
   );
-
-  // Registro transparente de cobertura para transações diretas
-  if (!matchedDirectItbi && startingCriteria.transactionFilter !== 'oferta') {
-    providersQueried.push({
-      providerId: 'itbi_municipal_direto',
-      name: 'Extração direta ITBI municipal',
-      kind: 'dados_abertos_publicos',
-      dataNature: 'transacao',
-      status: 'nao_suportado_municipio',
-      returnedCount: 0,
-      message: `${startingCriteria.city}/${startingCriteria.state || '--'} ainda não possui extração direta de transações ITBI estruturada (cobertura direta atual: Porto Alegre/RS e Recife/PE com resource_id). A busca em catálogos públicos foi executada normalmente.`,
-    });
-  }
 
   let normalized = deduplicateCandidates(
     rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
