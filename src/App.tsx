@@ -20,6 +20,7 @@ import { JobDetailView } from './components/JobDetailView';
 import { IntelligenceCenterView } from './components/IntelligenceCenterView';
 import { JobsListView } from './components/JobsListView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineConflictReview } from './components/OfflineConflictReview';
 import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
@@ -437,7 +438,8 @@ export default function App() {
             </div>
           </header>
 
-          <OfflineBanner pendingCount={offlineQueue.length} conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length} />
+          <OfflineBanner pendingCount={offlineQueue.filter((item) => item.status === 'pendente').length} conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length} />
+          <OfflineConflictReview items={offlineQueue} onResolved={async () => { await refreshQueue(); await refreshOrgData(); }} />
 
           {/* Main Viewport */}
           <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
