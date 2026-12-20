@@ -99,6 +99,18 @@ function parseBrNumber(val: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+
+function parseCoordinate(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+  }
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  // Coordenadas usam ponto decimal; não aplicar o parser monetário brasileiro,
+  // que interpreta ponto seguido de três dígitos como separador de milhar.
+  const parsed = Number(value.trim().replace(',', '.'));
+  return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
+}
+
 function extractRecordField(rec: Record<string, unknown>, candidates: string[]): unknown {
   const keys = Object.keys(rec);
   for (const cand of candidates) {
@@ -211,8 +223,8 @@ export function mapRecifeItbiRecord(
   const propertyType = String(
     extractRecordField(rec, ['tipo_imovel', 'tipo_construcao', 'tipo_ocupacao']) ?? criteria.propertyType,
   ).trim();
-  const latitude = parseBrNumber(extractRecordField(rec, ['latitude']));
-  const longitude = parseBrNumber(extractRecordField(rec, ['longitude']));
+  const latitude = parseCoordinate(extractRecordField(rec, ['latitude']), -90, 90);
+  const longitude = parseCoordinate(extractRecordField(rec, ['longitude']), -180, 180);
   const publishedAt = String(extractRecordField(rec, ['data_transacao', 'data']) ?? '').trim();
   const externalId = String(extractRecordField(rec, ['_id', 'sequencial']) ?? '').trim();
 
