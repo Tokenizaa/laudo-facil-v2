@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
@@ -27,15 +26,60 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY não configurada no ambiente do servidor.');
+const NVIDIA_CHAT_COMPLETIONS_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_PRIMARY_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+
+async function callNvidiaChatCompletion(params: {
+  systemInstruction: string;
+  input: string;
+  jsonMode?: boolean;
+}): Promise<string> {
+  const apiKey = process.env.NVIDIA_API_KEY;
+  if (!apiKey) throw new Error('NVIDIA_API_KEY não configurada no ambiente do servidor.');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55_000);
+  try {
+    const response = await fetch(NVIDIA_CHAT_COMPLETIONS_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        model: NVIDIA_PRIMARY_MODEL,
+        messages: [
+          { role: 'system', content: params.systemInstruction },
+          { role: 'user', content: params.input },
+        ],
+        temperature: 0.2,
+        top_p: 0.95,
+        max_tokens: 8192,
+        stream: false,
+        ...(params.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+        chat_template_kwargs: { enable_thinking: false },
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1000);
+      throw new Error(`NVIDIA NIM HTTP ${response.status}: ${detail}`);
+    }
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    const output = typeof content === 'string'
+      ? content.trim()
+      : Array.isArray(content)
+        ? content.map((part) => part.text || '').join('').trim()
+        : '';
+    if (!output) throw new Error('NVIDIA NIM retornou resposta vazia.');
+    return output;
+  } finally {
+    clearTimeout(timeout);
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
 }
 
 const ENGINEERING_SYSTEM_INSTRUCTION = `
@@ -102,7 +146,6 @@ export async function createApp() {
         return;
       }
 
-      const ai = getGeminiClient();
       const allowedTasks: Record<string, string> = {
         redigir_descricao: 'Apoio à redação técnica da descrição do imóvel com base apenas nos dados informados.',
         organizar_amostras: 'Organização e verificação de inconsistências nos dados de mercado fornecidos (sem inventar amostras).',
@@ -115,19 +158,14 @@ export async function createApp() {
       const taskLabel = allowedTasks[task ?? 'livre'] ?? allowedTasks.livre;
       const safeContext = context ? JSON.stringify(context).slice(0, 12000) : '{}';
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        system_instruction: ENGINEERING_SYSTEM_INSTRUCTION,
+      const output = await callNvidiaChatCompletion({
+        systemInstruction: ENGINEERING_SYSTEM_INSTRUCTION,
         input: [
           `Tarefa solicitada: ${taskLabel}`,
-          `Dados fornecidos pelo profissional (fonte exclusiva):\n${safeContext}`,
-          `Instrução do profissional:\n${prompt.trim()}`,
-        ].join('\n\n'),
-        generation_config: { thinking_level: 'low' },
-        store: false,
+          `Dados fornecidos pelo profissional (fonte exclusiva):\\n${safeContext}`,
+          `Instrução do profissional:\\n${prompt.trim()}`,
+        ].join('\\n\\n'),
       });
-
-      const output = interaction.output_text?.trim();
       if (!output) {
         res.status(502).json({ error: 'O assistente não retornou texto para a solicitação.' });
         return;
@@ -140,7 +178,7 @@ export async function createApp() {
     } catch (error: unknown) {
       console.error('Erro em /api/ai/assist:', error);
       const message = error instanceof Error ? error.message : 'Erro ao processar solicitação de IA.';
-      if (message.includes('API_KEY') || message.includes('GEMINI_API_KEY') || message.includes('PERMISSION_DENIED')) {
+      if (message.includes('API_KEY') || message.includes('NVIDIA_API_KEY') || message.includes('PERMISSION_DENIED')) {
         res.status(502).json({ error: 'Serviço de assistência indisponível. Verifique a configuração de credenciais no servidor.' });
         return;
       }
@@ -173,41 +211,12 @@ export async function createApp() {
       }
 
       const ai = getGeminiClient();
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        system_instruction:
-          'Extraia a estrutura de capítulos e campos de um documento técnico enviado pelo usuário. NÃO invente cláusulas normativas nem altere o conteúdo técnico. Retorne apenas JSON válido conforme o esquema.',
-        input: `Documento: ${String(documentName || 'Sem nome').slice(0, 120)}\nModalidade alvo: ${String(targetModality || 'avaliacao_urbana').slice(0, 60)}\n\nTexto extraído:\n${rawText.slice(0, 12000)}`,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              suggestedName: { type: 'string' },
-              sections: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    number: { type: 'string' },
-                    title: { type: 'string' },
-                    content: { type: 'string' },
-                    required: { type: 'boolean' },
-                  },
-                  required: ['number', 'title', 'content'],
-                },
-              },
-              notes: { type: 'string' },
-            },
-            required: ['suggestedName', 'sections', 'notes'],
-          },
-        },
-        generation_config: { thinking_level: 'low' },
-        store: false,
+      const rawJson = await callNvidiaChatCompletion({
+        systemInstruction:
+          'Extraia a estrutura de capítulos e campos de um documento técnico enviado pelo usuário. NÃO invente cláusulas normativas nem altere o conteúdo técnico. Retorne somente um objeto JSON com suggestedName (string), sections (array de objetos com number, title, content e required opcional) e notes (string).',
+        input: `Documento: ${String(documentName || 'Sem nome').slice(0, 120)}\\nModalidade alvo: ${String(targetModality || 'avaliacao_urbana').slice(0, 60)}\\n\\nTexto extraído:\\n${rawText.slice(0, 12000)}`,
+        jsonMode: true,
       });
-
-      const rawJson = interaction.output_text?.trim() || '';
       const parsed = safeParseJsonObject(rawJson);
       if (!parsed || !Array.isArray(parsed.sections)) {
         res.status(502).json({ error: 'O serviço de IA retornou uma estrutura inválida. Tente novamente.' });
@@ -217,7 +226,7 @@ export async function createApp() {
     } catch (error: unknown) {
       console.error('Erro em /api/ai/analyze-template:', error);
       const message = error instanceof Error ? error.message : '';
-      if (message.includes('API_KEY') || message.includes('GEMINI_API_KEY') || message.includes('PERMISSION_DENIED')) {
+      if (message.includes('API_KEY') || message.includes('NVIDIA_API_KEY') || message.includes('PERMISSION_DENIED')) {
         res.status(502).json({ error: 'Serviço de análise indisponível. Verifique a configuração de credenciais no servidor.' });
         return;
       }
