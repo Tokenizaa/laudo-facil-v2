@@ -2,6 +2,7 @@ import { Download, FileCheck2, Lock, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
+import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
 import { issueReportVersion, listReportVersions, saveReport } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
@@ -137,7 +138,18 @@ export function ReportWorkspace({
     setSaving(true);
     setFeedback(null);
     try {
-      await issueReportVersion(org.id, job.id, existing, nextStatus, reason);
+      const readiness = {
+        property,
+        samples,
+        hasSavedCalculation: calculations.length > 0,
+        valuationMethod: job.valuationMethod ?? calculations[0]?.method,
+      };
+      const readinessResult = validateReportReadinessForEmission(readiness);
+      if (!readinessResult.ready) {
+        setFeedback(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
+        return;
+      }
+      await issueReportVersion(org.id, job.id, existing, nextStatus, reason, readiness);
       setShowRectify(false);
       setRectifyReason('');
       setFeedback(
