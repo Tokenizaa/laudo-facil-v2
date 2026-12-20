@@ -295,8 +295,8 @@ async function resolveCkanItbiResourceId(cfg: CkanItbiConfig): Promise<string> {
             /itbi/i.test(String(resource.name || '')),
           )
           .sort((a, b) => {
-            const yearA = Number(String(a.name || '').match(/20\\d{2}/)?.[0] || 0);
-            const yearB = Number(String(b.name || '').match(/20\\d{2}/)?.[0] || 0);
+            const yearA = Number(String(a.name || '').match(/20\d{2}/)?.[0] || 0);
+            const yearB = Number(String(b.name || '').match(/20\d{2}/)?.[0] || 0);
             return yearB - yearA;
           });
         if (active[0]?.id) return active[0].id;
