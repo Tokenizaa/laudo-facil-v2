@@ -12,10 +12,8 @@ import {
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService';
 import {
   executeMarketSearch,
-  executeMarketSearch,
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
-  startBackgroundMarketSearch,
 } from './src/server/marketResearch';
 import type { MarketSearchCriteria } from './src/types/domain';
 
@@ -211,7 +209,6 @@ export async function createApp() {
         return;
       }
 
-      const ai = getGeminiClient();
       const rawJson = await callNvidiaChatCompletion({
         systemInstruction:
           'Extraia a estrutura de capítulos e campos de um documento técnico enviado pelo usuário. NÃO invente cláusulas normativas nem altere o conteúdo técnico. Retorne somente um objeto JSON com suggestedName (string), sections (array de objetos com number, title, content e required opcional) e notes (string).',
