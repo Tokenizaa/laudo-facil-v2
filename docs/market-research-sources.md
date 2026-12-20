@@ -1,48 +1,27 @@
-# Fontes públicas da pesquisa de mercado
+# Fontes da pesquisa de mercado
 
-## Objetivo
+## Princípio
 
-A pesquisa de mercado consulta fontes públicas e gratuitas sem depender de APIs comerciais. Os adaptadores nunca devem transformar metadados de catálogo em amostras individuais: somente registros com preço/valor de referência, área e origem verificável podem entrar no fluxo de candidatos.
+A pesquisa de mercado não possui integrações privilegiadas por município. Não há adaptadores exclusivos para Porto Alegre, Recife ou qualquer outra cidade.
 
-## Porto Alegre/RS — ITBI
+O sistema aceita qualquer município brasileiro, valida a localidade pelo IBGE e pesquisa catálogos públicos nacionais usando os dados do imóvel e da região. Fontes encontradas podem ser ofertas, transações, cadastros, estatísticas ou referências; a natureza de cada dado deve ser identificada antes de seu uso.
 
-- Portal: https://dadosabertos.poa.br/dataset/itbi
-- API CKAN: https://dadosabertos.poa.br/api/3/action/
-- Conjunto: `dd8ee5be-06f4-4107-a3bf-5e15aebba6c1`
-- Recurso de referência 2026: `b4cf6e78-6cb9-41f7-8ef7-57dc67feda0c`
-- Licença indicada pelo portal: Creative Commons Attribution.
-- Descoberta: `package_show` procura automaticamente o recurso ITBI ativo mais recente com DataStore habilitado.
-- Coleta: `datastore_search`, ordenação por `data_estimativa desc`, até 3 páginas de 100 registros.
-- Campos: `base_de_calculo`, `perc_transmitido`, `situacao`, `data_pagamento`, `data_estimativa`, `area_constr_privativa`, `area_constr_total`, `area_total_terreno`, `logradouro`, `n_endereco`, `n_unidade`, `bairro`.
-- Filtros de qualidade: somente situação paga (quando o campo existe), transferência integral quando o percentual está disponível, valor e área positivos.
-- Limitação: `base_de_calculo` é a base fiscal da guia de ITBI; não comprova, por si só, o preço efetivamente negociado. A amostra recebe confiança baixa e exige revisão do responsável técnico.
+## Critérios de inclusão
 
-## Recife/PE — ITBI
+1. Nenhum conjunto de dados é tratado como comparável apenas por aparecer em um catálogo.
+2. Um comparável individual precisa apresentar preço ou valor identificável, área, localização e origem verificável.
+3. Oferta e transação são classificadas separadamente.
+4. Valores fiscais, cadastrais e estatísticos não são tratados automaticamente como preços negociados.
+5. Registros sem dados suficientes não entram nos cálculos.
+6. Toda amostra preserva fonte, URL, identificador, data e limitações.
+7. A indisponibilidade de uma fonte não bloqueia a pesquisa em outras fontes.
 
-- Portal: https://dados.recife.pe.gov.br/dataset/imposto-sobre-transmissao-de-bens-imoveis-itbi
-- API CKAN: https://dados.recife.pe.gov.br/api/3/action/
-- Conjunto: `ae32808e-ab98-4fe4-bacf-a72b2ac14551`
-- Recurso de referência 2026: `fc95e204-a121-4b7a-94b2-e4420539c0d1`
-- Licença indicada pelo portal: Open Data Commons Open Database License (ODbL).
-- Descoberta: `package_show` procura automaticamente o recurso ITBI ativo mais recente com DataStore habilitado.
-- Coleta: `datastore_search`, ordenação por `data_transacao desc`, até 3 páginas de 100 registros.
-- Campos: `valor_avaliacao`, `area_construida`, `area_terreno`, `tipo_imovel`, `tipo_construcao`, `tipo_ocupacao`, `data_transacao`, `bairro`, `logradouro`, `numero`, `complemento`, `latitude`, `longitude`, `ano_construcao`, `padrao_acabamento`, `estado_conservacao`.
-- Limitação: o campo `valor_avaliacao` é o valor de avaliação publicado na base e não comprova isoladamente o preço negociado. A amostra recebe confiança baixa e exige revisão do responsável técnico.
+## Descoberta de fontes
 
-## Regras de qualidade e segurança
+O catálogo nacional de dados abertos é consultado por meio de descoberta genérica. Não existe configuração, lista de recursos ou mapeamento de campos exclusivo para uma prefeitura.
 
-1. Não misturar oferta, transação, base cadastral e estatística agregada como se fossem a mesma natureza de dado.
-2. Não inventar registros nem preencher valores ausentes por estimativa.
-3. Não incorporar registros sem valor e área válidos.
-4. Não tratar transferência parcial como imóvel integral.
-5. Preservar fonte, link, identificador externo, data e limitações na amostra.
-6. Consultar fontes públicas com timeout, HTTPS, allowlist de host e sem seguir redirecionamentos externos.
-7. Falha de uma página/provedor não deve descartar dados já obtidos dos demais.
-8. Expansão nacional de fontes deve ocorrer por adaptadores com esquema e licença validados; encontrar um dataset em catálogo não significa que ele contenha comparáveis prontos.
+Uma fonte municipal somente poderá ser incorporada quando houver um adaptador genérico reutilizável ou quando o mesmo padrão de integração puder ser aplicado de forma consistente às fontes equivalentes. Até lá, não haverá exceções municipais no código.
 
+## Cobertura
 
-## Cobertura municipal
-
-Os adaptadores ITBI específicos descritos acima são fontes oportunistas: são consultados somente quando o imóvel pesquisado corresponde à origem dos dados. Eles **não** definem municípios permitidos nem limitam a pesquisa.
-
-A pesquisa geral aceita qualquer município brasileiro, valida a localidade pelo IBGE e consulta o catálogo nacional de dados abertos com o município informado. Não existe lista de cidades suportadas, bloqueio por município ou status de "fora de cobertura". A ausência de uma fonte transacional específica significa apenas que aquela fonte não foi encontrada; não impede a pesquisa geral, a inclusão de ofertas ou a análise de outras evidências.
+Cobertura nacional significa aceitar pesquisas em qualquer município, não garantir que todos publiquem dados imobiliários individualizados. Quando não houver evidências suficientes, o sistema informa a limitação em vez de inventar amostras.
