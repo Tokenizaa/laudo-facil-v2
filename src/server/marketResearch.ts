@@ -167,6 +167,7 @@ async function queryCkanCatalogDiscovery(
         title: title.slice(0, 220),
         description: notes.slice(0, 600) || 'Conjunto de dados público descoberto em catálogo oficial aberto.',
         propertyCategory: criteria.propertyCategory,
+        transactionType: 'referencia',
         dataNature,
         usageTerms: d.license_title || 'Licença pública do portal oficial (verificar termos na fonte).',
         confidenceLevel: 'informativa',
