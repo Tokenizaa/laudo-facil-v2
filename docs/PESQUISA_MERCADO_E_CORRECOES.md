@@ -33,14 +33,15 @@ O sistema nunca mistura registros de naturezas diferentes:
 
 Apenas registros `anuncio` ou `transacao` com `totalPrice > 0` e `area > 0` podem ser incorporados diretamente como `MarketSample` em uma avaliação (`candidateToMarketSampleInput` recusa as demais naturezas explicitamente).
 
-## 3. Fluxo Assíncrono em Segundo Plano
+## 3. Fluxo de Pesquisa no Vercel
 
 - Rotas autenticadas, com RBAC e *rate limiting*:
   - `POST /api/geocode/lookup`
-  - `POST /api/market/auto-search` (responde **`202 Accepted`** com `runId` imediatamente, idempotente por `orgId:propertyId:fingerprint`)
-  - `POST /api/market/auto-search/status` (consulta isolada por organização)
-- O usuário pode salvar o imóvel apenas com **identificação, município e UF**; o dossiê abre imediatamente e o acompanhamento da pesquisa ocorre por polling não bloqueante com estados reais: `aguardando_pesquisa`, `pesquisando`, `parcial`, `concluida`, `sem_referencias`, `falha_temporaria`, `desatualizada`.
-- A execução em memória no servidor é resumível na interface via botão **Retomar pesquisa** (útil se o processo reiniciar ou houver instabilidade temporária em portal público).
+  - `POST /api/market/auto-search`
+- A pesquisa automática é executada dentro da própria requisição e retorna o resultado final. O cliente persiste a execução e os candidatos no Firestore após receber a resposta.
+- Não existe fila de execução em memória nem endpoint de polling de novos trabalhos: esse padrão não é durável em funções serverless.
+- A função Vercel `api/[...path].ts` encaminha as rotas `/api/*` para a aplicação Express. O servidor standalone continua disponível para desenvolvimento local.
+- A função tem limite configurado de 60 segundos; chamadas a provedores externos possuem timeout próprio. Se uma pesquisa exceder o limite, ela falha explicitamente e pode ser repetida.
 
 ## 4. Extensões de Esquema (Compatíveis e Não Destrutivas)
 
@@ -52,8 +53,8 @@ Apenas registros `anuncio` ou `transacao` com `totalPrice > 0` e `area > 0` pode
 
 ## 5. Limitações Conhecidas e Ambiente
 
-- **Cobertura territorial × disponibilidade de transações**: todos os 5.570 municípios do Brasil são aceitos e validados, porém a disponibilidade gratuita de transações unitárias estruturadas varia por município (atualmente extração direta ITBI ativa em Porto Alegre/RS e opcional em Recife/PE; demais municípios utilizam descoberta via catálogos públicos + registro manual/CSV).
-- **Completude ≠ aprovação normativa**: o percentual exibido na Visão Geral mede apenas preenchimento informacional; a emissão exige validação técnica explícita (`validateReportReadinessForEmission`, sem amostras `[DEMO]`, com área, cálculo salvo e ao menos 3 amostras no método comparativo).
-- **Ambiente local**: sem repositório `.git` (não foi possível inspecionar branch/commits nem criar commits), sem `java` (sem emulador local de Firestore/Storage) e sem Playwright/Chromium (sem E2E headless).
-- Nenhum deploy (`deploy_firebase` ou push remoto) foi executado.
+- **Cobertura territorial × disponibilidade de transações**: todos os municípios brasileiros podem ser pesquisados e identificados pelo IBGE. Não há adaptadores ITBI municipais ativos. O CKAN nacional atualmente descobre metadados de conjuntos públicos; essa descoberta não equivale à extração de transações unitárias nem garante amostra de mercado. Registros só podem ser usados como comparáveis quando houver dados individualizados, origem rastreável, preço e área verificáveis.
+- **Completude ≠ aprovação normativa**: o percentual exibido na Visão Geral mede apenas preenchimento informacional. A emissão agora executa `validateReportReadinessForEmission` no fluxo de interface e na função de persistência da versão; exige método, imóvel/localização/área, cálculo salvo, origens rastreáveis, ausência de amostras `[DEMO]` e ao menos 3 comparáveis independentes no método comparativo. Isso é uma trava mínima de produto, não certificação automática de conformidade integral com a NBR.
+- **Validação técnica**: `npm run lint`, `npm test` e `npm run build` foram executados localmente com Node 22 e aprovados; o handler Express também foi carregado e testado com Node 26, retornando HTTP 200 em `/api/health`. A verificação de rota no deploy Vercel permanece obrigatória após cada alteração.
+- A publicação do frontend e da função API é gerenciada pelo projeto Vercel conectado ao repositório.
 
