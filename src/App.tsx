@@ -159,6 +159,20 @@ export default function App() {
     setOfflineQueue(q);
   }, [activeOrg]);
 
+  useEffect(() => {
+    if (!activeOrg) return;
+    const refreshAndSync = () => {
+      void refreshQueue().catch((error) => console.warn('Fila offline permanece preservada:', error));
+    };
+    window.addEventListener('online', refreshAndSync);
+    window.addEventListener('basetecnica:offline-queue-updated', refreshAndSync);
+    refreshAndSync();
+    return () => {
+      window.removeEventListener('online', refreshAndSync);
+      window.removeEventListener('basetecnica:offline-queue-updated', refreshAndSync);
+    };
+  }, [activeOrg?.id, refreshQueue]);
+
   const refreshOrgData = useCallback(async () => {
     if (!activeOrg || !user) return;
     setLoadingOrgData(true);
