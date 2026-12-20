@@ -172,7 +172,7 @@ export function PropertyMarketResearchSection({
       } else {
         setFeedback({
           type: 'ok',
-          text: 'Pesquisa pública gratuita iniciada em segundo plano. Você pode continuar editando o dossiê normalmente.',
+          text: 'Pesquisa concluída. Resultados e proveniência foram salvos no dossiê.',
         });
       }
       await onReload();
