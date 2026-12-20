@@ -564,6 +564,7 @@ export function candidateToMarketSampleInput(
   }
   const safeUrl = canonicalizeUrl(candidate.listingUrl);
   const collectedDate = (candidate.collectedAt || new Date().toISOString()).slice(0, 10);
+  const transactionType: 'oferta' | 'transacao' = candidate.transactionType === 'transacao' ? 'transacao' : 'oferta';
 
   return {
     code: sampleCode.slice(0, 40),
@@ -572,7 +573,7 @@ export function candidateToMarketSampleInput(
     address: candidate.address?.slice(0, 240),
     latitude: candidate.latitude,
     longitude: candidate.longitude,
-    transactionType: candidate.transactionType,
+    transactionType,
     totalPrice: candidate.totalPrice,
     area: candidate.area,
     unitPrice: candidate.totalPrice / candidate.area,
