@@ -183,6 +183,73 @@ export function mapPortoAlegreItbiRecord(
 }
 
 
+
+/** Adaptador do esquema oficial ITBI 2026 da Prefeitura do Recife. */
+export function mapRecifeItbiRecord(
+  rec: Record<string, unknown>,
+  criteria: MarketSearchCriteria,
+): RawMarketListing | null {
+  const totalPrice = parseBrNumber(
+    extractRecordField(rec, ['valor_avaliacao', 'valor_transacao', 'base_de_calculo', 'valor_declarado']),
+  );
+  const isLand = /(terreno|lote|gleba)/.test(normalizeText(criteria.propertyType));
+  const area = parseBrNumber(
+    extractRecordField(
+      rec,
+      isLand
+        ? ['area_terreno', 'area_total_terreno', 'area']
+        : ['area_construida', 'area_constr_privativa', 'area_constr_total', 'area'],
+    ),
+  );
+  if (!totalPrice || !area) return null;
+
+  const neighborhood = String(extractRecordField(rec, ['bairro', 'nome_bairro']) ?? '').trim();
+  const street = String(extractRecordField(rec, ['logradouro', 'endereco']) ?? '').trim();
+  const number = String(extractRecordField(rec, ['numero', 'n_endereco']) ?? '').trim();
+  const complement = String(extractRecordField(rec, ['complemento']) ?? '').trim();
+  const address = [street, number, complement].filter(Boolean).join(', ');
+  const propertyType = String(
+    extractRecordField(rec, ['tipo_imovel', 'tipo_construcao', 'tipo_ocupacao']) ?? criteria.propertyType,
+  ).trim();
+  const latitude = parseBrNumber(extractRecordField(rec, ['latitude']));
+  const longitude = parseBrNumber(extractRecordField(rec, ['longitude']));
+  const publishedAt = String(extractRecordField(rec, ['data_transacao', 'data']) ?? '').trim();
+  const externalId = String(extractRecordField(rec, ['_id', 'sequencial']) ?? '').trim();
+
+  return {
+    providerId: 'itbi_recife_ckan',
+    sourceName: 'Portal de Dados Abertos do Recife — ITBI',
+    externalId: externalId || undefined,
+    listingUrl: 'https://dados.recife.pe.gov.br/dataset/imposto-sobre-transmissao-de-bens-imoveis-itbi',
+    title: `${propertyType || 'Imóvel'} — ${neighborhood || 'Recife'} (referência fiscal ITBI)`,
+    description: 'Registro público de transação com recolhimento de ITBI; o valor_avaliacao é valor de avaliação informado na base e não comprova, isoladamente, o preço efetivamente negociado.',
+    propertyCategory: criteria.propertyCategory,
+    propertyType: propertyType || criteria.propertyType,
+    transactionType: 'transacao',
+    dataNature: 'transacao',
+    usageTerms: 'Open Data Commons Open Database License (ODbL) — Portal de Dados Abertos do Recife.',
+    confidenceLevel: 'baixa',
+    limitations: 'Valor de avaliação informado na base de ITBI, não preço comprovado de compra e venda. Conferir data, tipologia, área, coordenadas e aderência ao mercado antes de incorporar ao método comparativo.',
+    totalPrice,
+    area,
+    address: address || undefined,
+    neighborhood: neighborhood || undefined,
+    city: String(extractRecordField(rec, ['cidade', 'city']) ?? 'Recife').trim(),
+    state: String(extractRecordField(rec, ['uf', 'estado']) ?? 'PE').trim().toUpperCase(),
+    latitude,
+    longitude,
+    ageYears: (() => {
+      const year = parseBrNumber(extractRecordField(rec, ['ano_construcao']));
+      return year && year > 1800 && year <= new Date().getFullYear()
+        ? new Date().getFullYear() - year
+        : undefined;
+    })(),
+    standard: String(extractRecordField(rec, ['padrao_acabamento']) ?? '').trim() || undefined,
+    conservation: String(extractRecordField(rec, ['estado_conservacao']) ?? '').trim() || undefined,
+    publishedAt: publishedAt || undefined,
+  };
+}
+
 interface CkanItbiConfig {
   providerId: string;
   cityNorm: string;
@@ -222,7 +289,8 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     host: 'dados.recife.pe.gov.br',
     baseUrl: 'https://dados.recife.pe.gov.br/api/3/action/datastore_search',
     resourceIdEnv: 'ITBI_RECIFE_RESOURCE_ID',
-    defaultResourceId: '',
+    defaultResourceId: 'fc95e204-a121-4b7a-94b2-e4420539c0d1',
+    packageId: 'ae32808e-ab98-4fe4-bacf-a72b2ac14551',
     sourceLabel: 'Dados Abertos Recife — ITBI',
     portalUrl: 'https://dados.recife.pe.gov.br',
     usageTerms: 'Dados públicos municipais (portal Dados Abertos Recife).',
@@ -312,13 +380,6 @@ async function queryCkanItbi(
   cfg: CkanItbiConfig,
   criteria: MarketSearchCriteria,
 ): Promise<{ status: MarketProviderExecutionResult['status']; listings: RawMarketListing[]; message?: string }> {
-  if (cfg.providerId !== 'itbi_poa_ckan') {
-    return {
-      status: 'nao_configurado',
-      listings: [],
-      message: 'A extração estruturada deste portal ainda não possui mapeamento de campos validado; nenhum dado foi interpretado como comparável.',
-    };
-  }
   const resourceId = (await resolveCkanItbiResourceId(cfg)).trim();
   if (!resourceId) {
     return {
@@ -362,8 +423,9 @@ async function queryCkanItbi(
     };
   }
 
+  const mapper = cfg.providerId === 'itbi_poa_ckan' ? mapPortoAlegreItbiRecord : mapRecifeItbiRecord;
   const listings = records
-    .map((rec) => mapPortoAlegreItbiRecord(rec, criteria))
+    .map((rec) => mapper(rec, criteria))
     .filter((item): item is RawMarketListing => item !== null);
 
   return {
@@ -512,12 +574,12 @@ export function listMarketProviderStatuses(city?: string, state?: string): Marke
       kind: 'dados_abertos_publicos',
       dataNature: 'transacao',
       transactionType: 'transacao',
-      configured: Boolean((process.env.ITBI_RECIFE_RESOURCE_ID || '').trim()),
+      configured: Boolean((process.env.ITBI_RECIFE_RESOURCE_ID || CKAN_ITBI_CONFIGS[1].defaultResourceId).trim()),
       availableForCity: cityNorm ? cityNorm === 'recife' && (!stateNorm || stateNorm === 'pe') : undefined,
-      coverageNote: 'Transações públicas reais de ITBI em Recife/PE (exige ITBI_RECIFE_RESOURCE_ID vigente).',
+      coverageNote: 'Base pública oficial de ITBI Recife com descoberta automática do recurso anual mais recente via CKAN; sem chave comercial.',
       requiresContract: false,
-      envVarsRequired: ['ITBI_RECIFE_RESOURCE_ID (opcional)'],
-      limitations: 'Restrito a Recife/PE; não possui anúncios de oferta.',
+      envVarsRequired: [],
+      limitations: 'Restrito a Recife/PE; valor de avaliação informado no ITBI não equivale necessariamente ao preço negociado. Recurso anual descoberto automaticamente; variável de ambiente serve apenas para sobrescrever.',
     },
     {
       providerId: 'ckan_capitais_publicos',
