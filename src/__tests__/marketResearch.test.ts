@@ -13,6 +13,7 @@ import {
 import {
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
+  mapPortoAlegreItbiRecord,
   startBackgroundMarketSearch,
 } from '../server/marketResearch';
 import type { Property } from '../types/domain';
@@ -282,6 +283,51 @@ describe('marketResearch server provider orchestration (free national open data)
     expect(statuses.find((s) => s.providerId === 'dados_gov_br_ckan')?.configured).toBe(true);
     expect(statuses.find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(false);
     expect(listMarketProviderStatuses('Porto Alegre', 'RS').find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(true);
+  });
+
+
+  it('maps Porto Alegre ITBI using the real public schema and excludes partial or unpaid transfers', () => {
+    const { criteria } = buildSearchCriteriaFromProperty({
+      ...sampleProperty,
+      city: 'Porto Alegre',
+      state: 'RS',
+      neighborhood: 'Centro Histórico',
+      propertyType: 'Apartamento',
+    });
+    const valid = mapPortoAlegreItbiRecord(
+      {
+        _id: 42,
+        situacao: 'Pago',
+        data_pagamento: '2026-11-10',
+        base_de_calculo: '850000.00',
+        perc_transmitido: '100',
+        logradouro: 'Rua dos Andradas',
+        n_endereco: '100',
+        bairro: 'CENTRO HISTORICO',
+        area_constr_privativa: '85.5',
+        area_constr_total: '100.0',
+        area_total_terreno: '0',
+      },
+      criteria,
+    );
+    expect(valid).not.toBeNull();
+    expect(valid?.totalPrice).toBe(850000);
+    expect(valid?.area).toBe(85.5);
+    expect(valid?.publishedAt).toBe('2026-11-10');
+    expect(valid?.dataNature).toBe('transacao');
+    expect(valid?.limitations).toContain('não preço comprovado');
+
+    const partial = mapPortoAlegreItbiRecord(
+      { situacao: 'Pago', data_pagamento: '2026-11-10', base_de_calculo: 500000, perc_transmitido: 50, area_constr_privativa: 85 },
+      criteria,
+    );
+    expect(partial).toBeNull();
+
+    const unpaid = mapPortoAlegreItbiRecord(
+      { situacao: 'Cancelado', base_de_calculo: 500000, area_constr_privativa: 85 },
+      criteria,
+    );
+    expect(unpaid).toBeNull();
   });
 
   it('separates aggregated/cadastral/catalog references as non-incorporable MarketSamples', () => {
