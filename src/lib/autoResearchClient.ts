@@ -43,16 +43,6 @@ interface AutoSearchResponse {
   error?: string;
 }
 
-const emptyCounts = (): PropertyResearchRun['counts'] => ({
-  found: 0,
-  valid: 0,
-  duplicated: 0,
-  incomplete: 0,
-  incompatible: 0,
-  discarded: 0,
-  incorporated: 0,
-});
-
 export async function lookupAddressFree(
   orgId: string,
   input: {
@@ -162,44 +152,17 @@ export async function triggerPropertyAutoResearch(params: {
     return { started: false, reason: errMsg };
   }
 
-  // Persist initial run document immediately (best-effort)
-  try {
-    await savePropertyResearchRun(
-      orgId,
-      property.id,
-      body.runId,
-      {
-        status: body.status,
-        triggerReason,
-        propertyFingerprint: fingerprint,
-        startedAtIso: body.startedAtIso,
-        finishedAtIso: body.finishedAtIso,
-        criteria,
-        counts: body.result?.counts ?? emptyCounts(),
-        coverageNote:
-          body.result?.coverageNote ?? 'Pesquisa de mercado concluída no backend.',
-        errorMessage: body.errorMessage,
-        attemptNumber: 1,
-      },
-      false,
-    );
-  } catch {
-    // If the runId already exists (idempotent hit), update is harmless to skip
+  if (!body.result) {
+    const errMsg = 'A API de pesquisa não retornou o resultado final da execução.';
+    await updatePropertyResearchState(orgId, property.id, {
+      marketResearchStatus: 'falha_temporaria',
+      marketResearchError: errMsg,
+      marketResearchFingerprint: fingerprint,
+    });
+    return { started: false, reason: errMsg };
   }
 
-  await updatePropertyResearchState(orgId, property.id, {
-    marketResearchStatus: body.status,
-    marketResearchLastRunId: body.runId,
-    marketResearchLastRunAt: body.startedAtIso,
-    marketResearchFingerprint: fingerprint,
-    marketResearchError: body.errorMessage ?? '',
-    marketResearchCoverageNote:
-      body.result?.coverageNote ?? 'Pesquisa de mercado processada no backend.',
-  });
-
-  if (body.result && body.status !== 'pesquisando') {
-    await persistCompletedAutoResearch(orgId, property.id, body, fingerprint);
-  }
+  await persistCompletedAutoResearch(orgId, property.id, body, fingerprint, triggerReason);
 
   return { started: true, runId: body.runId, criteria, fingerprint };
 }
@@ -209,6 +172,7 @@ async function persistCompletedAutoResearch(
   propertyId: string,
   body: AutoSearchResponse,
   fingerprint?: string,
+  triggerReason: PropertyResearchRun['triggerReason'] = 'manual',
 ): Promise<void> {
   const result = body.result;
   const counts = result?.counts ?? summarizeCandidatesCounts(result?.candidates ?? []);
@@ -219,7 +183,7 @@ async function persistCompletedAutoResearch(
       body.runId,
       {
         status: body.status,
-        triggerReason: 'manual',
+        triggerReason,
         startedAtIso: body.startedAtIso,
         finishedAtIso: body.finishedAtIso || new Date().toISOString(),
         criteria: result?.criteriaUsed ?? {
@@ -280,8 +244,7 @@ async function persistCompletedAutoResearch(
 }
 
 /**
- * Consulta o status da execução em segundo plano até atingir estado terminal
- * e persiste o resultado completo (execução + candidatos + estado do imóvel).
+ * Recupera estados antigos de pesquisas em memória que não sobreviveram à migração para Vercel.
  */
 export async function pollPropertyAutoResearch(params: {
   orgId: string;
@@ -337,7 +300,7 @@ export async function pollPropertyAutoResearch(params: {
 
     const body = (await res.json()) as AutoSearchResponse;
     if (body.status !== 'pesquisando') {
-      await persistCompletedAutoResearch(orgId, propertyId, body, propertyFingerprint);
+      await persistCompletedAutoResearch(orgId, propertyId, body, propertyFingerprint, 'manual');
       onUpdate?.(body.status, true);
       return body;
     }
