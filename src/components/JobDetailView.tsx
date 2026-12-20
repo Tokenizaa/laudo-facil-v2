@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Camera } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   listCalculations,
@@ -45,6 +45,7 @@ interface JobDetailViewProps {
   onOpenPropertyDossier?: (property: Property) => void;
   onJobUpdated: () => Promise<void>;
   onQueueChanged: () => Promise<void>;
+  onOpenFieldCapture?: () => void;
 }
 
 type JobTab = 'avaliacao' | 'vistoria' | 'laudo' | 'assistente';
@@ -61,6 +62,7 @@ export function JobDetailView({
   onOpenPropertyDossier,
   onJobUpdated,
   onQueueChanged,
+  onOpenFieldCapture,
 }: JobDetailViewProps) {
   const isValuation = job.modality === 'avaliacao_urbana' || job.modality === 'avaliacao_rural';
   const [tab, setTab] = useState<JobTab>(isValuation ? 'avaliacao' : 'vistoria');
@@ -148,6 +150,7 @@ export function JobDetailView({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenFieldCapture && <button type="button" onClick={onOpenFieldCapture} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Camera className="h-4 w-4" />Captura de campo</button>}
             <label className="text-xs text-slate-500">Etapa:</label>
             <select
               value={job.status}
