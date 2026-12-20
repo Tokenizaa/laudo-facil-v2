@@ -1,7 +1,9 @@
 import { Send } from 'lucide-react';
 import { useState } from 'react';
+import { recordAiExecutionLog } from '../lib/dataService';
 import { auth } from '../lib/firebase';
 import type {
+  AiExecutionLog,
   CalculationRecord,
   InspectionFinding,
   MarketSample,
@@ -33,6 +35,7 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
   );
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [evidenceSummary, setEvidenceSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleRun = async (e: React.FormEvent) => {
@@ -41,6 +44,7 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
     setLoading(true);
     setError(null);
     setResult(null);
+    setEvidenceSummary(null);
 
     try {
       const idToken = await auth.currentUser?.getIdToken();
@@ -114,11 +118,25 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
         }),
       });
       const data = await res.json();
+      if (data?.execution && typeof data.execution === 'object') {
+        const exec = data.execution as Omit<AiExecutionLog, 'id' | 'orgId' | 'actorUid' | 'createdAt'>;
+        void recordAiExecutionLog(orgId, {
+          ...exec,
+          jobId: job.id,
+          propertyId: property?.id,
+        });
+      }
       if (!res.ok) {
         setError(data.error || 'Falha ao consultar o assistente técnico.');
         return;
       }
       setResult(data.text);
+      const count = typeof data?.execution?.evidenceCount === 'number' ? data.execution.evidenceCount : 0;
+      setEvidenceSummary(
+        count > 0
+          ? `Baseado em ${count} registro(s) persistido(s) deste trabalho.`
+          : 'Baseado exclusivamente nos dados informados na requisição.',
+      );
     } catch {
       setError('Erro de comunicação com o servidor do assistente.');
     } finally {
@@ -194,6 +212,7 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
           <p className="text-[11px] font-medium text-slate-500">
             Rascunho assistido — revisão e responsabilidade exclusiva do profissional (CREA/CAU)
+            {evidenceSummary ? ` · ${evidenceSummary}` : ''}
           </p>
           <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">{result}</div>
         </div>

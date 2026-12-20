@@ -346,6 +346,307 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "PropertyResearchRun": {
+      "title": "PropertyResearchRun",
+      "description": "Histórico e estado resumível de pesquisa de mercado automatizada vinculada ao imóvel.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["aguardando_pesquisa", "pesquisando", "parcial", "concluida", "sem_referencias", "falha_temporaria", "desatualizada"] },
+        "triggerReason": { "type": "string", "enum": ["cadastro_inicial", "atualizacao_cadastral", "manual", "retomada"] },
+        "startedAtIso": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "status", "triggerReason", "startedAtIso", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MarketSearch": {
+      "title": "MarketSearch",
+      "description": "Registro auditável de pesquisa de mercado vinculada a um trabalho.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "executedAtIso": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "executedAtIso", "createdBy", "createdAt"]
+    },
+    "MarketCandidate": {
+      "title": "MarketCandidate",
+      "description": "Referência ou candidato coletado antes da incorporação como amostra.",
+      "type": "object",
+      "properties": {
+        "searchId": { "type": "string", "maxLength": 128 },
+        "providerId": { "type": "string", "maxLength": 80 },
+        "sourceName": { "type": "string", "maxLength": 160 },
+        "transactionType": { "type": "string", "enum": ["oferta", "transacao"] },
+        "dataNature": { "type": "string", "enum": ["anuncio", "transacao", "cadastro_imobiliario", "estatistica_agregada", "outra_referencia"] },
+        "reviewStatus": { "type": "string", "enum": ["pendente", "incorporado", "descartado", "duplicado", "incompleto"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["searchId", "providerId", "sourceName", "transactionType", "reviewStatus", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ReconciliationItem": {
+      "title": "ReconciliationItem",
+      "description": "Fila de reconciliação administrativa para exclusões pendentes no Storage.",
+      "type": "object",
+      "properties": {
+        "entityType": { "type": "string", "enum": ["property_document", "property_evidence"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "storageBackend": { "type": "string", "enum": ["firebase_storage", "indexeddb_local"] },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pendente", "resolvido"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entityType", "entityId", "storageBackend", "storagePath", "errorMessage", "status", "createdBy", "createdAt"]
+    },
+    "AiExecutionLog": {
+      "title": "AiExecutionLog",
+      "description": "Trilha imutável de execução do roteador de modelos IA, tentativas de fallback e evidências utilizadas.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "task": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["success", "insufficient_evidence", "all_models_failed"] },
+        "selectedProviderId": { "type": "string", "enum": ["nvidia_nim_primary", "nvidia_nim_fast", "gemini_secondary", "custom_openai_compatible"] },
+        "selectedModel": { "type": "string", "maxLength": 160 },
+        "usedFallback": { "type": "boolean" },
+        "attempts": { "type": "array" },
+        "evidenceCount": { "type": "number" },
+        "evidenceIds": { "type": "array" },
+        "ragMode": { "type": "string", "enum": ["nvidia_hybrid", "lexical_spatial_fallback", "none"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["task", "status", "usedFallback", "attempts", "evidenceCount", "evidenceIds", "actorUid", "createdAt"]
+    },
+    "ValuationEvidenceLink": {
+      "title": "ValuationEvidenceLink",
+      "description": "Vínculo imutável entre laudo/avaliação e a evidência persistida efetivamente utilizada.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "reportId": { "type": "string", "maxLength": 128 },
+        "reportVersion": { "type": "number" },
+        "searchId": { "type": "string", "maxLength": 128 },
+        "evidenceType": { "type": "string", "enum": ["sample", "research_candidate", "property_document", "property_evidence", "calculation"] },
+        "evidenceId": { "type": "string", "maxLength": 128 },
+        "sourceName": { "type": "string", "maxLength": 200 },
+        "snapshotSummary": { "type": "string", "maxLength": 600 },
+        "sourceUrl": { "type": "string", "maxLength": 600 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "evidenceType", "evidenceId", "sourceName", "snapshotSummary", "createdBy", "createdAt"]
+    },
+    "DocumentEmbedding": {
+      "title": "DocumentEmbedding",
+      "description": "Representação vetorial separada dos documentos originais para recuperação híbrida RAG.",
+      "type": "object",
+      "properties": {
+        "sourceType": { "type": "string", "enum": ["property_document", "property_evidence", "research_candidate", "market_sample", "finding"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "model": { "type": "string", "maxLength": 160 },
+        "dimensions": { "type": "number" },
+        "vector": { "type": "array" },
+        "textDigest": { "type": "string", "maxLength": 400 },
+        "sha256": { "type": "string", "maxLength": 80 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceType", "sourceId", "model", "dimensions", "vector", "textDigest", "createdBy", "createdAt"]
+    },
+    "AgentDepartment": {
+      "title": "AgentDepartment",
+      "description": "Departamento permanente da organização multiagente.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 16 },
+        "name": { "type": "string", "maxLength": 140 },
+        "leadAgentId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 400 },
+        "mission": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "leadAgentId", "description", "mission", "order", "createdAt", "updatedAt"]
+    },
+    "AgentRecord": {
+      "title": "AgentRecord",
+      "description": "Agente permanente ou especialista contratado no banco de talentos.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "roleTitle": { "type": "string", "maxLength": 180 },
+        "departmentId": { "type": "string", "maxLength": 64 },
+        "reportsTo": { "type": "string", "maxLength": 128 },
+        "mission": { "type": "string", "maxLength": 800 },
+        "specialties": { "type": "array" },
+        "instructions": { "type": "string", "maxLength": 2000 },
+        "authorizedTools": { "type": "array" },
+        "accessLevel": { "type": "string", "enum": ["human_authority", "executive", "lead", "specialist", "auditor"] },
+        "successCriteria": { "type": "array" },
+        "limitations": { "type": "array" },
+        "version": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["available", "hired", "disabled"] },
+        "isCore": { "type": "boolean" },
+        "canDelegateTo": { "type": "array" },
+        "canAudit": { "type": "boolean" },
+        "tasksCompleted": { "type": "number" },
+        "tasksFailed": { "type": "number" },
+        "avgDurationMs": { "type": "number" },
+        "lastActiveAt": { "type": "string", "maxLength": 40 },
+        "hiredBy": { "type": "string", "maxLength": 128 },
+        "hiredAt": { "type": "string", "maxLength": 40 },
+        "disabledBy": { "type": "string", "maxLength": 128 },
+        "disabledAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "roleTitle", "departmentId", "reportsTo", "mission", "specialties", "instructions", "authorizedTools", "accessLevel", "successCriteria", "limitations", "version", "status", "isCore", "tasksCompleted", "tasksFailed", "createdAt", "updatedAt"]
+    },
+    "AgentProject": {
+      "title": "AgentProject",
+      "description": "Projeto/missão coordenada pelo Chief of Staff e Diretor Técnico.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 220 },
+        "goal": { "type": "string", "maxLength": 2000 },
+        "workflowType": { "type": "string", "enum": ["full_valuation", "market_research", "calculation_review", "document_check", "report_audit", "pending_explanation"] },
+        "requestedBy": { "type": "string", "maxLength": 128 },
+        "requestedByName": { "type": "string", "maxLength": 140 },
+        "chiefOfStaffId": { "type": "string", "maxLength": 128 },
+        "directorId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["planning", "running", "waiting_approval", "completed", "failed", "cancelled"] },
+        "plannerMode": { "type": "string", "enum": ["nvidia_nim", "deterministic_workflow"] },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "pendingItems": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "organizationId", "title", "goal", "workflowType", "requestedBy", "chiefOfStaffId", "directorId", "status", "plannerMode", "createdAt", "updatedAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "Tarefa persistente do Global Orchestrator com lease, heartbeat, retry, idempotência e dependências.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "parentTaskId": { "type": "string", "maxLength": 128 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 220 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "priority": { "type": "string", "enum": ["baixa", "media", "alta", "critica"] },
+        "status": { "type": "string", "enum": ["queued", "assigned", "running", "waiting_dependency", "waiting_approval", "completed", "failed", "cancelled", "retrying"] },
+        "dependencies": { "type": "array" },
+        "attempts": { "type": "number" },
+        "maxAttempts": { "type": "number" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "approvalRequired": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["not_required", "pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "organizationId", "projectId", "agentId", "createdBy", "title", "description", "priority", "status", "dependencies", "attempts", "maxAttempts", "idempotencyKey", "approvalRequired", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "AgentTaskEvent": {
+      "title": "AgentTaskEvent",
+      "description": "Histórico imutável de eventos do runtime multiagente.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "organizationId", "projectId", "agentId", "actorUid", "eventType", "summary", "createdAt"]
+    },
+    "AgentApproval": {
+      "title": "AgentApproval",
+      "description": "Aprovação humana obrigatória para ações críticas.",
+      "type": "object",
+      "properties": {
+        "approvalId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "actionType": { "type": "string", "enum": ["official_premises", "final_calculation", "data_deletion", "report_emission", "signature", "external_sharing", "hire_agent"] },
+        "title": { "type": "string", "maxLength": 220 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "requestedByAgentId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["approvalId", "organizationId", "projectId", "actionType", "title", "description", "requestedByAgentId", "status", "createdAt", "updatedAt"]
+    },
+    "AgentMemoryEntry": {
+      "title": "AgentMemoryEntry",
+      "description": "Memória persistente em 6 camadas isolada por organização.",
+      "type": "object",
+      "properties": {
+        "memoryId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "layer": { "type": "string", "enum": ["organizacional", "projeto", "imovel", "avaliacao", "agente", "tarefa"] },
+        "scopeId": { "type": "string", "maxLength": 128 },
+        "sourceType": { "type": "string", "maxLength": 80 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "dataClassification": { "type": "string", "enum": ["dado_original", "dado_extraido", "dado_normalizado", "resultado_calculado", "recomendacao_ia", "decisao_humana"] },
+        "title": { "type": "string", "maxLength": 220 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "provenance": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memoryId", "organizationId", "layer", "scopeId", "sourceType", "sourceId", "dataClassification", "title", "content", "provenance", "createdBy", "createdAt"]
+    },
+    "AgentMessage": {
+      "title": "AgentMessage",
+      "description": "Comunicação persistente Chief of Staff e entre agentes.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "fromType": { "type": "string", "enum": ["human", "agent", "system"] },
+        "fromId": { "type": "string", "maxLength": 128 },
+        "toId": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["chief_of_staff", "agent_to_agent", "audit", "approval"] },
+        "content": { "type": "string", "maxLength": 4000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "organizationId", "fromType", "fromId", "toId", "channel", "content", "createdBy", "createdAt"]
     }
   },
   "firestore": {
@@ -428,6 +729,70 @@
     "/organizations/{orgId}/auditLogs/{logId}": {
       "schema": { "$ref": "AuditLog" },
       "description": "Trilha de auditoria imutável."
+    },
+    "/organizations/{orgId}/properties/{propertyId}/researchRuns/{runId}": {
+      "schema": { "$ref": "PropertyResearchRun" },
+      "description": "Execuções de pesquisa automatizada vinculadas ao imóvel."
+    },
+    "/organizations/{orgId}/properties/{propertyId}/researchCandidates/{candidateId}": {
+      "schema": { "$ref": "MarketCandidate" },
+      "description": "Candidatos públicos coletados para o imóvel."
+    },
+    "/organizations/{orgId}/jobs/{jobId}/marketSearches/{searchId}": {
+      "schema": { "$ref": "MarketSearch" },
+      "description": "Histórico auditável de pesquisas de mercado do trabalho."
+    },
+    "/organizations/{orgId}/jobs/{jobId}/marketCandidates/{candidateId}": {
+      "schema": { "$ref": "MarketCandidate" },
+      "description": "Candidatos de pesquisa vinculados ao trabalho."
+    },
+    "/organizations/{orgId}/reconciliationQueue/{itemId}": {
+      "schema": { "$ref": "ReconciliationItem" },
+      "description": "Fila administrativa de reconciliação de exclusões."
+    },
+    "/organizations/{orgId}/aiExecutionLogs/{logId}": {
+      "schema": { "$ref": "AiExecutionLog" },
+      "description": "Logs imutáveis de execução do roteador de IA e fallbacks."
+    },
+    "/organizations/{orgId}/valuationEvidence/{linkId}": {
+      "schema": { "$ref": "ValuationEvidenceLink" },
+      "description": "Vínculos imutáveis de evidências efetivamente usadas em laudos."
+    },
+    "/organizations/{orgId}/documentEmbeddings/{embId}": {
+      "schema": { "$ref": "DocumentEmbedding" },
+      "description": "Embeddings vetoriais persistidos para recuperação híbrida RAG."
+    },
+    "/organizations/{orgId}/agentDepartments/{departmentId}": {
+      "schema": { "$ref": "AgentDepartment" },
+      "description": "Departamentos permanentes da organização multiagente."
+    },
+    "/organizations/{orgId}/agents/{agentId}": {
+      "schema": { "$ref": "AgentRecord" },
+      "description": "Agentes registrados, organograma e banco de talentos."
+    },
+    "/organizations/{orgId}/agentProjects/{projectId}": {
+      "schema": { "$ref": "AgentProject" },
+      "description": "Projetos multiagente conduzidos pelo Chief of Staff."
+    },
+    "/organizations/{orgId}/agentTasks/{taskId}": {
+      "schema": { "$ref": "AgentTask" },
+      "description": "Fila persistente de tarefas do Global Orchestrator."
+    },
+    "/organizations/{orgId}/agentTaskEvents/{eventId}": {
+      "schema": { "$ref": "AgentTaskEvent" },
+      "description": "Eventos imutáveis de execução e auditoria multiagente."
+    },
+    "/organizations/{orgId}/agentApprovals/{approvalId}": {
+      "schema": { "$ref": "AgentApproval" },
+      "description": "Aprovações humanas para ações críticas."
+    },
+    "/organizations/{orgId}/agentMemories/{memoryId}": {
+      "schema": { "$ref": "AgentMemoryEntry" },
+      "description": "Memória persistente em 6 camadas."
+    },
+    "/organizations/{orgId}/agentMessages/{messageId}": {
+      "schema": { "$ref": "AgentMessage" },
+      "description": "Comunicação persistente Chief of Staff e inter-agentes."
     }
   }
 }

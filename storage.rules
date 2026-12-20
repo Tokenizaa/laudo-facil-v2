@@ -14,7 +14,7 @@ service firebase.storage {
     }
 
     function memberDoc(orgId) {
-      return firestore.get(/databases/ai-studio-115300b3-bb8c-4773-aea3-6dd2b792eadd/documents/organizations/$(orgId)/members/$(request.auth.uid)).data;
+      return firestore.get(/databases/ai-studio-laudofcilavaliae-29f73241-2cd4-47d0-9bc5-9a1f13106e46/documents/organizations/$(orgId)/members/$(request.auth.uid)).data;
     }
 
     function isActiveMember(orgId) {

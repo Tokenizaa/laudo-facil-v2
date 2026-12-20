@@ -739,6 +739,302 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAiExecutionLog(data) {
+      return data.keys().hasAll(['task', 'status', 'usedFallback', 'attempts', 'evidenceCount', 'evidenceIds', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly([
+          'jobId', 'propertyId', 'task', 'status', 'selectedProviderId', 'selectedModel',
+          'usedFallback', 'attempts', 'evidenceCount', 'evidenceIds', 'validationIssues',
+          'ragMode', 'actorUid', 'createdAt'
+        ])
+        && isOptStr(data, 'jobId', 128)
+        && isOptStr(data, 'propertyId', 128)
+        && data.task is string && data.task.size() >= 1 && data.task.size() <= 80
+        && data.status in ['success', 'insufficient_evidence', 'all_models_failed']
+        && (!( 'selectedProviderId' in data ) || data.selectedProviderId in ['nvidia_nim_primary', 'nvidia_nim_fast', 'gemini_secondary', 'custom_openai_compatible'])
+        && isOptStr(data, 'selectedModel', 160)
+        && data.usedFallback is bool
+        && data.attempts is list && data.attempts.size() <= 10
+        && data.evidenceCount is number && data.evidenceCount >= 0 && data.evidenceCount <= 500
+        && data.evidenceIds is list && data.evidenceIds.size() <= 100 && (data.evidenceIds.size() == 0 || data.evidenceIds[0] is string)
+        && (!( 'validationIssues' in data ) || (data.validationIssues is list && data.validationIssues.size() <= 20 && (data.validationIssues.size() == 0 || data.validationIssues[0] is string)))
+        && (!( 'ragMode' in data ) || data.ragMode in ['nvidia_hybrid', 'lexical_spatial_fallback', 'none'])
+        && data.actorUid is string && data.actorUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidValuationEvidenceLink(data) {
+      return data.keys().hasAll(['jobId', 'evidenceType', 'evidenceId', 'sourceName', 'snapshotSummary', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'jobId', 'propertyId', 'reportId', 'reportVersion', 'searchId',
+          'evidenceType', 'evidenceId', 'sourceName', 'dataNature',
+          'snapshotSummary', 'sourceUrl', 'collectedAtIso', 'createdBy', 'createdAt'
+        ])
+        && data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128
+        && isOptStr(data, 'propertyId', 128)
+        && isOptStr(data, 'reportId', 128)
+        && isOptNum(data, 'reportVersion')
+        && isOptStr(data, 'searchId', 128)
+        && data.evidenceType in ['sample', 'research_candidate', 'property_document', 'property_evidence', 'calculation']
+        && data.evidenceId is string && data.evidenceId.size() >= 1 && data.evidenceId.size() <= 128
+        && data.sourceName is string && data.sourceName.size() <= 200
+        && (!( 'dataNature' in data ) || isValidDataNature(data.dataNature))
+        && data.snapshotSummary is string && data.snapshotSummary.size() <= 600
+        && isOptStr(data, 'sourceUrl', 600)
+        && isOptStr(data, 'collectedAtIso', 40)
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentEmbedding(data) {
+      return data.keys().hasAll(['sourceType', 'sourceId', 'model', 'dimensions', 'vector', 'textDigest', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'sourceType', 'sourceId', 'propertyId', 'jobId', 'dataNature',
+          'model', 'dimensions', 'vector', 'textDigest', 'sha256', 'createdBy', 'createdAt'
+        ])
+        && data.sourceType in ['property_document', 'property_evidence', 'research_candidate', 'market_sample', 'finding']
+        && data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 128
+        && isOptStr(data, 'propertyId', 128)
+        && isOptStr(data, 'jobId', 128)
+        && (!( 'dataNature' in data ) || isValidDataNature(data.dataNature))
+        && data.model is string && data.model.size() <= 160
+        && data.dimensions is int && data.dimensions >= 1 && data.dimensions <= 2048
+        && data.vector is list && data.vector.size() == data.dimensions && data.vector[0] is number
+        && data.textDigest is string && data.textDigest.size() <= 400
+        && isOptStr(data, 'sha256', 80)
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentDepartment(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'leadAgentId', 'description', 'mission', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'code', 'name', 'leadAgentId', 'description', 'mission', 'order', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.code is string && data.code.size() <= 16
+        && data.name is string && data.name.size() <= 140
+        && data.leadAgentId is string && data.leadAgentId.size() <= 128
+        && data.description is string && data.description.size() <= 400
+        && data.mission is string && data.mission.size() <= 500
+        && data.order is number && data.order >= 0 && data.order <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentRecord(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'roleTitle', 'departmentId', 'reportsTo', 'mission', 'specialties',
+          'instructions', 'authorizedTools', 'accessLevel', 'successCriteria', 'limitations',
+          'version', 'status', 'isCore', 'tasksCompleted', 'tasksFailed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'roleTitle', 'departmentId', 'reportsTo', 'mission', 'specialties',
+          'instructions', 'authorizedTools', 'accessLevel', 'successCriteria', 'limitations',
+          'version', 'status', 'isCore', 'canDelegateTo', 'canAudit', 'tasksCompleted', 'tasksFailed',
+          'avgDurationMs', 'lastActiveAt', 'hiredBy', 'hiredAt', 'disabledBy', 'disabledAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() <= 140
+        && data.roleTitle is string && data.roleTitle.size() <= 180
+        && data.departmentId in ['executive', 'market_research', 'valuation_engineering', 'documentation', 'compliance', 'inspection', 'technical_reports', 'quality_audit']
+        && data.reportsTo is string && data.reportsTo.size() <= 128
+        && data.mission is string && data.mission.size() <= 800
+        && data.specialties is list && data.specialties.size() <= 20
+        && data.instructions is string && data.instructions.size() <= 2000
+        && data.authorizedTools is list && data.authorizedTools.size() <= 20
+        && data.accessLevel in ['human_authority', 'executive', 'lead', 'specialist', 'auditor']
+        && data.successCriteria is list && data.successCriteria.size() <= 20
+        && data.limitations is list && data.limitations.size() <= 20
+        && data.version is string && data.version.size() <= 32
+        && data.status in ['available', 'hired', 'disabled']
+        && data.isCore is bool
+        && (!( 'canDelegateTo' in data ) || (data.canDelegateTo is list && data.canDelegateTo.size() <= 20))
+        && isOptBool(data, 'canAudit')
+        && data.tasksCompleted is number && data.tasksCompleted >= 0
+        && data.tasksFailed is number && data.tasksFailed >= 0
+        && isOptNum(data, 'avgDurationMs')
+        && isOptStr(data, 'lastActiveAt', 40)
+        && isOptStr(data, 'hiredBy', 128)
+        && isOptStr(data, 'hiredAt', 40)
+        && isOptStr(data, 'disabledBy', 128)
+        && isOptStr(data, 'disabledAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentProject(data) {
+      return data.keys().hasAll([
+          'projectId', 'organizationId', 'title', 'goal', 'workflowType', 'requestedBy',
+          'chiefOfStaffId', 'directorId', 'status', 'plannerMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'organizationId', 'propertyId', 'jobId', 'title', 'goal', 'workflowType',
+          'requestedBy', 'requestedByName', 'chiefOfStaffId', 'directorId', 'status',
+          'plannerMode', 'summary', 'pendingItems', 'createdAt', 'updatedAt', 'completedAt'
+        ])
+        && data.projectId is string && isValidId(data.projectId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && isOptStr(data, 'propertyId', 128)
+        && isOptStr(data, 'jobId', 128)
+        && data.title is string && data.title.size() <= 220
+        && data.goal is string && data.goal.size() <= 2000
+        && data.workflowType in ['full_valuation', 'market_research', 'calculation_review', 'document_check', 'report_audit', 'pending_explanation']
+        && data.requestedBy is string && data.requestedBy.size() <= 128
+        && isOptStr(data, 'requestedByName', 140)
+        && data.chiefOfStaffId is string && data.chiefOfStaffId.size() <= 128
+        && data.directorId is string && data.directorId.size() <= 128
+        && data.status in ['planning', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled']
+        && data.plannerMode in ['nvidia_nim', 'deterministic_workflow']
+        && isOptStr(data, 'summary', 3000)
+        && (!( 'pendingItems' in data ) || (data.pendingItems is list && data.pendingItems.size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentTask(data) {
+      return data.keys().hasAll([
+          'taskId', 'organizationId', 'projectId', 'agentId', 'createdBy', 'title',
+          'description', 'priority', 'status', 'input', 'dependencies', 'attempts',
+          'maxAttempts', 'idempotencyKey', 'approvalRequired', 'approvalStatus',
+          'toolsPlanned', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'taskId', 'organizationId', 'projectId', 'propertyId', 'parentTaskId', 'agentId',
+          'createdBy', 'title', 'description', 'priority', 'status', 'input', 'output',
+          'dependencies', 'deadline', 'attempts', 'maxAttempts', 'leaseOwner', 'leaseExpiresAt',
+          'heartbeatAt', 'idempotencyKey', 'error', 'approvalRequired', 'approvalStatus',
+          'approvalActionType', 'toolsPlanned', 'toolsUsed', 'sources', 'modelVersion',
+          'promptVersion', 'dataClassification', 'producedByAgentId', 'auditVerifiedByAgentId',
+          'limitations', 'startedAtIso', 'completedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.taskId is string && isValidId(data.taskId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && data.projectId is string && isValidId(data.projectId)
+        && isOptStr(data, 'propertyId', 128)
+        && isOptStr(data, 'parentTaskId', 128)
+        && data.agentId is string && data.agentId.size() <= 128
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.title is string && data.title.size() <= 220
+        && data.description is string && data.description.size() <= 1500
+        && data.priority in ['baixa', 'media', 'alta', 'critica']
+        && data.status in ['queued', 'assigned', 'running', 'waiting_dependency', 'waiting_approval', 'completed', 'failed', 'cancelled', 'retrying']
+        && data.input is map
+        && (!( 'output' in data ) || data.output is map)
+        && data.dependencies is list && data.dependencies.size() <= 20
+        && isOptStr(data, 'deadline', 40)
+        && data.attempts is number && data.attempts >= 0 && data.attempts <= 20
+        && data.maxAttempts is number && data.maxAttempts >= 1 && data.maxAttempts <= 10
+        && isOptStr(data, 'leaseOwner', 140)
+        && isOptStr(data, 'leaseExpiresAt', 40)
+        && isOptStr(data, 'heartbeatAt', 40)
+        && data.idempotencyKey is string && data.idempotencyKey.size() <= 128
+        && (!( 'error' in data ) || data.error is map)
+        && data.approvalRequired is bool
+        && data.approvalStatus in ['not_required', 'pending', 'approved', 'rejected']
+        && (!( 'approvalActionType' in data ) || data.approvalActionType in ['official_premises', 'final_calculation', 'data_deletion', 'report_emission', 'signature', 'external_sharing', 'hire_agent'])
+        && data.toolsPlanned is list && data.toolsPlanned.size() <= 20
+        && (!( 'toolsUsed' in data ) || (data.toolsUsed is list && data.toolsUsed.size() <= 20))
+        && (!( 'sources' in data ) || (data.sources is list && data.sources.size() <= 60))
+        && isOptStr(data, 'modelVersion', 160)
+        && isOptStr(data, 'promptVersion', 40)
+        && (!( 'dataClassification' in data ) || data.dataClassification in ['dado_original', 'dado_extraido', 'dado_normalizado', 'resultado_calculado', 'recomendacao_ia', 'decisao_humana'])
+        && isOptStr(data, 'producedByAgentId', 128)
+        && isOptStr(data, 'auditVerifiedByAgentId', 128)
+        && (!( 'limitations' in data ) || (data.limitations is list && data.limitations.size() <= 40))
+        && isOptStr(data, 'startedAtIso', 40)
+        && isOptStr(data, 'completedAtIso', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentTaskEvent(data) {
+      return data.keys().hasAll(['eventId', 'organizationId', 'projectId', 'agentId', 'actorUid', 'eventType', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['eventId', 'organizationId', 'projectId', 'taskId', 'agentId', 'actorUid', 'eventType', 'summary', 'details', 'createdAt'])
+        && data.eventId is string && isValidId(data.eventId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && data.projectId is string && data.projectId.size() <= 128
+        && isOptStr(data, 'taskId', 128)
+        && data.agentId is string && data.agentId.size() <= 128
+        && data.actorUid is string && data.actorUid == request.auth.uid
+        && data.eventType is string && data.eventType.size() <= 60
+        && data.summary is string && data.summary.size() <= 800
+        && (!( 'details' in data ) || data.details is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentApproval(data) {
+      return data.keys().hasAll([
+          'approvalId', 'organizationId', 'projectId', 'actionType', 'title',
+          'description', 'requestedByAgentId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'approvalId', 'organizationId', 'projectId', 'taskId', 'propertyId', 'actionType',
+          'title', 'description', 'requestedByAgentId', 'recommendation', 'status',
+          'decidedBy', 'decidedByName', 'decisionNote', 'decidedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.approvalId is string && isValidId(data.approvalId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && data.projectId is string && data.projectId.size() <= 128
+        && isOptStr(data, 'taskId', 128)
+        && isOptStr(data, 'propertyId', 128)
+        && data.actionType in ['official_premises', 'final_calculation', 'data_deletion', 'report_emission', 'signature', 'external_sharing', 'hire_agent']
+        && data.title is string && data.title.size() <= 220
+        && data.description is string && data.description.size() <= 1500
+        && data.requestedByAgentId is string && data.requestedByAgentId.size() <= 128
+        && isOptStr(data, 'recommendation', 1500)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptStr(data, 'decidedBy', 128)
+        && isOptStr(data, 'decidedByName', 140)
+        && isOptStr(data, 'decisionNote', 1500)
+        && isOptStr(data, 'decidedAtIso', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentMemoryEntry(data) {
+      return data.keys().hasAll([
+          'memoryId', 'organizationId', 'layer', 'scopeId', 'sourceType', 'sourceId',
+          'dataClassification', 'title', 'content', 'provenance', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'memoryId', 'organizationId', 'layer', 'scopeId', 'agentId', 'projectId', 'propertyId',
+          'sourceType', 'sourceId', 'dataClassification', 'title', 'content', 'provenance',
+          'createdBy', 'createdAt'
+        ])
+        && data.memoryId is string && isValidId(data.memoryId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && data.layer in ['organizacional', 'projeto', 'imovel', 'avaliacao', 'agente', 'tarefa']
+        && data.scopeId is string && data.scopeId.size() <= 128
+        && isOptStr(data, 'agentId', 128)
+        && isOptStr(data, 'projectId', 128)
+        && isOptStr(data, 'propertyId', 128)
+        && data.sourceType is string && data.sourceType.size() <= 80
+        && data.sourceId is string && data.sourceId.size() <= 128
+        && data.dataClassification in ['dado_original', 'dado_extraido', 'dado_normalizado', 'resultado_calculado', 'recomendacao_ia', 'decisao_humana']
+        && data.title is string && data.title.size() <= 220
+        && data.content is string && data.content.size() <= 3000
+        && data.provenance is string && data.provenance.size() <= 400
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentMessage(data) {
+      return data.keys().hasAll(['messageId', 'organizationId', 'fromType', 'fromId', 'toId', 'channel', 'content', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['messageId', 'organizationId', 'projectId', 'propertyId', 'fromType', 'fromId', 'toId', 'channel', 'content', 'linkedTaskIds', 'modelVersion', 'createdBy', 'createdAt'])
+        && data.messageId is string && isValidId(data.messageId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && isOptStr(data, 'projectId', 128)
+        && isOptStr(data, 'propertyId', 128)
+        && data.fromType in ['human', 'agent', 'system']
+        && data.fromId is string && data.fromId.size() <= 128
+        && data.toId is string && data.toId.size() <= 128
+        && data.channel in ['chief_of_staff', 'agent_to_agent', 'audit', 'approval']
+        && data.content is string && data.content.size() <= 4000
+        && (!( 'linkedTaskIds' in data ) || (data.linkedTaskIds is list && data.linkedTaskIds.size() <= 30))
+        && isOptStr(data, 'modelVersion', 160)
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
     // --- /users/{userId} (Strict PII Isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -1060,6 +1356,225 @@ service cloud.firestore {
           && incoming().status in ['pendente', 'resolvido']
           && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
         allow delete: if isVerified() && isValidId(orgId) && isValidId(itemId) && isOrgAdmin(orgId);
+      }
+
+      // Immutable AI Execution Logs (router model selection, fallbacks & grounding audits)
+      match /aiExecutionLogs/{logId} {
+        allow get: if isValidId(orgId) && isValidId(logId) && isReviewerOrAdmin(orgId);
+        allow list: if isReviewerOrAdmin(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(logId)
+          && isValidAiExecutionLog(incoming())
+          && isMember(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Immutable Valuation Evidence Linkage (traceability from report/job back to persisted evidence)
+      match /valuationEvidence/{linkId} {
+        allow get: if isValidId(orgId) && isValidId(linkId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(linkId)
+          && isValidValuationEvidenceLink(incoming())
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Vector Embeddings Store for hybrid RAG (persisted separately from original documents)
+      match /documentEmbeddings/{embId} {
+        allow get: if isValidId(orgId) && isValidId(embId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(embId)
+          && isValidDocumentEmbedding(incoming())
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(embId)
+          && isValidDocumentEmbedding(incoming())
+          && canWriteTechnical(orgId)
+          && incoming().sourceType == existing().sourceType
+          && incoming().sourceId == existing().sourceId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isVerified() && isValidId(orgId) && isValidId(embId) && isOrgAdmin(orgId);
+      }
+
+      // Multi-Agent Organization: Departments (permanent)
+      match /agentDepartments/{departmentId} {
+        allow get: if isValidId(orgId) && isValidId(departmentId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(departmentId)
+          && isValidAgentDepartment(incoming())
+          && incoming().id == departmentId
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(departmentId)
+          && isValidAgentDepartment(incoming())
+          && isOrgAdmin(orgId)
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'leadAgentId', 'description', 'mission', 'order', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Multi-Agent Organization: Registered Agents & Talent Bank (no deletion — disable preserves history)
+      match /agents/{agentId} {
+        allow get: if isValidId(orgId) && isValidId(agentId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(agentId)
+          && isValidAgentRecord(incoming())
+          && incoming().id == agentId
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(agentId)
+          && isValidAgentRecord(incoming())
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isReviewerOrAdmin(orgId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'hiredBy', 'hiredAt', 'disabledBy', 'disabledAt',
+              'tasksCompleted', 'tasksFailed', 'avgDurationMs', 'lastActiveAt', 'updatedAt'
+            ]))
+            || (canWriteTechnical(orgId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'tasksCompleted', 'tasksFailed', 'avgDurationMs', 'lastActiveAt', 'updatedAt'
+            ]))
+          );
+        allow delete: if false;
+      }
+
+      // Multi-Agent Projects (Chief of Staff missions)
+      match /agentProjects/{projectId} {
+        allow get: if isValidId(orgId) && isValidId(projectId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(projectId)
+          && isValidAgentProject(incoming())
+          && incoming().projectId == projectId
+          && incoming().organizationId == orgId
+          && canWriteTechnical(orgId)
+          && incoming().requestedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(projectId)
+          && isValidAgentProject(incoming())
+          && incoming().projectId == existing().projectId
+          && incoming().organizationId == existing().organizationId
+          && incoming().requestedBy == existing().requestedBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && canWriteTechnical(orgId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'pendingItems', 'updatedAt', 'completedAt']);
+        allow delete: if false;
+      }
+
+      // Multi-Agent Persistent Task Queue (Global Orchestrator)
+      match /agentTasks/{taskId} {
+        allow get: if isValidId(orgId) && isValidId(taskId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(taskId)
+          && isValidAgentTask(incoming())
+          && incoming().taskId == taskId
+          && incoming().organizationId == orgId
+          && canWriteTechnical(orgId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(taskId)
+          && isValidAgentTask(incoming())
+          && incoming().taskId == existing().taskId
+          && incoming().organizationId == existing().organizationId
+          && incoming().projectId == existing().projectId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isReviewerOrAdmin(orgId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'output', 'attempts', 'leaseOwner', 'leaseExpiresAt', 'heartbeatAt',
+              'error', 'approvalStatus', 'toolsUsed', 'sources', 'modelVersion', 'promptVersion',
+              'dataClassification', 'producedByAgentId', 'auditVerifiedByAgentId', 'limitations',
+              'startedAtIso', 'completedAtIso', 'updatedAt'
+            ]))
+            || (canWriteTechnical(orgId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'output', 'attempts', 'leaseOwner', 'leaseExpiresAt', 'heartbeatAt',
+              'error', 'toolsUsed', 'sources', 'modelVersion', 'promptVersion',
+              'dataClassification', 'producedByAgentId', 'auditVerifiedByAgentId', 'limitations',
+              'startedAtIso', 'completedAtIso', 'updatedAt'
+            ]) && incoming().approvalStatus == existing().approvalStatus)
+          );
+        allow delete: if false;
+      }
+
+      // Immutable Multi-Agent Execution Events
+      match /agentTaskEvents/{eventId} {
+        allow get: if isValidId(orgId) && isValidId(eventId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(eventId)
+          && isValidAgentTaskEvent(incoming())
+          && incoming().eventId == eventId
+          && incoming().organizationId == orgId
+          && isMember(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Human Approval Gates (only Reviewer or Admin can approve/reject)
+      match /agentApprovals/{approvalId} {
+        allow get: if isValidId(orgId) && isValidId(approvalId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(approvalId)
+          && isValidAgentApproval(incoming())
+          && incoming().approvalId == approvalId
+          && incoming().organizationId == orgId
+          && incoming().status == 'pending'
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(approvalId)
+          && isValidAgentApproval(incoming())
+          && existing().status == 'pending'
+          && incoming().status in ['approved', 'rejected']
+          && isReviewerOrAdmin(orgId)
+          && incoming().approvalId == existing().approvalId
+          && incoming().organizationId == existing().organizationId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().decidedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decidedBy', 'decidedByName', 'decisionNote', 'decidedAtIso', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Immutable 6-Layer Multi-Agent Memory (strictly isolated by org)
+      match /agentMemories/{memoryId} {
+        allow get: if isValidId(orgId) && isValidId(memoryId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(memoryId)
+          && isValidAgentMemoryEntry(incoming())
+          && incoming().memoryId == memoryId
+          && incoming().organizationId == orgId
+          && canWriteTechnical(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Immutable Multi-Agent & Chief of Staff Messages
+      match /agentMessages/{messageId} {
+        allow get: if isValidId(orgId) && isValidId(messageId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(messageId)
+          && isValidAgentMessage(incoming())
+          && incoming().messageId == messageId
+          && incoming().organizationId == orgId
+          && isMember(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
       }
 
       // Technical Jobs & sub-resources

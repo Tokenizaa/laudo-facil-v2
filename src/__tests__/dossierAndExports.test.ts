@@ -262,7 +262,7 @@ describe('Security rules static checks for dossier subcollections', () => {
   });
 
   it('references the named Firestore database ID in storage.rules', () => {
-    expect(storageRulesText).toContain('ai-studio-115300b3-bb8c-4773-aea3-6dd2b792eadd');
+    expect(storageRulesText).toContain('ai-studio-laudofcilavaliae-29f73241-2cd4-47d0-9bc5-9a1f13106e46');
     expect(storageRulesText).toContain('request.resource.size < 50 * 1024 * 1024');
   });
 });

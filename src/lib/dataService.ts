@@ -16,6 +16,7 @@ import {
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
 import type {
+  AiExecutionLog,
   AuditLog,
   CalculationRecord,
   Client,
@@ -43,6 +44,7 @@ import type {
   TechnicalJob,
   TechnicalReport,
   UserProfile,
+  ValuationEvidenceLink,
 } from '../types/domain';
 import { removeOriginalFile } from './fileStorage';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
@@ -1965,6 +1967,78 @@ export async function updatePropertyResearchCandidateReview(
     );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- AI Execution Logs (append-only) & Valuation Evidence Linkage (immutable) ---
+
+export async function recordAiExecutionLog(
+  orgId: string,
+  entry: Omit<AiExecutionLog, 'id' | 'orgId' | 'actorUid' | 'createdAt'>,
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) return;
+  const logId = makeId('air');
+  const path = `organizations/${orgId}/aiExecutionLogs/${logId}`;
+  try {
+    await setDoc(
+      doc(db, 'organizations', orgId, 'aiExecutionLogs', logId),
+      stripUndefined({
+        jobId: entry.jobId?.slice(0, 128),
+        propertyId: entry.propertyId?.slice(0, 128),
+        task: entry.task.slice(0, 80),
+        status: entry.status,
+        selectedProviderId: entry.selectedProviderId,
+        selectedModel: entry.selectedModel?.slice(0, 160),
+        usedFallback: Boolean(entry.usedFallback),
+        attempts: (entry.attempts ?? []).slice(0, 10),
+        evidenceCount: Math.max(0, Math.min(500, entry.evidenceCount ?? 0)),
+        evidenceIds: (entry.evidenceIds ?? []).slice(0, 100),
+        validationIssues: entry.validationIssues?.slice(0, 20),
+        ragMode: entry.ragMode,
+        actorUid: user.uid,
+        createdAt: serverTimestamp(),
+      }),
+    );
+  } catch {
+    // Do not interrupt user flow if secondary log persistence fails offline
+    console.warn('AI execution log write skipped:', path);
+  }
+}
+
+export async function linkValuationEvidenceBatch(
+  orgId: string,
+  links: Array<Omit<ValuationEvidenceLink, 'id' | 'createdBy' | 'createdAt'>>,
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || links.length === 0) return;
+  const batch = writeBatch(db);
+  for (const link of links.slice(0, 50)) {
+    const linkId = makeId('vev');
+    batch.set(
+      doc(db, 'organizations', orgId, 'valuationEvidence', linkId),
+      stripUndefined({
+        jobId: link.jobId.slice(0, 128),
+        propertyId: link.propertyId?.slice(0, 128),
+        reportId: link.reportId?.slice(0, 128),
+        reportVersion: link.reportVersion,
+        searchId: link.searchId?.slice(0, 128),
+        evidenceType: link.evidenceType,
+        evidenceId: link.evidenceId.slice(0, 128),
+        sourceName: link.sourceName.slice(0, 200),
+        dataNature: link.dataNature,
+        snapshotSummary: link.snapshotSummary.slice(0, 600),
+        sourceUrl: link.sourceUrl?.slice(0, 600),
+        collectedAtIso: link.collectedAtIso?.slice(0, 40),
+        createdBy: user.uid,
+        createdAt: serverTimestamp(),
+      }),
+    );
+  }
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `organizations/${orgId}/valuationEvidence`);
   }
 }
 

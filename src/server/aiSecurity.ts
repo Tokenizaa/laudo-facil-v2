@@ -304,8 +304,12 @@ export function createAiAuthMiddleware(options: {
     const rawOrgId =
       body && typeof body === 'object' ? body.orgId : undefined;
     const headerOrgId = req.headers['x-org-id'];
+    const queryOrgId =
+      req.query && typeof req.query === 'object' ? req.query.orgId : undefined;
     const candidateOrgId =
-      rawOrgId ?? (typeof headerOrgId === 'string' ? headerOrgId : undefined);
+      rawOrgId ??
+      (typeof headerOrgId === 'string' ? headerOrgId : undefined) ??
+      (typeof queryOrgId === 'string' ? queryOrgId : undefined);
 
     if (!isValidFirestoreId(candidateOrgId)) {
       res.status(400).json({ error: 'Organização ativa inválida ou não informada.' });

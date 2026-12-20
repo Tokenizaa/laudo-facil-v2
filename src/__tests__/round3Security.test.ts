@@ -14,7 +14,7 @@ describe('Round 3 security & SSRF checks', () => {
     expect(storageRules).toContain('allow update: if false;');
     expect(storageRules).toMatch(/allow delete:[\s\S]*?isActiveAdmin\(orgId\)/);
     expect(storageRules).toContain('canUploadOriginal(orgId)');
-    expect(storageRules).toContain('ai-studio-115300b3-bb8c-4773-aea3-6dd2b792eadd');
+    expect(storageRules).toContain('ai-studio-laudofcilavaliae-29f73241-2cd4-47d0-9bc5-9a1f13106e46');
   });
 
   it('enforces deterministic version/snapshot IDs and getAfter atomic linkage in firestore.rules', () => {

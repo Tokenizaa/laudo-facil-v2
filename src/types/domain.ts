@@ -945,3 +945,145 @@ export const VALUATION_PURPOSES = [
   'Vistoria / Diagnóstico técnico',
   'Outra finalidade',
 ] as const;
+
+// --- AI Model Router, Grounding, RAG & Traceable Evidence ---
+
+export type AiProviderId =
+  | 'nvidia_nim_primary'
+  | 'nvidia_nim_fast'
+  | 'gemini_secondary'
+  | 'custom_openai_compatible';
+
+export type AiFailureReason =
+  | 'not_configured'
+  | 'timeout'
+  | 'http_error'
+  | 'empty_response'
+  | 'invalid_json'
+  | 'missing_required_fields'
+  | 'validation_failed'
+  | 'network_error';
+
+export type AiExecutionStatus =
+  | 'success'
+  | 'insufficient_evidence'
+  | 'all_models_failed';
+
+export interface AiModelAttempt {
+  providerId: AiProviderId;
+  model: string;
+  order: number;
+  status: 'success' | 'failed' | 'skipped';
+  failureReason?: AiFailureReason;
+  httpStatus?: number;
+  elapsedMs: number;
+  detail?: string;
+}
+
+export interface AiExecutionLog {
+  id: string;
+  orgId?: string;
+  jobId?: string;
+  propertyId?: string;
+  task: string;
+  status: AiExecutionStatus;
+  selectedProviderId?: AiProviderId;
+  selectedModel?: string;
+  usedFallback: boolean;
+  attempts: AiModelAttempt[];
+  evidenceCount: number;
+  evidenceIds: string[];
+  validationIssues?: string[];
+  ragMode?: 'nvidia_hybrid' | 'lexical_spatial_fallback' | 'none';
+  actorUid: string;
+  createdAt?: unknown;
+}
+
+export interface AiProviderStatus {
+  providerId: AiProviderId;
+  label: string;
+  role: 'principal' | 'fallback_rapido' | 'fallback_secundario' | 'fallback_adicional';
+  model: string;
+  configured: boolean;
+  endpointHost?: string;
+  notes: string;
+}
+
+export interface DocumentEmbedding {
+  id: string;
+  sourceType: 'property_document' | 'property_evidence' | 'research_candidate' | 'market_sample' | 'finding';
+  sourceId: string;
+  propertyId?: string;
+  jobId?: string;
+  dataNature?: ReferenceDataNature;
+  model: string;
+  dimensions: number;
+  vector: number[];
+  textDigest: string;
+  sha256?: string;
+  createdBy: string;
+  createdAt?: unknown;
+}
+
+export interface ValuationEvidenceLink {
+  id: string;
+  jobId: string;
+  propertyId?: string;
+  reportId?: string;
+  reportVersion?: number;
+  searchId?: string;
+  evidenceType: 'sample' | 'research_candidate' | 'property_document' | 'property_evidence' | 'calculation';
+  evidenceId: string;
+  sourceName: string;
+  dataNature?: ReferenceDataNature;
+  snapshotSummary: string;
+  sourceUrl?: string;
+  collectedAtIso?: string;
+  createdBy: string;
+  createdAt?: unknown;
+}
+
+export interface RagEvidenceChunk {
+  id: string;
+  sourceType: 'property_document' | 'property_evidence' | 'research_candidate' | 'market_sample' | 'finding';
+  sourceId: string;
+  sourceName: string;
+  title: string;
+  content: string;
+  dataNature?: ReferenceDataNature;
+  propertyCategory?: 'urbano' | 'rural';
+  propertyType?: string;
+  city?: string;
+  state?: string;
+  neighborhood?: string;
+  totalPrice?: number;
+  area?: number;
+  unitPrice?: number;
+  distanceKm?: number;
+  listingUrl?: string;
+  collectedAt?: string;
+  isDemo?: boolean;
+  score: number;
+  lexicalScore: number;
+  vectorScore?: number;
+  rerankScore?: number;
+  comparabilityScore?: number;
+}
+
+export interface RagQueryResult {
+  mode: 'nvidia_hybrid' | 'lexical_spatial_fallback';
+  embeddingModel?: string;
+  rerankModel?: string;
+  totalConsidered: number;
+  filteredOutByComparability: number;
+  chunks: RagEvidenceChunk[];
+  warnings: string[];
+}
+
+export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
+  nvidia_nim_primary: 'NVIDIA NIM — Principal (Nemotron Super VL)',
+  nvidia_nim_fast: 'NVIDIA NIM — Fallback rápido (Nemotron Nano)',
+  gemini_secondary: 'Gemini — Fallback secundário',
+  custom_openai_compatible: 'API compatível — Fallback adicional',
+};
+
