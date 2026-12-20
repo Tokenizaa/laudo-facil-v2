@@ -48,7 +48,6 @@ const PROVIDER_EXEC_LABEL: Record<MarketProviderExecutionResult['status'], strin
   sucesso: 'Dados retornados',
   vazio: 'Sem resultados',
   nao_configurado: 'Não configurado',
-  nao_suportado_municipio: 'Fora de cobertura',
   erro: 'Falha na consulta',
 };
 
@@ -520,7 +519,7 @@ export function MarketResearchPanel({
                     <td className="px-3 py-2">
                       {p.configured ? (
                         <span className="text-emerald-800 font-medium">
-                          {p.availableForCity === false ? 'Configurada (outro município)' : 'Configurada'}
+                          Configurada
                         </span>
                       ) : (
                         <span className="text-amber-800 font-medium">Não configurada</span>
