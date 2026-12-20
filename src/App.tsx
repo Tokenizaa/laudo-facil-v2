@@ -8,7 +8,6 @@ import {
   LogOut,
   Settings,
   ShieldCheck,
-  Smartphone,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -102,6 +101,7 @@ export default function App() {
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
+  const [fieldInitialJobId, setFieldInitialJobId] = useState<string | undefined>(undefined);
 
   const [clients, setClients] = useState<Client[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
@@ -443,7 +443,10 @@ export default function App() {
                 onOpenPropertyDossier={openPropertyDossier}
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
-                onOpenFieldCapture={() => navigateTo('field')}
+                onOpenFieldCapture={() => {
+                  setFieldInitialJobId(selectedJob.id);
+                  setNav('field');
+                }}
               />
             ) : selectedProperty && nav === 'documents' ? (
               <DocumentCenterView
@@ -559,7 +562,7 @@ export default function App() {
                 jobs={jobs}
                 properties={properties}
                 queue={offlineQueue}
-                initialJobId={selectedJob?.id}
+                initialJobId={fieldInitialJobId}
                 onRefreshQueue={refreshQueue}
                 onRefreshJobs={refreshOrgData}
               />
