@@ -16,7 +16,6 @@ import { ClientsView } from './components/ClientsView';
 import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FieldMobileMode } from './components/FieldMobileMode';
 import { JobDetailView } from './components/JobDetailView';
 import { IntelligenceCenterView } from './components/IntelligenceCenterView';
 import { JobsListView } from './components/JobsListView';
@@ -42,6 +41,7 @@ import {
 } from './lib/dataService';
 import { auth, logOutUser, testFirestoreConnection } from './lib/firebase';
 import { listOfflineItems, type OfflineQueueItem } from './lib/offlineSync';
+import { syncPendingOfflineItems } from './lib/offlineSyncWorker';
 import {
   ROLE_LABELS,
   type AuditLog,
@@ -66,8 +66,7 @@ type NavKey =
   | 'intelligence'
   | 'documents'
   | 'team'
-  | 'settings'
-  | 'field';
+  | 'settings';
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -101,7 +100,6 @@ export default function App() {
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
-  const [fieldInitialJobId, setFieldInitialJobId] = useState<string | undefined>(undefined);
 
   const [clients, setClients] = useState<Client[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
@@ -154,6 +152,9 @@ export default function App() {
 
   const refreshQueue = useCallback(async () => {
     if (!activeOrg) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await syncPendingOfflineItems(activeOrg.id);
+    }
     const q = await listOfflineItems(activeOrg.id);
     setOfflineQueue(q);
   }, [activeOrg]);
@@ -422,7 +423,7 @@ export default function App() {
             </div>
           </header>
 
-          <OfflineBanner pendingCount={offlineQueue.length} />
+          <OfflineBanner pendingCount={offlineQueue.length} conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length} />
 
           {/* Main Viewport */}
           <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
@@ -443,10 +444,6 @@ export default function App() {
                 onOpenPropertyDossier={openPropertyDossier}
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
-                onOpenFieldCapture={() => {
-                  setFieldInitialJobId(selectedJob.id);
-                  setNav('field');
-                }}
               />
             ) : selectedProperty && nav === 'documents' ? (
               <DocumentCenterView
@@ -555,17 +552,6 @@ export default function App() {
                 jobs={jobs}
                 initialPropertyId={selectedProperty?.id || selectedJob?.propertyId || null}
                 onOpenPropertyDossier={openPropertyDossier}
-              />
-            ) : nav === 'field' ? (
-              <FieldMobileMode
-                orgId={activeOrg.id}
-                jobs={jobs}
-                properties={properties}
-                queue={offlineQueue}
-                initialJobId={fieldInitialJobId}
-                onBack={() => setNav('jobs')}
-                onRefreshQueue={refreshQueue}
-                onRefreshJobs={refreshOrgData}
               />
             ) : nav === 'team' ? (
               <TeamAndAuditView
