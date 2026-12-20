@@ -268,9 +268,7 @@ interface CkanItbiConfig {
   stateNorm: string;
   displayCity: string;
   host: string;
-  baseUrl: string;
-  resourceIdEnv: string;
-  defaultResourceId: string;
+  baseUrl: string;  defaultResourceId: string;
   packageId?: string;
   sortField: string;
   sourceLabel: string;
@@ -287,7 +285,6 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     displayCity: 'Porto Alegre/RS',
     host: 'dadosabertos.poa.br',
     baseUrl: 'https://dadosabertos.poa.br/api/3/action/datastore_search',
-    resourceIdEnv: 'ITBI_POA_RESOURCE_ID',
     defaultResourceId: 'b4cf6e78-6cb9-41f7-8ef7-57dc67feda0c',
     packageId: 'dd8ee5be-06f4-4107-a3bf-5e15aebba6c1',
     sortField: 'data_estimativa',
@@ -302,7 +299,6 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     displayCity: 'Recife/PE',
     host: 'dados.recife.pe.gov.br',
     baseUrl: 'https://dados.recife.pe.gov.br/api/3/action/datastore_search',
-    resourceIdEnv: 'ITBI_RECIFE_RESOURCE_ID',
     defaultResourceId: 'fc95e204-a121-4b7a-94b2-e4420539c0d1',
     packageId: 'ae32808e-ab98-4fe4-bacf-a72b2ac14551',
     sortField: 'data_transacao',
@@ -326,9 +322,6 @@ const PUBLIC_CKAN_CATALOGS = [
 
 
 async function resolveCkanItbiResourceId(cfg: CkanItbiConfig): Promise<string> {
-  const override = (process.env[cfg.resourceIdEnv] || '').trim();
-  if (override) return override;
-
   // Descobre automaticamente o recurso mais recente do conjunto oficial.
   if (cfg.packageId) {
     const url = validateSafeOutboundHttpsUrl(
@@ -371,9 +364,9 @@ async function queryCkanItbi(
   const resourceId = (await resolveCkanItbiResourceId(cfg)).trim();
   if (!resourceId) {
     return {
-      status: 'nao_configurado',
+      status: 'erro',
       listings: [],
-      message: `Resource ID opcional não informado (${cfg.resourceIdEnv}). Consulte ${cfg.portalUrl} para ativar o endpoint atualizado.`,
+      message: 'Não foi possível localizar um recurso ITBI ativo neste portal.',
     };
   }
 
@@ -660,11 +653,7 @@ export async function executeMarketSearch(
   }
 
   // 3. Descoberta dinâmica gratuita em catálogos públicos nacionais e municipais (CKAN package_search)
-  const catalogsToQuery = PUBLIC_CKAN_CATALOGS.filter(
-    (c) =>
-      c.scope === 'nacional' ||
-      (c.cityFilter === cityNorm && (!c.stateFilter || !stateNorm || c.stateFilter === stateNorm)),
-  );
+  const catalogsToQuery = PUBLIC_CKAN_CATALOGS;
 
   await Promise.all(
     catalogsToQuery.map(async (cat) => {
