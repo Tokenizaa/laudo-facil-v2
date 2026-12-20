@@ -563,6 +563,7 @@ export default function App() {
                 properties={properties}
                 queue={offlineQueue}
                 initialJobId={fieldInitialJobId}
+                onBack={() => setNav('jobs')}
                 onRefreshQueue={refreshQueue}
                 onRefreshJobs={refreshOrgData}
               />
