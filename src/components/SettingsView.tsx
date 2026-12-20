@@ -8,7 +8,6 @@ interface SettingsViewProps {
   role: MemberRole;
   templates: ReportTemplate[];
   onRefresh: () => Promise<void>;
-  onOpenFieldMode: () => void;
 }
 
 export function SettingsView({
@@ -16,7 +15,6 @@ export function SettingsView({
   role,
   templates,
   onRefresh,
-  onOpenFieldMode,
 }: SettingsViewProps) {
   const isAdmin = role === 'admin';
   const [subTab, setSubTab] = useState<'organizacao' | 'modelos' | 'armazenamento'>('modelos');
@@ -55,16 +53,9 @@ export function SettingsView({
           <div>
             <h1 className="font-display text-2xl font-semibold text-slate-900">Configurações</h1>
             <p className="text-sm text-slate-600 mt-1">
-              Organização, modelos nativos e referências normativas, modo campo e política de armazenamento.
+              Organização, modelos técnicos e política de armazenamento.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenFieldMode}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Abrir Modo Campo (PWA)
-          </button>
         </div>
 
         <div className="flex gap-2 -mb-4">
