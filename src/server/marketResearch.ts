@@ -1,4 +1,4 @@
-import { computeProgressiveRadiusPlan } from '../engine/dossierIntelligence';
+import { computeProgressiveRadiusPlan } from '../engine/dossierIntelligence.ts';
 import {
   buildRelaxationSteps,
   deduplicateCandidates,
@@ -6,7 +6,7 @@ import {
   normalizeText,
   summarizeCandidatesCounts,
   type RawMarketListing,
-} from '../engine/marketResearchEngine';
+} from '../engine/marketResearchEngine.ts';
 import type {
   MarketListingCandidate,
   MarketProviderExecutionResult,
@@ -14,7 +14,7 @@ import type {
   MarketResearchLifecycleStatus,
   MarketSearchCriteria,
 } from '../types/domain';
-import { findIbgeMunicipality } from './geocodeService';
+import { findIbgeMunicipality } from './geocodeService.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;
 const USER_AGENT = 'BaseTecnica/1.0 (pesquisa-publica-gratuita)';
