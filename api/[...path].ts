@@ -11,7 +11,10 @@ export default async function handler(req: Request, res: Response): Promise<void
   } catch (error) {
     console.error('Vercel Express application bootstrap failed:', error);
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Falha ao inicializar o serviço da API.' });
+      res.status(500).json({
+        error: 'Falha ao inicializar o serviço da API.',
+        diagnostic: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 }
