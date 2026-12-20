@@ -260,6 +260,7 @@ interface CkanItbiConfig {
   resourceIdEnv: string;
   defaultResourceId: string;
   packageId?: string;
+  sortField: string;
   sourceLabel: string;
   portalUrl: string;
   usageTerms: string;
@@ -277,6 +278,7 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     resourceIdEnv: 'ITBI_POA_RESOURCE_ID',
     defaultResourceId: 'b4cf6e78-6cb9-41f7-8ef7-57dc67feda0c',
     packageId: 'dd8ee5be-06f4-4107-a3bf-5e15aebba6c1',
+    sortField: 'data_estimativa',
     sourceLabel: 'Dados Abertos Porto Alegre — ITBI',
     portalUrl: 'https://dadosabertos.poa.br',
     usageTerms: 'Dados públicos municipais (Lei de Acesso à Informação — Lei nº 12.527/2011).',
@@ -291,6 +293,7 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     resourceIdEnv: 'ITBI_RECIFE_RESOURCE_ID',
     defaultResourceId: 'fc95e204-a121-4b7a-94b2-e4420539c0d1',
     packageId: 'ae32808e-ab98-4fe4-bacf-a72b2ac14551',
+    sortField: 'data_transacao',
     sourceLabel: 'Dados Abertos Recife — ITBI',
     portalUrl: 'https://dados.recife.pe.gov.br',
     usageTerms: 'Dados públicos municipais (portal Dados Abertos Recife).',
@@ -395,26 +398,31 @@ async function queryCkanItbi(
   }
   url.searchParams.set('resource_id', resourceId);
   url.searchParams.set('limit', '100');
-  const queryTerm = criteria.neighborhood?.trim() || criteria.propertyType?.trim();
+  url.searchParams.set('sort', `${cfg.sortField} desc`);
+  const queryTerm = criteria.neighborhood?.trim() || (cfg.providerId === 'itbi_recife_ckan' ? criteria.propertyType?.trim() : undefined);
   if (queryTerm) {
     url.searchParams.set('q', queryTerm);
   }
 
-  const records: Array<Record<string, unknown>> = [];
-  let successfulPage = false;
-  // Percorre até três páginas recentes para não ficar preso aos primeiros 50 registros.
-  for (let page = 0; page < 3; page += 1) {
-    url.searchParams.set('offset', String(page * 100));
-    const data = (await fetchJsonWithTimeout(url)) as {
-      success?: boolean;
-      result?: { records?: Array<Record<string, unknown>> };
-    };
-    if (!data?.success) break;
-    successfulPage = true;
-    const pageRecords = Array.isArray(data.result?.records) ? data.result.records : [];
-    records.push(...pageRecords);
-    if (pageRecords.length < 100) break;
-  }
+  // Consulta três páginas em paralelo, ordenadas do registro mais recente para o mais antigo.
+  // A falha de uma página não descarta os registros obtidos pelas demais.
+  const pageResults = await Promise.all(
+    [0, 100, 200].map(async (offset) => {
+      try {
+        const pageUrl = new URL(url.toString());
+        pageUrl.searchParams.set('offset', String(offset));
+        const data = (await fetchJsonWithTimeout(pageUrl)) as {
+          success?: boolean;
+          result?: { records?: Array<Record<string, unknown>> };
+        };
+        return data?.success && Array.isArray(data.result?.records) ? data.result.records : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const records = pageResults.flat();
+  const successfulPage = pageResults.some((page) => page.length > 0);
   if (!successfulPage || records.length === 0) {
     return {
       status: 'vazio',
