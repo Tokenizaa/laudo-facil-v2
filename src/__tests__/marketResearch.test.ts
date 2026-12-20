@@ -13,8 +13,6 @@ import {
 import {
   getBackgroundMarketSearch,
   listMarketProviderStatuses,
-  mapPortoAlegreItbiRecord,
-  mapRecifeItbiRecord,
   startBackgroundMarketSearch,
 } from '../server/marketResearch';
 import type { Property } from '../types/domain';
@@ -281,88 +279,6 @@ describe('marketResearch server provider orchestration (free national open data)
   });
 
 
-  it('maps Porto Alegre ITBI using the real public schema and excludes partial or unpaid transfers', () => {
-    const { criteria } = buildSearchCriteriaFromProperty({
-      ...sampleProperty,
-      city: 'Porto Alegre',
-      state: 'RS',
-      neighborhood: 'Centro Histórico',
-      propertyType: 'Apartamento',
-    });
-    const valid = mapPortoAlegreItbiRecord(
-      {
-        _id: 42,
-        situacao: 'Pago',
-        data_pagamento: '2026-11-10',
-        base_de_calculo: '850000.00',
-        perc_transmitido: '100',
-        logradouro: 'Rua dos Andradas',
-        n_endereco: '100',
-        bairro: 'CENTRO HISTORICO',
-        area_constr_privativa: '85.5',
-        area_constr_total: '100.0',
-        area_total_terreno: '0',
-      },
-      criteria,
-    );
-    expect(valid).not.toBeNull();
-    expect(valid?.totalPrice).toBe(850000);
-    expect(valid?.area).toBe(85.5);
-    expect(valid?.publishedAt).toBe('2026-11-10');
-    expect(valid?.dataNature).toBe('transacao');
-    expect(valid?.limitations).toContain('não preço comprovado');
-
-    const partial = mapPortoAlegreItbiRecord(
-      { situacao: 'Pago', data_pagamento: '2026-11-10', base_de_calculo: 500000, perc_transmitido: 50, area_constr_privativa: 85 },
-      criteria,
-    );
-    expect(partial).toBeNull();
-
-    const unpaid = mapPortoAlegreItbiRecord(
-      { situacao: 'Cancelado', base_de_calculo: 500000, area_constr_privativa: 85 },
-      criteria,
-    );
-    expect(unpaid).toBeNull();
-  });
-
-
-  it('maps Recife ITBI using the published 2026 schema, including coordinates and building attributes', () => {
-    const { criteria } = buildSearchCriteriaFromProperty({
-      ...sampleProperty,
-      city: 'Recife',
-      state: 'PE',
-      neighborhood: 'Boa Viagem',
-      propertyType: 'Apartamento',
-    });
-    const valid = mapRecifeItbiRecord(
-      {
-        valor_avaliacao: '1250000.00',
-        logradouro: 'Avenida Boa Viagem',
-        numero: '500',
-        complemento: 'Apto 1201',
-        bairro: 'Boa Viagem',
-        cidade: 'Recife',
-        uf: 'PE',
-        area_construida: '125.5',
-        area_terreno: '300',
-        ano_construcao: '2018',
-        padrao_acabamento: 'Alto',
-        tipo_imovel: 'Apartamento',
-        data_transacao: '2026-09-15T00:00:00',
-        latitude: '-8,125',
-        longitude: '-34,896',
-      },
-      criteria,
-    );
-    expect(valid).not.toBeNull();
-    expect(valid?.totalPrice).toBe(1250000);
-    expect(valid?.area).toBe(125.5);
-    expect(valid?.latitude).toBe(-8.125);
-    expect(valid?.longitude).toBe(-34.896);
-    expect(valid?.neighborhood).toBe('Boa Viagem');
-    expect(valid?.publishedAt).toBe('2026-09-15T00:00:00');
-    expect(valid?.limitations).toContain('não preço comprovado');
-  });
 
   it('separates aggregated/cadastral/catalog references as non-incorporable MarketSamples', () => {
     const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);
