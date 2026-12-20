@@ -84,7 +84,7 @@ import {
 } from '../types/domain';
 import { PropertyMarketResearchSection } from './PropertyMarketResearchSection';
 
-type DossierTab =
+export type DossierTab =
   | 'visao_geral'
   | 'identificacao'
   | 'documentacao'
@@ -96,7 +96,7 @@ type DossierTab =
   | 'pericias'
   | 'historico';
 
-const TABS: Array<{ key: DossierTab; label: string }> = [
+export const DOSSIER_TABS: Array<{ key: DossierTab; label: string }> = [
   { key: 'visao_geral', label: 'Visão geral' },
   { key: 'identificacao', label: 'Identificação' },
   { key: 'caracterizacao', label: 'Caracterização' },
@@ -144,6 +144,8 @@ interface PropertyDossierViewProps {
   onPropertyUpdated: () => Promise<void>;
   onOpenJob: (job: TechnicalJob) => void;
   onCreateJobForProperty: (propertyId: string, modality: JobModality) => void;
+  activeTab: DossierTab;
+  onTabChange: (tab: DossierTab) => void;
   onOpenDocumentCenter: (propertyId: string) => void;
 }
 
@@ -157,13 +159,16 @@ export function PropertyDossierView({
   onPropertyUpdated,
   onOpenJob,
   onCreateJobForProperty,
+  activeTab,
+  onTabChange,
   onOpenDocumentCenter,
 }: PropertyDossierViewProps) {
   const canWriteTech = role !== 'colaborador';
   const isAdmin = role === 'admin';
   const canIssue = role === 'admin' || role === 'revisor';
 
-  const [tab, setTab] = useState<DossierTab>('visao_geral');
+  const tab = activeTab;
+  const setTab = onTabChange;
   const [documents, setDocuments] = useState<PropertyDocument[]>([]);
   const [evidence, setEvidence] = useState<PropertyEvidence[]>([]);
   const [history, setHistory] = useState<PropertyHistoryEvent[]>([]);
@@ -818,7 +823,7 @@ export function PropertyDossierView({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderOpen className="h-3.5 w-3.5" />
-              Central de documentos
+              Gestão documental
             </button>
             <button
               type="button"
@@ -873,25 +878,19 @@ export function PropertyDossierView({
           </span>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 overflow-x-auto pt-2 -mb-5">
-          {TABS.map((t) => {
-            const active = tab === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`px-3 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'border-blue-700 text-blue-700'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+        {/* Mobile section selector; desktop navigation lives in the sidebar. */}
+        <div className="pt-2 lg:hidden">
+          <label htmlFor="dossier-section" className="sr-only">Seção do dossiê</label>
+          <select
+            id="dossier-section"
+            value={tab}
+            onChange={(event) => setTab(event.target.value as DossierTab)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"
+          >
+            {DOSSIER_TABS.map((item) => (
+              <option key={item.key} value={item.key}>{item.label}</option>
+            ))}
+          </select>
         </div>
       </div>
 

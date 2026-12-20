@@ -359,11 +359,24 @@ export function DocumentCenterView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-900">
-            Central de documentos
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            {properties.length === 1 && (
+              <button
+                type="button"
+                onClick={() => onOpenPropertyDossier(properties[0])}
+                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              >
+                ← Voltar ao dossiê
+              </button>
+            )}
+            <h1 className="font-display text-2xl font-semibold text-slate-900">
+              {properties.length === 1 ? 'Gestão documental' : 'Central de documentos'}
+            </h1>
+          </div>
           <p className="text-sm text-slate-600 mt-1">
-            Gerencie, filtre e exporte em lote documentos e evidências preservados nos seus formatos originais.
+            {properties.length === 1
+              ? `Documentos e evidências de ${properties[0].title}, com filtros e exportação em lote.`
+              : 'Gerencie, filtre e exporte em lote documentos e evidências preservados nos seus formatos originais.'}
           </p>
         </div>
         <div className="text-xs text-slate-500 tabular-nums">

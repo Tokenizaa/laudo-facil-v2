@@ -2,7 +2,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Briefcase,
   Building2,
-  FolderOpen,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -21,7 +21,7 @@ import { JobDetailView } from './components/JobDetailView';
 import { JobsListView } from './components/JobsListView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { PropertiesView } from './components/PropertiesView';
-import { PropertyDossierView } from './components/PropertyDossierView';
+import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
@@ -72,7 +72,6 @@ const SIDEBAR_NAV: Array<{ key: Exclude<NavKey, 'field'>; label: string; icon: t
   { key: 'properties', label: 'Imóveis', icon: Building2 },
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
-  { key: 'documents', label: 'Central de documentos', icon: FolderOpen },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
@@ -80,7 +79,7 @@ const SIDEBAR_NAV: Array<{ key: Exclude<NavKey, 'field'>; label: string; icon: t
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
   { key: 'properties', shortLabel: 'Imóveis', icon: Building2 },
-  { key: 'documents', shortLabel: 'Documentos', icon: FolderOpen },
+  { key: 'clients', shortLabel: 'Clientes', icon: Users },
   { key: 'field', shortLabel: 'Campo', icon: Smartphone },
   { key: 'jobs', shortLabel: 'Trabalhos', icon: Briefcase },
 ];
@@ -97,7 +96,8 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [initialCreateModality, setInitialCreateModality] = useState<JobModality | null>(null);
   const [initialJobPropertyId, setInitialJobPropertyId] = useState<string | null>(null);
-  const [docCenterPropertyFilter, setDocCenterPropertyFilter] = useState<string | null>(null);
+  const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
+  const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
 
   const [clients, setClients] = useState<Client[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
@@ -234,6 +234,8 @@ export default function App() {
   const openPropertyDossier = (property: Property) => {
     setSelectedJob(null);
     setSelectedProperty(property);
+    setDossierTab('visao_geral');
+    setPropertiesMenuOpen(true);
     setNav('properties');
   };
 
@@ -280,14 +282,6 @@ export default function App() {
     );
   }
 
-  const activeNavLabel = selectedJob
-    ? selectedJob.code || 'Trabalho técnico'
-    : selectedProperty
-      ? selectedProperty.code || 'Dossiê do imóvel'
-      : nav === 'field'
-        ? 'Modo campo'
-        : SIDEBAR_NAV.find((n) => n.key === nav)?.label ?? 'Dashboard';
-
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
@@ -299,21 +293,85 @@ export default function App() {
             </span>
           </div>
 
-          <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Navegação principal">
             {SIDEBAR_NAV.map((item) => {
               const Icon = item.icon;
               const isActive =
                 (nav === item.key && !selectedJob && !selectedProperty) ||
                 (item.key === 'properties' && Boolean(selectedProperty));
+              if (item.key === 'properties') {
+                return (
+                  <div key={item.key} className="space-y-1">
+                    <button
+                      type="button"
+                      aria-expanded={propertiesMenuOpen}
+                      onClick={() => {
+                        setPropertiesMenuOpen((open) => !open);
+                        if (!selectedProperty) navigateTo('properties');
+                      }}
+                      className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                        isActive ? 'bg-blue-700 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1 text-left">Imóveis</span>
+                      <ChevronDown className={`h-4 w-4 transition-transform ${propertiesMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {propertiesMenuOpen && (
+                      <div className="ml-4 border-l border-slate-700 pl-3 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('properties')}
+                          className={`w-full rounded-md px-3 py-2 text-left text-xs font-medium ${
+                            !selectedProperty && nav === 'properties' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                          }`}
+                        >
+                          Todos os imóveis
+                        </button>
+                        {selectedProperty && (
+                          <>
+                            <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Dossiê atual</p>
+                            <p className="px-3 pb-1 text-xs font-medium text-slate-200 truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
+                            {DOSSIER_TABS.map((section) => (
+                              <button
+                                key={section.key}
+                                type="button"
+                                onClick={() => {
+                                  setNav('properties');
+                                  setDossierTab(section.key);
+                                }}
+                                className={`w-full rounded-md px-3 py-2 text-left text-xs transition-colors ${
+                                  nav !== 'documents' && dossierTab === section.key
+                                    ? 'bg-blue-700/20 text-blue-300'
+                                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                                }`}
+                              >
+                                {section.label}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setNav('documents')}
+                              className={`w-full rounded-md px-3 py-2 text-left text-xs transition-colors ${
+                                nav === 'documents' ? 'bg-blue-700/20 text-blue-300' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                              }`}
+                            >
+                              Gestão documental
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => navigateTo(item.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-700 text-white'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive ? 'bg-blue-700 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -328,41 +386,32 @@ export default function App() {
               <p className="font-medium text-white truncate">{activeOrg.name}</p>
               <p className="text-slate-400 truncate mt-0.5">{ROLE_LABELS[role]} · {user.email}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => logOutUser()}
-              className="w-full flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sair da conta
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <PWAInstallButton />
+              <button
+                type="button"
+                onClick={() => logOutUser()}
+                className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sair
+              </button>
+            </div>
           </div>
         </aside>
 
         {/* Main Column */}
         <div className="flex-1 lg:pl-60 flex flex-col min-h-screen">
-          {/* Top Bar */}
-          <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-display font-semibold text-slate-900 lg:hidden whitespace-nowrap">
-                BaseTécnica
-              </span>
-              <span className="text-slate-300 lg:hidden">/</span>
-              <span className="text-sm font-medium text-slate-700 truncate">
-                {activeNavLabel}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
+          {/* Mobile utility strip. Primary mobile navigation stays in the bottom bar. */}
+          <header className="lg:hidden h-12 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3">
+            <span className="font-display font-semibold text-slate-900">BaseTécnica</span>
+            <div className="flex items-center gap-2">
               <PWAInstallButton />
-              <span className="hidden sm:inline text-xs text-slate-500 truncate max-w-[180px]">
-                {activeOrg.name}
-              </span>
               <button
                 type="button"
                 onClick={() => logOutUser()}
-                aria-label="Sair"
-                className="lg:hidden p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                aria-label="Sair da conta"
+                className="p-2 text-slate-500 hover:text-slate-900"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -391,6 +440,17 @@ export default function App() {
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
               />
+            ) : selectedProperty && nav === 'documents' ? (
+              <DocumentCenterView
+                org={activeOrg}
+                properties={[selectedProperty]}
+                jobs={jobs.filter((job) => job.propertyId === selectedProperty.id)}
+                documents={allDocuments.filter((doc) => doc.propertyId === selectedProperty.id)}
+                evidence={allEvidence.filter((item) => item.propertyId === selectedProperty.id)}
+                initialPropertyFilter={selectedProperty.id}
+                onOpenPropertyDossier={() => setNav('properties')}
+                onRefresh={refreshOrgData}
+              />
             ) : selectedProperty ? (
               <PropertyDossierView
                 org={activeOrg}
@@ -407,11 +467,9 @@ export default function App() {
                   setInitialCreateModality(mod);
                   setNav('jobs');
                 }}
-                onOpenDocumentCenter={(propId) => {
-                  setSelectedProperty(null);
-                  setDocCenterPropertyFilter(propId);
-                  setNav('documents');
-                }}
+                activeTab={dossierTab}
+                onTabChange={setDossierTab}
+                onOpenDocumentCenter={() => setNav('documents')}
               />
             ) : nav === 'dashboard' ? (
               <DashboardView
@@ -424,7 +482,6 @@ export default function App() {
                 loadingDemo={loadingDemo}
                 onLoadDemo={handleLoadDemo}
                 onGoToProperties={() => navigateTo('properties')}
-                onGoToDocuments={() => navigateTo('documents')}
                 onQuickCreateJob={(mod) => {
                   setInitialCreateModality(mod);
                   setNav('jobs');
@@ -478,18 +535,6 @@ export default function App() {
                   setInitialJobPropertyId(null);
                 }}
                 onOpenJob={openJobDetail}
-                onOpenPropertyDossier={openPropertyDossier}
-                onRefresh={refreshOrgData}
-              />
-            ) : nav === 'documents' ? (
-              <DocumentCenterView
-                org={activeOrg}
-                properties={properties}
-                jobs={jobs}
-                documents={allDocuments}
-                evidence={allEvidence}
-                initialPropertyFilter={docCenterPropertyFilter}
-                onClearInitialPropertyFilter={() => setDocCenterPropertyFilter(null)}
                 onOpenPropertyDossier={openPropertyDossier}
                 onRefresh={refreshOrgData}
               />

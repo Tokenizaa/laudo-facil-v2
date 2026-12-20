@@ -21,7 +21,6 @@ interface DashboardViewProps {
   auditLogs: AuditLog[];
   onQuickCreateJob: (modality: JobModality) => void;
   onGoToProperties: () => void;
-  onGoToDocuments: () => void;
   onOpenJob: (job: TechnicalJob) => void;
   onLoadDemo: () => Promise<void>;
   loadingDemo: boolean;
@@ -36,7 +35,6 @@ export function DashboardView({
   auditLogs,
   onQuickCreateJob,
   onGoToProperties,
-  onGoToDocuments,
   onOpenJob,
   onLoadDemo,
   loadingDemo,
@@ -100,11 +98,11 @@ export function DashboardView({
           </button>
           <button
             type="button"
-            onClick={onGoToDocuments}
+            onClick={onGoToProperties}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            Central de documentos
+            Documentos por imóvel
           </button>
           <button
             type="button"
