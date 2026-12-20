@@ -112,6 +112,77 @@ function extractRecordField(rec: Record<string, unknown>, candidates: string[]):
   return undefined;
 }
 
+/**
+ * Converte uma linha da base oficial de ITBI de Porto Alegre em referência
+ * de transmissão. A base_de_calculo é valor fiscal da guia, não preço
+ * comprovadamente pago entre comprador e vendedor; por isso a limitação
+ * acompanha cada amostra e a incorporação exige revisão profissional.
+ */
+export function mapPortoAlegreItbiRecord(
+  rec: Record<string, unknown>,
+  criteria: MarketSearchCriteria,
+): RawMarketListing | null {
+  const situation = normalizeText(String(extractRecordField(rec, ['situacao', 'status', 'situacao_guia']) ?? ''));
+  const paymentDate = String(extractRecordField(rec, ['data_pagamento', 'data_pagto']) ?? '').trim();
+  if (situation && situation !== 'pago') return null;
+  if (!situation && !paymentDate) return null;
+
+  const transferredPercent = parseBrNumber(
+    extractRecordField(rec, ['perc_transmitido', 'perc_transmitida', 'percentual_transmitido']),
+  );
+  // Transmissões parciais não são comparáveis diretamente ao imóvel inteiro.
+  if (transferredPercent !== undefined && transferredPercent < 99.99) return null;
+
+  const totalPrice = parseBrNumber(
+    extractRecordField(rec, [
+      'base_de_calculo',
+      'valor_avaliacao',
+      'valor_transacao',
+      'valor_declarado',
+      'val_avaliacao',
+    ]),
+  );
+  const isLand = /(terreno|lote|gleba)/.test(normalizeText(criteria.propertyType));
+  const areaFields = isLand
+    ? ['area_total_terreno', 'area_terreno', 'area_total', 'area']
+    : ['area_constr_privativa', 'area_constr_total', 'area_construida', 'area_privativa', 'area_total'];
+  const area = parseBrNumber(extractRecordField(rec, areaFields));
+  if (!totalPrice || !area) return null;
+
+  const neighborhood = String(extractRecordField(rec, ['bairro', 'nome_bairro']) ?? '').trim();
+  const street = String(extractRecordField(rec, ['logradouro', 'nome_logradouro']) ?? '').trim();
+  const number = String(extractRecordField(rec, ['n_endereco', 'numero', 'numero_endereco']) ?? '').trim();
+  const unit = String(extractRecordField(rec, ['n_unidade', 'unidade']) ?? '').trim();
+  const address = [street, number, unit ? `unidade ${unit}` : ''].filter(Boolean).join(', ');
+  const publishedAt = paymentDate ||
+    String(extractRecordField(rec, ['data_estimativa', 'data_escritura', 'data_transacao', 'data']) ?? '').trim();
+  const externalId = String(extractRecordField(rec, ['_id', 'numero_guia']) ?? '').trim();
+
+  return {
+    providerId: 'itbi_poa_ckan',
+    sourceName: 'Dados Abertos Porto Alegre — ITBI',
+    externalId: externalId || undefined,
+    listingUrl: 'https://dadosabertos.poa.br/dataset/itbi',
+    title: `${criteria.propertyType || 'Imóvel'} — ${neighborhood || 'Porto Alegre'} (referência fiscal ITBI)`,
+    description: 'Registro público de guia de ITBI com base de cálculo fiscal e dados físicos do imóvel; não representa necessariamente o preço efetivamente negociado.',
+    propertyCategory: criteria.propertyCategory,
+    propertyType: criteria.propertyType,
+    transactionType: 'transacao',
+    dataNature: 'transacao',
+    usageTerms: 'Creative Commons Attribution — Dados Abertos Porto Alegre.',
+    confidenceLevel: 'baixa',
+    limitations: 'A base_de_calculo é valor fiscal da guia de ITBI, não preço comprovado de compra e venda. Confirmar situação paga, percentual transmitido, área, tipologia e aderência ao mercado antes de incorporar ao método comparativo.',
+    totalPrice,
+    area,
+    address: address || undefined,
+    neighborhood: neighborhood || undefined,
+    city: 'Porto Alegre',
+    state: 'RS',
+    publishedAt: publishedAt || undefined,
+  };
+}
+
+
 interface CkanItbiConfig {
   providerId: string;
   cityNorm: string;
@@ -121,6 +192,7 @@ interface CkanItbiConfig {
   baseUrl: string;
   resourceIdEnv: string;
   defaultResourceId: string;
+  packageId?: string;
   sourceLabel: string;
   portalUrl: string;
   usageTerms: string;
@@ -137,6 +209,7 @@ const CKAN_ITBI_CONFIGS: CkanItbiConfig[] = [
     baseUrl: 'https://dadosabertos.poa.br/api/3/action/datastore_search',
     resourceIdEnv: 'ITBI_POA_RESOURCE_ID',
     defaultResourceId: 'b4cf6e78-6cb9-41f7-8ef7-57dc67feda0c',
+    packageId: 'dd8ee5be-06f4-4107-a3bf-5e15aebba6c1',
     sourceLabel: 'Dados Abertos Porto Alegre — ITBI',
     portalUrl: 'https://dadosabertos.poa.br',
     usageTerms: 'Dados públicos municipais (Lei de Acesso à Informação — Lei nº 12.527/2011).',
@@ -195,11 +268,51 @@ const PUBLIC_CKAN_CATALOGS = [
   },
 ];
 
+
+async function resolveCkanItbiResourceId(cfg: CkanItbiConfig): Promise<string> {
+  const override = (process.env[cfg.resourceIdEnv] || '').trim();
+  if (override) return override;
+
+  // Descobre automaticamente o recurso mais recente do conjunto oficial.
+  if (cfg.packageId) {
+    const url = validateSafeOutboundHttpsUrl(
+      `https://${cfg.host}/api/3/action/package_show`,
+      [cfg.host],
+    );
+    if (url) {
+      url.searchParams.set('id', cfg.packageId);
+      try {
+        const data = (await fetchJsonWithTimeout(url, {}, 7_500)) as {
+          success?: boolean;
+          result?: { resources?: Array<{ id?: string; name?: string; state?: string; datastore_active?: boolean }> };
+        };
+        const resources = Array.isArray(data?.result?.resources) ? data.result.resources : [];
+        const active = resources
+          .filter((resource) =>
+            Boolean(resource.id) &&
+            resource.state !== 'deleted' &&
+            resource.datastore_active === true &&
+            /itbi/i.test(String(resource.name || '')),
+          )
+          .sort((a, b) => {
+            const yearA = Number(String(a.name || '').match(/20\\d{2}/)?.[0] || 0);
+            const yearB = Number(String(b.name || '').match(/20\\d{2}/)?.[0] || 0);
+            return yearB - yearA;
+          });
+        if (active[0]?.id) return active[0].id;
+      } catch {
+        // O recurso estático validado permanece como fallback.
+      }
+    }
+  }
+  return cfg.defaultResourceId;
+}
+
 async function queryCkanItbi(
   cfg: CkanItbiConfig,
   criteria: MarketSearchCriteria,
 ): Promise<{ status: MarketProviderExecutionResult['status']; listings: RawMarketListing[]; message?: string }> {
-  const resourceId = (process.env[cfg.resourceIdEnv] || cfg.defaultResourceId).trim();
+  const resourceId = (await resolveCkanItbiResourceId(cfg)).trim();
   if (!resourceId) {
     return {
       status: 'nao_configurado',
@@ -213,19 +326,28 @@ async function queryCkanItbi(
     return { status: 'erro', listings: [], message: 'URL do provedor CKAN bloqueada por validação SSRF.' };
   }
   url.searchParams.set('resource_id', resourceId);
-  url.searchParams.set('limit', '50');
+  url.searchParams.set('limit', '100');
   const queryTerm = criteria.neighborhood?.trim() || criteria.propertyType?.trim();
   if (queryTerm) {
     url.searchParams.set('q', queryTerm);
   }
 
-  const data = (await fetchJsonWithTimeout(url)) as {
-    success?: boolean;
-    result?: { records?: Array<Record<string, unknown>> };
-  };
-
-  const records = Array.isArray(data?.result?.records) ? data.result.records : [];
-  if (!data?.success || records.length === 0) {
+  const records: Array<Record<string, unknown>> = [];
+  let successfulPage = false;
+  // Percorre até três páginas recentes para não ficar preso aos primeiros 50 registros.
+  for (let page = 0; page < 3; page += 1) {
+    url.searchParams.set('offset', String(page * 100));
+    const data = (await fetchJsonWithTimeout(url)) as {
+      success?: boolean;
+      result?: { records?: Array<Record<string, unknown>> };
+    };
+    if (!data?.success) break;
+    successfulPage = true;
+    const pageRecords = Array.isArray(data.result?.records) ? data.result.records : [];
+    records.push(...pageRecords);
+    if (pageRecords.length < 100) break;
+  }
+  if (!successfulPage || records.length === 0) {
     return {
       status: 'vazio',
       listings: [],
@@ -233,67 +355,14 @@ async function queryCkanItbi(
     };
   }
 
-  const listings: RawMarketListing[] = records.map((rec): RawMarketListing => {
-    const price = parseBrNumber(
-      extractRecordField(rec, [
-        'valor_avaliacao',
-        'valor_transacao',
-        'valor_venal',
-        'valor_declarado',
-        'val_avaliacao',
-        'VALOR_AVALIACAO',
-      ]),
-    );
-    const area = parseBrNumber(
-      extractRecordField(rec, [
-        'area_construida',
-        'area_privativa',
-        'area_terreno',
-        'area_total',
-        'area',
-        'AREA_CONSTRUIDA',
-      ]),
-    );
-    const neighborhood = String(extractRecordField(rec, ['bairro', 'BAIRRO', 'nome_bairro']) ?? '').trim();
-    const address = String(
-      extractRecordField(rec, ['logradouro', 'endereco', 'LOGRADOURO', 'nome_logradouro']) ?? '',
-    ).trim();
-    const propertyType = String(
-      extractRecordField(rec, ['tipo_imovel', 'natureza', 'TIPO_IMOVEL', 'uso', 'padrao']) ?? criteria.propertyType,
-    ).trim();
-    const publishedAt = String(
-      extractRecordField(rec, ['data_transacao', 'data_avaliacao', 'ano_mes', 'data', 'DATA_TRANSACAO']) ?? '',
-    ).trim();
-    const externalId = String(extractRecordField(rec, ['_id', 'id', 'inscricao', 'matricula']) ?? '').trim();
-
-    return {
-      providerId: cfg.providerId,
-      sourceName: cfg.sourceLabel,
-      externalId: externalId || undefined,
-      listingUrl: `${cfg.portalUrl}/dataset`,
-      title: `${propertyType || 'Imóvel'} — ${neighborhood || cfg.displayCity} (ITBI público)`,
-      description: 'Registro público municipal de transmissão imobiliária (ITBI). Natureza: transação declarada.',
-      propertyCategory: 'urbano',
-      propertyType: propertyType || undefined,
-      transactionType: 'transacao',
-      dataNature: 'transacao',
-      usageTerms: cfg.usageTerms,
-      confidenceLevel: price && area ? 'media' : 'baixa',
-      limitations: 'Base pública declaratória de ITBI; verificar padrão construtivo e data real antes de homogeneizar.',
-      totalPrice: price,
-      area,
-      address: address || undefined,
-      neighborhood: neighborhood || undefined,
-      city: cfg.displayCity.split('/')[0],
-      state: cfg.stateNorm.toUpperCase(),
-      publishedAt: publishedAt || undefined,
-    };
-  });
+  const listings = records
+    .map((rec) => mapPortoAlegreItbiRecord(rec, criteria))
+    .filter((item): item is RawMarketListing => item !== null);
 
   return {
     status: 'sucesso',
     listings,
-    message: `${listings.length} transação(ões) pública(s) ITBI retornada(s) (${cfg.displayCity}).`,
+    message: `${listings.length} referência(s) fiscal(is) ITBI válida(s) (${cfg.displayCity}); registros cancelados, não pagos, parciais ou sem preço/área foram excluídos.`,
   };
 }
 
