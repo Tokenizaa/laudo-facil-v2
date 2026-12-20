@@ -312,6 +312,13 @@ async function queryCkanItbi(
   cfg: CkanItbiConfig,
   criteria: MarketSearchCriteria,
 ): Promise<{ status: MarketProviderExecutionResult['status']; listings: RawMarketListing[]; message?: string }> {
+  if (cfg.providerId !== 'itbi_poa_ckan') {
+    return {
+      status: 'nao_configurado',
+      listings: [],
+      message: 'A extração estruturada deste portal ainda não possui mapeamento de campos validado; nenhum dado foi interpretado como comparável.',
+    };
+  }
   const resourceId = (await resolveCkanItbiResourceId(cfg)).trim();
   if (!resourceId) {
     return {
