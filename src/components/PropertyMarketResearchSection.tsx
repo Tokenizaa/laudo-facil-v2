@@ -54,7 +54,6 @@ const PROVIDER_EXEC_LABEL: Record<MarketProviderExecutionResult['status'], strin
   sucesso: 'Retornou dados',
   vazio: 'Sem resultados',
   nao_configurado: 'Não configurado',
-  nao_suportado_municipio: 'Fora de cobertura direta',
   erro: 'Falha temporária',
 };
 
@@ -684,8 +683,6 @@ export function PropertyMarketResearchSection({
                     <td className="px-3 py-2">
                       {!p.configured ? (
                         <span className="text-amber-800 font-medium">Opcional (não configurado)</span>
-                      ) : p.availableForCity === false ? (
-                        <span className="text-slate-500">Outro município</span>
                       ) : (
                         <span className="text-emerald-800 font-medium">Ativa</span>
                       )}
