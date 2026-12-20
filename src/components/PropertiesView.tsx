@@ -197,10 +197,10 @@ export function PropertiesView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-900">Imóveis</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Imóveis</h1>
+          <p className="mt-1 text-[15px] text-[var(--text-muted)]">
             Cadastro técnico urbano e rural com histórico preservado de avaliações, vistorias e perícias.
           </p>
         </div>
@@ -208,7 +208,7 @@ export function PropertiesView({
           <button
             type="button"
             onClick={openNew}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Cadastrar imóvel
@@ -218,22 +218,22 @@ export function PropertiesView({
 
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por código, título, matrícula ou cidade..."
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
+            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-9 pr-3 py-2 text-[15px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none"
           />
         </div>
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 self-start">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)] self-start">
           {(['all', 'urbano', 'rural'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCatFilter(cat)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                catFilter === cat ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1.5 rounded-md text-[14px] font-medium transition-colors cursor-pointer ${
+                catFilter === cat ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {cat === 'all' ? 'Todos' : cat === 'urbano' ? 'Urbanos' : 'Rurais'}
@@ -243,7 +243,7 @@ export function PropertiesView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
           Nenhum imóvel cadastrado com os filtros atuais.
         </div>
       ) : (
@@ -260,12 +260,12 @@ export function PropertiesView({
             return (
               <div
                 key={p.id}
-                className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col hover:border-slate-300 transition-colors"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden flex flex-col hover:border-[var(--border-strong)] transition-colors"
               >
                 <button
                   type="button"
                   onClick={() => onOpenDossier?.(p)}
-                  className="aspect-[16/9] w-full bg-slate-100 relative overflow-hidden cursor-pointer text-left"
+                  className="aspect-[16/9] w-full bg-[var(--bg-surface-subtle)] relative overflow-hidden cursor-pointer text-left"
                 >
                   <img
                     src={imgSrc}
@@ -275,26 +275,26 @@ export function PropertiesView({
                   />
                 </button>
                 <div className="p-4 flex-1 flex flex-col">
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[14px] text-[var(--text-muted)]">
                     {p.code || 'IMV'} · {p.category === 'urbano' ? 'Urbano' : 'Rural'} · {p.propertyType}
                     {p.isDemo ? ' · [DEMO]' : ''}
                   </p>
                   <button
                     type="button"
                     onClick={() => onOpenDossier?.(p)}
-                    className="mt-1 text-left text-sm font-semibold text-slate-900 hover:text-blue-700 leading-snug cursor-pointer"
+                    className="mt-1 text-left text-[15px] font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary-fg)] leading-snug cursor-pointer"
                   >
                     {p.title}
                   </button>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-[14px] text-[var(--text-muted)]">
                     {p.city}/{p.state}
                     {p.matricula ? ` · Mat. ${p.matricula}` : ''}
                   </p>
 
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs">
+                  <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-2 text-[14px]">
                     <div>
-                      <p className="text-slate-400">Área</p>
-                      <p className="font-mono text-slate-800 tabular-nums mt-0.5">
+                      <p className="text-[var(--text-muted)]">Área</p>
+                      <p className="font-mono text-[var(--text-secondary)] tabular-nums mt-0.5">
                         {p.ruralAreaHa
                           ? `${formatNumber(p.ruralAreaHa, 1)} ha`
                           : p.privateArea || p.builtArea || p.landArea
@@ -303,29 +303,29 @@ export function PropertiesView({
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-400">Docs / Evid.</p>
-                      <p className="font-mono text-slate-800 tabular-nums mt-0.5">
+                      <p className="text-[var(--text-muted)]">Docs / Evid.</p>
+                      <p className="font-mono text-[var(--text-secondary)] tabular-nums mt-0.5">
                         {docCount} / {evCount}
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-400">Trabalhos</p>
-                      <p className="font-mono text-slate-800 tabular-nums mt-0.5">{jobCount}</p>
+                      <p className="text-[var(--text-muted)]">Trabalhos</p>
+                      <p className="font-mono text-[var(--text-secondary)] tabular-nums mt-0.5">{jobCount}</p>
                     </div>
                   </div>
 
                   {p.marketResearchStatus && (
-                    <p className="mt-2.5 text-[11px] text-slate-600 tabular-nums">
+                    <p className="mt-2.5 text-[13px] text-[var(--text-muted)] tabular-nums">
                       Pesquisa:{' '}
                       <span
                         className={
                           p.marketResearchStatus === 'concluida'
-                            ? 'text-emerald-800 font-medium'
+                            ? 'text-[var(--status-success-fg)] font-medium'
                             : p.marketResearchStatus === 'pesquisando'
-                              ? 'text-blue-700 font-medium'
+                              ? 'text-[var(--accent-primary-fg)] font-medium'
                               : p.marketResearchStatus === 'desatualizada' || p.marketResearchStatus === 'falha_temporaria'
-                                ? 'text-amber-800 font-medium'
-                                : 'text-slate-700'
+                                ? 'text-[var(--status-warning-fg)] font-medium'
+                                : 'text-[var(--text-secondary)]'
                         }
                       >
                         {RESEARCH_STATUS_LABELS[p.marketResearchStatus]}
@@ -336,13 +336,13 @@ export function PropertiesView({
                     </p>
                   )}
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       {onOpenDossier && (
                         <button
                           type="button"
                           onClick={() => onOpenDossier(p)}
-                          className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                          className="text-[14px] font-semibold text-[var(--accent-primary-fg)] hover:underline cursor-pointer whitespace-nowrap"
                         >
                           Abrir dossiê
                         </button>
@@ -351,7 +351,7 @@ export function PropertiesView({
                         <button
                           type="button"
                           onClick={() => openEdit(p)}
-                          className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap"
+                          className="text-[14px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
                         >
                           Editar ficha
                         </button>
@@ -365,7 +365,7 @@ export function PropertiesView({
                           await onRefresh();
                         }}
                         aria-label="Excluir imóvel"
-                        className="text-slate-400 hover:text-red-700 p-1 cursor-pointer"
+                        className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)] p-1 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -380,21 +380,21 @@ export function PropertiesView({
 
       {/* Multi-step Property Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 sticky top-0 bg-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-overlay)] p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4 sticky top-0 bg-[var(--bg-surface)]">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
                   {editingId ? 'Editar ficha do imóvel' : 'Cadastrar imóvel'}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                   Etapa {step} de 2 — {step === 1 ? 'Identificação, localização e registro' : 'Áreas, padrão e características'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -405,31 +405,31 @@ export function PropertiesView({
                 <>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Categoria</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Categoria</label>
                       <select
                         value={form.category}
                         onChange={(e) => setForm({ ...form, category: e.target.value as 'urbano' | 'rural' })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       >
                         <option value="urbano">Urbano</option>
                         <option value="rural">Rural</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Tipo</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
                       <input
                         value={form.propertyType}
                         onChange={(e) => setForm({ ...form, propertyType: e.target.value })}
                         placeholder="Apartamento, Casa, Fazenda..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Cliente</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cliente</label>
                       <select
                         value={form.clientId}
                         onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       >
                         <option value="">Sem vínculo</option>
                         {clients.map((c) => (
@@ -439,93 +439,93 @@ export function PropertiesView({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Identificação do imóvel *</label>
+                    <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Identificação do imóvel *</label>
                     <input
                       required
                       value={form.title}
                       onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Endereço completo</label>
+                    <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Endereço completo</label>
                     <input
                       value={form.address}
                       onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                     />
                   </div>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Bairro / Distrito</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Bairro / Distrito</label>
                       <input
                         value={form.neighborhood}
                         onChange={(e) => setForm({ ...form, neighborhood: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Cidade *</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cidade *</label>
                       <input
                         required
                         value={form.city}
                         onChange={(e) => setForm({ ...form, city: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">UF</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">UF</label>
                       <input
                         maxLength={2}
                         value={form.state}
                         onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Matrícula</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Matrícula</label>
                       <input
                         value={form.matricula}
                         onChange={(e) => setForm({ ...form, matricula: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Cartório</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cartório</label>
                       <input
                         value={form.cartorio}
                         onChange={(e) => setForm({ ...form, cartorio: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Inscrição imob.</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Inscrição imob.</label>
                       <input
                         value={form.inscricaoImobiliaria}
                         onChange={(e) => setForm({ ...form, inscricaoImobiliaria: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Latitude</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Latitude</label>
                       <input
                         value={form.latitude}
                         onChange={(e) => setForm({ ...form, latitude: e.target.value })}
                         placeholder="-23.5642"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Longitude</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Longitude</label>
                       <input
                         value={form.longitude}
                         onChange={(e) => setForm({ ...form, longitude: e.target.value })}
                         placeholder="-46.6548"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -534,37 +534,37 @@ export function PropertiesView({
                 <>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Área terreno (m²)</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área terreno (m²)</label>
                       <input
                         value={form.landArea}
                         onChange={(e) => setForm({ ...form, landArea: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Área construída (m²)</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área construída (m²)</label>
                       <input
                         value={form.builtArea}
                         onChange={(e) => setForm({ ...form, builtArea: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Área privativa (m²)</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área privativa (m²)</label>
                       <input
                         value={form.privateArea}
                         onChange={(e) => setForm({ ...form, privateArea: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Padrão construtivo</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Padrão construtivo</label>
                       <select
                         value={form.constructiveStandard}
                         onChange={(e) => setForm({ ...form, constructiveStandard: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       >
                         <option>Baixo</option>
                         <option>Normal</option>
@@ -574,19 +574,19 @@ export function PropertiesView({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Idade aparente (anos)</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Idade aparente (anos)</label>
                       <input
                         value={form.apparentAge}
                         onChange={(e) => setForm({ ...form, apparentAge: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Estado de conservação</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Estado de conservação</label>
                       <select
                         value={form.conservationState}
                         onChange={(e) => setForm({ ...form, conservationState: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                       >
                         <option>Novo (A)</option>
                         <option>Entre novo e regular (B)</option>
@@ -599,68 +599,68 @@ export function PropertiesView({
                   </div>
                   <div className="grid grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Dormitórios</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Dormitórios</label>
                       <input
                         value={form.bedrooms}
                         onChange={(e) => setForm({ ...form, bedrooms: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Banheiros</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Banheiros</label>
                       <input
                         value={form.bathrooms}
                         onChange={(e) => setForm({ ...form, bathrooms: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Garagens</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Garagens</label>
                       <input
                         value={form.parkingSpaces}
                         onChange={(e) => setForm({ ...form, parkingSpaces: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Pavimentos</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Pavimentos</label>
                       <input
                         value={form.floors}
                         onChange={(e) => setForm({ ...form, floors: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Infraestrutura disponível</label>
+                    <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Infraestrutura disponível</label>
                     <textarea
                       rows={2}
                       value={form.infrastructure}
                       onChange={(e) => setForm({ ...form, infrastructure: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Características do entorno</label>
+                    <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Características do entorno</label>
                     <textarea
                       rows={2}
                       value={form.surroundings}
                       onChange={(e) => setForm({ ...form, surroundings: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                     />
                   </div>
                 </>
               )}
 
-              {error && <p className="text-xs text-red-700">{error}</p>}
+              {error && <p className="text-[14px] text-[var(--status-error-fg)]">{error}</p>}
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between pt-3 border-t border-[var(--border-subtle)]">
                 <div>
                   {step === 2 && (
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                     >
                       Voltar
                     </button>
@@ -670,7 +670,7 @@ export function PropertiesView({
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -678,7 +678,7 @@ export function PropertiesView({
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+                      className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                     >
                       Próxima etapa
                     </button>
@@ -686,7 +686,7 @@ export function PropertiesView({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                      className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                     >
                       {saving ? 'Salvando...' : 'Salvar imóvel'}
                     </button>

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -32,15 +33,27 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-          <div className="max-w-lg w-full rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-slate-900">Falha operacional</h2>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">{this.state.message}</p>
+        <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] p-6">
+          <div className="bt-card max-w-lg w-full p-7 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-lg bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border border-[var(--status-error-border)] flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-[22px] font-semibold text-[var(--text-primary)]">
+                  Falha operacional
+                </h2>
+                <p className="mt-1.5 text-[15px] text-[var(--text-secondary)] leading-relaxed">
+                  {this.state.message}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
+              className="bt-btn bt-btn-primary"
             >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Recarregar aplicação
             </button>
           </div>

@@ -86,9 +86,9 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-slate-200 pb-4">
-        <h1 className="font-display text-2xl font-semibold text-slate-900">Biblioteca de modelos e normas</h1>
-        <p className="mt-1 text-sm text-slate-600">
+      <div className="border-b border-[var(--border-subtle)] pb-4">
+        <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Biblioteca de modelos e normas</h1>
+        <p className="mt-1 text-[15px] text-[var(--text-muted)]">
           Os 6 modelos nativos da plataforma estão prontos para uso imediato. Modelos personalizados podem ser adicionados sem substituir os nativos.
         </p>
       </div>
@@ -102,50 +102,50 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
               onClick={() => setSelectedId(tpl.id)}
               className={`w-full rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                 selected?.id === tpl.id
-                  ? 'border-blue-700 bg-blue-50/40'
-                  : 'border-slate-200 bg-white hover:bg-slate-50'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]'
               }`}
             >
-              <p className="text-[11px] font-mono text-slate-500">
+              <p className="text-[13px] font-mono text-[var(--text-muted)]">
                 {tpl.code} · v{tpl.version} · {tpl.sourceType === 'nativo' ? 'Nativo' : 'Personalizado'}
               </p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">{tpl.name}</p>
-              <p className="mt-0.5 text-xs text-slate-600">{MODALITY_LABELS[tpl.modality]}</p>
+              <p className="mt-1 text-[15px] font-semibold text-[var(--text-primary)]">{tpl.name}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--text-muted)]">{MODALITY_LABELS[tpl.modality]}</p>
             </button>
           ))}
         </div>
 
         <div className="lg:col-span-7 space-y-6">
           {selected && (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
                 <div>
-                  <p className="text-xs font-mono text-slate-500">
+                  <p className="text-[14px] font-mono text-[var(--text-muted)]">
                     {selected.code} · Versão {selected.version}
                   </p>
-                  <h2 className="font-display text-lg font-semibold text-slate-900 mt-1">
+                  <h2 className="font-display text-[19px] font-semibold text-[var(--text-primary)] mt-1">
                     {selected.name}
                   </h2>
-                  <p className="text-xs text-slate-600 mt-1">{selected.description}</p>
+                  <p className="text-[14px] text-[var(--text-muted)] mt-1">{selected.description}</p>
                 </div>
-                <FileText className="h-5 w-5 text-slate-400 shrink-0" />
+                <FileText className="h-5 w-5 text-[var(--text-muted)] shrink-0" />
               </div>
 
-              <div className="text-xs text-slate-600">
-                <span className="font-medium text-slate-900">Referência normativa:</span>{' '}
+              <div className="text-[14px] text-[var(--text-muted)]">
+                <span className="font-medium text-[var(--text-primary)]">Referência normativa:</span>{' '}
                 {selected.normativeEdition || 'Verificar edição vigente'}
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-900">Estrutura de capítulos ({selected.sections.length})</p>
-                <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+                <p className="text-[14px] font-semibold text-[var(--text-primary)]">Estrutura de capítulos ({selected.sections.length})</p>
+                <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg">
                   {selected.sections.map((s) => (
-                    <div key={s.id} className="px-3.5 py-2.5 text-xs">
-                      <p className="font-medium text-slate-900">
+                    <div key={s.id} className="px-3.5 py-2.5 text-[14px]">
+                      <p className="font-medium text-[var(--text-primary)]">
                         {s.number}. {s.title}
                         {s.autoSource ? ` · Automático (${s.autoSource})` : ''}
                       </p>
-                      <p className="text-slate-500 mt-0.5">{s.content}</p>
+                      <p className="text-[var(--text-muted)] mt-0.5">{s.content}</p>
                     </div>
                   ))}
                 </div>
@@ -155,14 +155,14 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
 
           {/* Custom template architecture (future PDF/DOCX/OCR pipeline entry point) */}
           {canManage && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <Upload className="h-4 w-4 text-slate-600" />
-                <h3 className="text-sm font-semibold text-slate-900">
+                <Upload className="h-4 w-4 text-[var(--text-muted)]" />
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                   Importar estrutura de modelo personalizado (preparado para OCR/PDF/DOCX)
                 </h3>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-[14px] text-[var(--text-muted)]">
                 Na V1, cole o texto/sumário extraído de um documento de referência para que o assistente proponha a estrutura de capítulos reutilizável. Os modelos nativos permanecem preservados.
               </p>
               <form onSubmit={handleAnalyzeCustomDoc} className="space-y-3">
@@ -171,12 +171,12 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
                     value={docName}
                     onChange={(e) => setDocName(e.target.value)}
                     placeholder="Nome do modelo personalizado"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    className="rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[14px]"
                   />
                   <select
                     value={targetModality}
                     onChange={(e) => setTargetModality(e.target.value as JobModality)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    className="rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[14px]"
                   >
                     {(Object.keys(MODALITY_LABELS) as JobModality[]).map((m) => (
                       <option key={m} value={m}>{MODALITY_LABELS[m]}</option>
@@ -188,13 +188,13 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
                   placeholder="Cole capítulos, títulos e campos extraídos do documento..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[14px]"
                 />
-                {feedback && <p className="text-xs font-medium text-blue-700">{feedback}</p>}
+                {feedback && <p className="text-[14px] font-medium text-[var(--accent-primary-fg)]">{feedback}</p>}
                 <button
                   type="submit"
                   disabled={analyzing}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                 >
                   {analyzing ? 'Estruturando...' : 'Analisar e criar modelo personalizado'}
                 </button>
@@ -205,24 +205,24 @@ export function TemplatesLibraryView({ orgId, role, templates, onRefresh }: Temp
       </div>
 
       {/* Normative Reference Matrix */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900">Mapeamento de referências normativas ABNT</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--border-subtle)]">
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Mapeamento de referências normativas ABNT</h2>
+          <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
             Resumo estrutural para rastreabilidade de revisão. Textos integrais protegidos não são reproduzidos.
           </p>
         </div>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-[var(--border-subtle)]">
           {NORMATIVE_REFERENCES.map((ref) => (
-            <div key={ref.code} className="p-5 grid md:grid-cols-12 gap-4 text-xs">
+            <div key={ref.code} className="p-5 grid md:grid-cols-12 gap-4 text-[14px]">
               <div className="md:col-span-4">
-                <p className="font-semibold text-slate-900">{ref.code}</p>
-                <p className="text-slate-600 mt-0.5">{ref.title}</p>
-                <p className="text-slate-400 mt-1">{ref.edition}</p>
+                <p className="font-semibold text-[var(--text-primary)]">{ref.code}</p>
+                <p className="text-[var(--text-muted)] mt-0.5">{ref.title}</p>
+                <p className="text-[var(--text-muted)] mt-1">{ref.edition}</p>
               </div>
               <div className="md:col-span-8 space-y-1.5">
-                <p className="text-slate-700">{ref.scope}</p>
-                <ul className="list-disc pl-4 text-slate-600 space-y-0.5">
+                <p className="text-[var(--text-secondary)]">{ref.scope}</p>
+                <ul className="list-disc pl-4 text-[var(--text-muted)] space-y-0.5">
                   {ref.checklistNotes.map((n, idx) => <li key={idx}>{n}</li>)}
                 </ul>
               </div>

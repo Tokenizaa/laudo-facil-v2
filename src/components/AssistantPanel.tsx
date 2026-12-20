@@ -145,10 +145,10 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-      <div className="border-b border-slate-100 pb-3">
-        <h3 className="text-sm font-semibold text-slate-900">Assistente técnico revisável</h3>
-        <p className="text-xs text-slate-500 mt-0.5">
+    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="border-b border-[var(--border-subtle)] pb-3">
+        <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Assistente técnico revisável</h3>
+        <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
           Opera exclusivamente sobre os dados fornecidos neste trabalho. Não inventa amostras, medições ou referências normativas e não aprova laudos automaticamente.
         </p>
       </div>
@@ -172,10 +172,10 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
                         : 'Analise exclusivamente os dados cadastrados deste trabalho e liste informações ausentes ou pontos que exigem revisão técnica.',
               );
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[14px] font-medium border transition-colors cursor-pointer ${
               task === t.id
-                ? 'border-blue-700 bg-blue-50 text-blue-800'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)]'
             }`}
           >
             {t.label}
@@ -188,13 +188,13 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
           rows={3}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
+          className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none"
         />
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
           >
             <Send className="h-3.5 w-3.5" />
             {loading ? 'Analisando dados...' : 'Gerar sugestão revisável'}
@@ -203,18 +203,18 @@ export function AssistantPanel({ orgId, job, property, samples, calculations, fi
       </form>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        <div className="rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-4 py-3 text-[14px] text-[var(--status-error-fg)]">
           {error}
         </div>
       )}
 
       {result && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
-          <p className="text-[11px] font-medium text-slate-500">
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
             Rascunho assistido — revisão e responsabilidade exclusiva do profissional (CREA/CAU)
             {evidenceSummary ? ` · ${evidenceSummary}` : ''}
           </p>
-          <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">{result}</div>
+          <div className="text-[15px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">{result}</div>
         </div>
       )}
     </div>

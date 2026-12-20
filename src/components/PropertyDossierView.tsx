@@ -805,12 +805,12 @@ export function PropertyDossierView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-5 space-y-4">
+      <div className="border-b border-[var(--border-subtle)] pb-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
             Voltar para imóveis
@@ -820,7 +820,7 @@ export function PropertyDossierView({
             <button
               type="button"
               onClick={() => onOpenDocumentCenter(property.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               Gestão documental
@@ -829,7 +829,7 @@ export function PropertyDossierView({
               type="button"
               disabled={Boolean(busyAction)}
               onClick={handleQuickZip}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileArchive className="h-3.5 w-3.5" />
               Exportar ZIP
@@ -838,7 +838,7 @@ export function PropertyDossierView({
               type="button"
               disabled={Boolean(busyAction)}
               onClick={() => handleStandalonePdf('dossie_completo')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileText className="h-3.5 w-3.5" />
               Gerar PDF consolidado
@@ -847,14 +847,14 @@ export function PropertyDossierView({
         </div>
 
         <div>
-          <p className="font-mono text-xs text-slate-500 tabular-nums">
+          <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
             {property.code || property.id} · {property.category === 'urbano' ? 'Urbano' : 'Rural'} · {property.propertyType}
             {property.isDemo ? ' · [DEMO]' : ''}
           </p>
-          <h1 className="font-display text-2xl font-semibold text-slate-900 mt-1">
+          <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)] mt-1">
             {property.title}
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-[15px] text-[var(--text-muted)] mt-1">
             {property.address ? `${property.address} · ` : ''}
             {property.city}/{property.state}
             {client ? ` · Contratante: ${client.name}` : ''}
@@ -862,19 +862,19 @@ export function PropertyDossierView({
         </div>
 
         {/* Flat summary line */}
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-600 tabular-nums pt-1">
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-[var(--text-muted)] tabular-nums pt-1">
           <span>
-            <strong className="font-semibold text-slate-900">{documents.length}</strong> documento(s)
+            <strong className="font-semibold text-[var(--text-primary)]">{documents.length}</strong> documento(s)
             {pendingDocsCount > 0 ? ` (${pendingDocsCount} pendente${pendingDocsCount > 1 ? 's' : ''})` : ''}
           </span>
           <span>
-            <strong className="font-semibold text-slate-900">{evidence.length}</strong> evidência(s)
+            <strong className="font-semibold text-[var(--text-primary)]">{evidence.length}</strong> evidência(s)
           </span>
           <span>
-            <strong className="font-semibold text-slate-900">{linkedJobs.length}</strong> trabalho(s) técnico(s)
+            <strong className="font-semibold text-[var(--text-primary)]">{linkedJobs.length}</strong> trabalho(s) técnico(s)
           </span>
           <span>
-            <strong className="font-semibold text-slate-900">{snapshots.length}</strong> snapshot(s) emitido(s)
+            <strong className="font-semibold text-[var(--text-primary)]">{snapshots.length}</strong> snapshot(s) emitido(s)
           </span>
         </div>
 
@@ -885,7 +885,7 @@ export function PropertyDossierView({
             id="dossier-section"
             value={tab}
             onChange={(event) => setTab(event.target.value as DossierTab)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"
+            className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-[15px] text-[var(--text-secondary)]"
           >
             {DOSSIER_TABS.map((item) => (
               <option key={item.key} value={item.key}>{item.label}</option>
@@ -896,18 +896,18 @@ export function PropertyDossierView({
 
       {/* Feedback Banner */}
       {busyAction && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-medium text-blue-800">
+        <div className="rounded-lg border border-[var(--status-info-border)] bg-[var(--accent-primary-soft)] px-4 py-2.5 text-[14px] font-medium text-[var(--accent-primary-fg)]">
           {busyAction}
         </div>
       )}
       {banner && (
         <div
-          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-2.5 text-[14px] ${
             banner.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
               : banner.type === 'warn'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-red-200 bg-red-50 text-red-900'
+                ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
+                : 'border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]'
           }`}
         >
           <span>{banner.text}</span>
@@ -918,8 +918,8 @@ export function PropertyDossierView({
       )}
 
       {/* Standalone Document Generators Bar */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-slate-500 mr-1">Gerar documento independente:</span>
+      <div className="flex flex-wrap items-center gap-2 text-[14px]">
+        <span className="text-[var(--text-muted)] mr-1">Gerar documento independente:</span>
         {(
           [
             ['ficha_cadastral', 'Ficha cadastral'],
@@ -933,7 +933,7 @@ export function PropertyDossierView({
             type="button"
             disabled={Boolean(busyAction)}
             onClick={() => handleStandalonePdf(typeKey)}
-            className="rounded border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
             {label}
           </button>
@@ -942,57 +942,57 @@ export function PropertyDossierView({
 
       {/* Main Content */}
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-[15px] text-[var(--text-muted)]">
           Carregando dossiê técnico do imóvel...
         </div>
       ) : tab === 'visao_geral' ? (
         <div className="space-y-5">
           {/* Top summary */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-base font-semibold text-slate-900">
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                   Panorama do dossiê técnico
                 </h2>
-                <p className="text-xs text-slate-600 mt-0.5">{completeness.disclaimer}</p>
+                <p className="text-[14px] text-[var(--text-muted)] mt-0.5">{completeness.disclaimer}</p>
               </div>
               <div className="text-left sm:text-right shrink-0">
-                <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums">
+                <p className="font-mono text-[30px] font-semibold text-[var(--text-primary)] tabular-nums">
                   {completeness.completionPct}%
                 </p>
-                <p className="text-[11px] text-slate-500 tabular-nums">
+                <p className="text-[13px] text-[var(--text-muted)] tabular-nums">
                   {completeness.completedSections} de {completeness.applicableSections} seções preenchidas
                 </p>
               </div>
             </div>
 
-            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
               <div
-                className="h-full bg-blue-700 transition-all"
+                className="h-full bg-[var(--accent-primary)] transition-all"
                 style={{ width: `${completeness.completionPct}%` }}
               />
             </div>
 
             {/* Research status strip */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[14px]">
               <div className="space-y-0.5">
-                <p className="font-medium text-slate-900">
+                <p className="font-medium text-[var(--text-primary)]">
                   Pesquisa de mercado:{' '}
                   <span
                     className={
                       property.marketResearchStatus === 'concluida'
-                        ? 'text-emerald-800'
+                        ? 'text-[var(--status-success-fg)]'
                         : property.marketResearchStatus === 'pesquisando'
-                          ? 'text-blue-700'
+                          ? 'text-[var(--accent-primary-fg)]'
                           : property.marketResearchStatus === 'desatualizada' || property.marketResearchStatus === 'falha_temporaria'
-                            ? 'text-amber-800'
-                            : 'text-slate-700'
+                            ? 'text-[var(--status-warning-fg)]'
+                            : 'text-[var(--text-secondary)]'
                     }
                   >
                     {RESEARCH_STATUS_LABELS[property.marketResearchStatus ?? researchRuns[0]?.status ?? 'aguardando_pesquisa']}
                   </span>
                 </p>
-                <p className="text-slate-600">
+                <p className="text-[var(--text-muted)]">
                   {property.marketResearchCoverageNote ||
                     researchRuns[0]?.coverageNote ||
                     `${researchCandidates.length} referência(s) pública(s) encontrada(s) até o momento.`}
@@ -1001,7 +1001,7 @@ export function PropertyDossierView({
               <button
                 type="button"
                 onClick={() => setTab('pesquisa')}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap"
               >
                 Abrir pesquisa de mercado
               </button>
@@ -1022,25 +1022,25 @@ export function PropertyDossierView({
                   key={sec.key}
                   type="button"
                   onClick={() => setTab(targetTab)}
-                  className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300 transition-colors cursor-pointer space-y-1.5"
+                  className="text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:border-[var(--border-strong)] transition-colors cursor-pointer space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-900">{sec.label}</span>
+                    <span className="text-[15px] font-medium text-[var(--text-primary)]">{sec.label}</span>
                     <span
-                      className={`text-[11px] font-medium ${
+                      className={`text-[13px] font-medium ${
                         sec.status === 'completo'
-                          ? 'text-emerald-800'
+                          ? 'text-[var(--status-success-fg)]'
                           : sec.status === 'em_processamento'
-                            ? 'text-blue-700'
+                            ? 'text-[var(--accent-primary-fg)]'
                             : sec.status === 'pendente'
-                              ? 'text-amber-800'
-                              : 'text-slate-500'
+                              ? 'text-[var(--status-warning-fg)]'
+                              : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {DOSSIER_SECTION_STATUS_LABELS[sec.status]}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 tabular-nums">
+                  <p className="text-[14px] text-[var(--text-muted)] tabular-nums">
                     {sec.note || `${sec.filledCount} / ${sec.totalCount} item(ns)`}
                   </p>
                 </button>
@@ -1049,11 +1049,11 @@ export function PropertyDossierView({
           </div>
 
           {completeness.pendingItems.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-5 space-y-2">
-              <h3 className="text-xs font-semibold text-amber-900">
+            <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-5 space-y-2">
+              <h3 className="text-[14px] font-semibold text-[var(--status-warning-fg)]">
                 Pendências informacionais e técnicas ({completeness.pendingItems.length})
               </h3>
-              <ul className="space-y-1 text-xs text-amber-900">
+              <ul className="space-y-1 text-[14px] text-[var(--status-warning-fg)]">
                 {completeness.pendingItems.map((item) => (
                   <li key={item}>• {item}</li>
                 ))}
@@ -1081,13 +1081,13 @@ export function PropertyDossierView({
           }
         />
       ) : tab === 'identificacao' ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Identificação e qualificação registral
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Diferencie explicitamente informações confirmadas documentalmente, declaradas ou não verificadas.
               </p>
             </div>
@@ -1097,7 +1097,7 @@ export function PropertyDossierView({
                   type="button"
                   disabled={geocoding}
                   onClick={handleGeocodeFromDossier}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {geocoding ? 'Localizando...' : 'Normalizar endereço (grátis)'}
                 </button>
@@ -1105,7 +1105,7 @@ export function PropertyDossierView({
                   type="button"
                   disabled={savingProp}
                   onClick={handleSaveProperty}
-                  className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {savingProp ? 'Salvando...' : 'Salvar alterações'}
                 </button>
@@ -1115,51 +1115,51 @@ export function PropertyDossierView({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Código interno</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Código interno</label>
               <input
                 disabled={!canWriteTech}
                 value={form.code ?? ''}
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Identificação / Título</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Identificação / Título</label>
               <input
                 disabled={!canWriteTech}
                 value={form.title ?? ''}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Categoria</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Categoria</label>
               <select
                 disabled={!canWriteTech}
                 value={form.category ?? 'urbano'}
                 onChange={(e) => setForm({ ...form, category: e.target.value as 'urbano' | 'rural' })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] disabled:bg-[var(--bg-surface-subtle)]"
               >
                 <option value="urbano">Urbano</option>
                 <option value="rural">Rural</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Tipologia</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Tipologia</label>
               <input
                 disabled={!canWriteTech}
                 value={form.propertyType ?? ''}
                 onChange={(e) => setForm({ ...form, propertyType: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Cliente / Contratante</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Cliente / Contratante</label>
               <select
                 disabled={!canWriteTech}
                 value={form.clientId ?? ''}
                 onChange={(e) => setForm({ ...form, clientId: e.target.value || undefined })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] disabled:bg-[var(--bg-surface-subtle)]"
               >
                 <option value="">Sem vínculo direto</option>
                 {clients.map((c) => (
@@ -1170,89 +1170,89 @@ export function PropertyDossierView({
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Endereço / Localização</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Endereço / Localização</label>
               <input
                 disabled={!canWriteTech}
                 value={form.address ?? ''}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Bairro / Distrito</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Bairro / Distrito</label>
               <input
                 disabled={!canWriteTech}
                 value={form.neighborhood ?? ''}
                 onChange={(e) => setForm({ ...form, neighborhood: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Município</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Município</label>
               <input
                 disabled={!canWriteTech}
                 value={form.city ?? ''}
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">UF</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">UF</label>
               <input
                 disabled={!canWriteTech}
                 value={form.state ?? ''}
                 onChange={(e) => setForm({ ...form, state: e.target.value })}
                 maxLength={2}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] uppercase disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">CEP</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">CEP</label>
               <input
                 disabled={!canWriteTech}
                 value={form.zipCode ?? ''}
                 onChange={(e) => setForm({ ...form, zipCode: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Matrícula</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Matrícula</label>
               <input
                 disabled={!canWriteTech}
                 value={form.matricula ?? ''}
                 onChange={(e) => setForm({ ...form, matricula: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Cartório / Ofício</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Cartório / Ofício</label>
               <input
                 disabled={!canWriteTech}
                 value={form.cartorio ?? ''}
                 onChange={(e) => setForm({ ...form, cartorio: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Inscrição imobiliária / SQL / CCIR</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Inscrição imobiliária / SQL / CCIR</label>
               <input
                 disabled={!canWriteTech}
                 value={form.inscricaoImobiliaria ?? ''}
                 onChange={(e) => setForm({ ...form, inscricaoImobiliaria: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Titularidade informada</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Titularidade informada</label>
               <input
                 disabled={!canWriteTech}
                 value={form.ownerName ?? ''}
                 onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Latitude / Longitude</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Latitude / Longitude</label>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   disabled={!canWriteTech}
@@ -1261,7 +1261,7 @@ export function PropertyDossierView({
                   placeholder="Lat"
                   value={form.latitude ?? ''}
                   onChange={(e) => setForm({ ...form, latitude: e.target.value === '' ? undefined : Number(e.target.value) })}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono tabular-nums disabled:bg-slate-50"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
                 />
                 <input
                   disabled={!canWriteTech}
@@ -1270,28 +1270,28 @@ export function PropertyDossierView({
                   placeholder="Lng"
                   value={form.longitude ?? ''}
                   onChange={(e) => setForm({ ...form, longitude: e.target.value === '' ? undefined : Number(e.target.value) })}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono tabular-nums disabled:bg-slate-50"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
                 />
               </div>
             </div>
           </div>
 
           {/* Qualification matrix */}
-          <div className="border-t border-slate-200 pt-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900">
+          <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
               Grau de verificação das informações cadastrais
             </h3>
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+            <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg">
               {IDENTIFICATION_FIELDS.map(({ key, label }) => {
                 const current = form.fieldVerification?.[key] ?? 'nao_verificado';
                 return (
-                  <div key={key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span className="text-slate-700">{label}</span>
+                  <div key={key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-[15px]">
+                    <span className="text-[var(--text-secondary)]">{label}</span>
                     <select
                       disabled={!canWriteTech}
                       value={current}
                       onChange={(e) => setVerification(key, e.target.value as InformationVerification)}
-                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-800 disabled:bg-slate-50"
+                      className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[14px] text-[var(--text-secondary)] disabled:bg-[var(--bg-surface-subtle)]"
                     >
                       {(Object.keys(VERIFICATION_LABELS) as InformationVerification[]).map((v) => (
                         <option key={v} value={v}>
@@ -1306,13 +1306,13 @@ export function PropertyDossierView({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Observações gerais</label>
+            <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Observações gerais</label>
             <textarea
               disabled={!canWriteTech}
               rows={3}
               value={form.notes ?? ''}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
             />
           </div>
         </div>
@@ -1320,10 +1320,10 @@ export function PropertyDossierView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Documentação imobiliária
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Arquivos originais são preservados integralmente (com hash SHA-256). Nenhum binário é gravado dentro do Firestore.
               </p>
             </div>
@@ -1331,7 +1331,7 @@ export function PropertyDossierView({
               <button
                 type="button"
                 onClick={() => setShowDocForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <FilePlus2 className="h-3.5 w-3.5" />
                 {showDocForm ? 'Fechar formulário' : 'Incluir documento'}
@@ -1342,25 +1342,25 @@ export function PropertyDossierView({
           {showDocForm && canWriteTech && (
             <form
               onSubmit={handleAddDocument}
-              className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
             >
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Nome do documento *</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Nome do documento *</label>
                   <input
                     required
                     value={docName}
                     onChange={(e) => setDocName(e.target.value)}
                     placeholder="Ex.: Matrícula atualizada nº 123.456"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Categoria</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Categoria</label>
                   <select
                     value={docCategory}
                     onChange={(e) => setDocCategory(e.target.value as PropertyDocumentCategory)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     {(Object.keys(DOCUMENT_CATEGORY_LABELS) as PropertyDocumentCategory[]).map((cat) => (
                       <option key={cat} value={cat}>
@@ -1370,29 +1370,29 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Data de emissão</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Data de emissão</label>
                   <input
                     type="date"
                     value={docIssueDate}
                     onChange={(e) => setDocIssueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Origem / Responsável</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Origem / Responsável</label>
                   <input
                     value={docOrigin}
                     onChange={(e) => setDocOrigin(e.target.value)}
                     placeholder="Ex.: 4º RI, Prefeitura, Contratante"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Situação de conferência</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Situação de conferência</label>
                   <select
                     value={docStatus}
                     onChange={(e) => setDocStatus(e.target.value as DocumentConferenceStatus)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     <option value="pendente">Pendente de conferência</option>
                     <option value="conferido">Conferido</option>
@@ -1402,11 +1402,11 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Natureza da informação</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Natureza da informação</label>
                   <select
                     value={docNature}
                     onChange={(e) => setDocNature(e.target.value as StatementNature)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     {(Object.keys(STATEMENT_NATURE_LABELS) as StatementNature[]).map((n) => (
                       <option key={n} value={n}>
@@ -1416,11 +1416,11 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Vincular a trabalho</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Vincular a trabalho</label>
                   <select
                     value={docJobId}
                     onChange={(e) => setDocJobId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     <option value="">Documento permanente do imóvel</option>
                     {linkedJobs.map((j) => (
@@ -1431,35 +1431,35 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Arquivo original (máx. 50 MB)</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Arquivo original (máx. 50 MB)</label>
                   <input
                     type="file"
                     onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
-                    className="w-full text-xs text-slate-600 file:mr-3 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-slate-700"
+                    className="w-full text-[14px] text-[var(--text-muted)] file:mr-3 file:rounded file:border file:border-[var(--border-strong)] file:bg-[var(--bg-surface-subtle)] file:px-2.5 file:py-1.5 file:text-[14px] file:font-medium file:text-[var(--text-secondary)]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Observações</label>
+                <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Observações</label>
                 <textarea
                   rows={2}
                   value={docNotes}
                   onChange={(e) => setDocNotes(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowDocForm(false)}
-                  className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-lg border border-[var(--border-strong)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={Boolean(busyAction)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Salvar documento
@@ -1469,18 +1469,18 @@ export function PropertyDossierView({
           )}
 
           {documents.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
               Nenhum documento cadastrado neste dossiê ainda. Inclua matrículas, certidões, plantas ou laudos.
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
               {documents.map((d) => {
                 const immutable = d.conferenceStatus === 'emitido' || d.conferenceStatus === 'retificado';
                 return (
                   <div key={d.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium text-slate-900">{d.name}</p>
-                      <p className="text-xs text-slate-500 tabular-nums">
+                      <p className="text-[15px] font-medium text-[var(--text-primary)]">{d.name}</p>
+                      <p className="text-[14px] text-[var(--text-muted)] tabular-nums">
                         {DOCUMENT_CATEGORY_LABELS[d.category]}
                         {d.issueDate ? ` · Emissão ${d.issueDate}` : ''}
                         {d.sourceOrigin ? ` · ${d.sourceOrigin}` : ''}
@@ -1488,11 +1488,11 @@ export function PropertyDossierView({
                         {` · ${STORAGE_BACKEND_LABELS[d.storageBackend]}`}
                       </p>
                       {d.sha256 && (
-                        <p className="font-mono text-[10px] text-slate-400 truncate max-w-xl">
+                        <p className="font-mono text-[13px] text-[var(--text-muted)] truncate max-w-xl">
                           SHA-256: {d.sha256}
                         </p>
                       )}
-                      {d.notes && <p className="text-xs text-slate-600">{d.notes}</p>}
+                      {d.notes && <p className="text-[14px] text-[var(--text-muted)]">{d.notes}</p>}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1501,7 +1501,7 @@ export function PropertyDossierView({
                           aria-label="Situação do documento"
                           value={d.conferenceStatus}
                           onChange={(e) => handleUpdateConference(d, e.target.value as DocumentConferenceStatus)}
-                          className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 py-1 text-[14px] text-[var(--text-secondary)]"
                         >
                           <option value="pendente">Pendente</option>
                           <option value="conferido">Conferido</option>
@@ -1510,7 +1510,7 @@ export function PropertyDossierView({
                           {canIssue && <option value="emitido">Emitido</option>}
                         </select>
                       ) : (
-                        <span className="text-xs font-medium text-slate-700">
+                        <span className="text-[14px] font-medium text-[var(--text-secondary)]">
                           {DOCUMENT_CONFERENCE_LABELS[d.conferenceStatus]}
                         </span>
                       )}
@@ -1521,7 +1521,7 @@ export function PropertyDossierView({
                             type="button"
                             onClick={() => handlePreviewFile(d)}
                             title="Visualizar"
-                            className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -1529,7 +1529,7 @@ export function PropertyDossierView({
                             type="button"
                             onClick={() => handleDownloadFile(d)}
                             title="Baixar original"
-                            className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </button>
@@ -1541,7 +1541,7 @@ export function PropertyDossierView({
                           type="button"
                           onClick={() => setConfirmDelete({ kind: 'document', record: d })}
                           title="Excluir documento"
-                          className="rounded border border-slate-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1554,13 +1554,13 @@ export function PropertyDossierView({
           )}
         </div>
       ) : tab === 'caracterizacao' ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Caracterização técnica da edificação e terreno
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Dados técnicos reutilizados em avaliações, vistorias, perícias e documentos independentes.
               </p>
             </div>
@@ -1569,7 +1569,7 @@ export function PropertyDossierView({
                 type="button"
                 disabled={savingProp}
                 onClick={handleSaveProperty}
-                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {savingProp ? 'Salvando...' : 'Salvar caracterização'}
               </button>
@@ -1578,158 +1578,158 @@ export function PropertyDossierView({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Área do terreno (m²)</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Área do terreno (m²)</label>
               <input
                 disabled={!canWriteTech}
                 type="number"
                 step="any"
                 value={form.landArea ?? ''}
                 onChange={(e) => setForm({ ...form, landArea: e.target.value === '' ? undefined : Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Área construída (m²)</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Área construída (m²)</label>
               <input
                 disabled={!canWriteTech}
                 type="number"
                 step="any"
                 value={form.builtArea ?? ''}
                 onChange={(e) => setForm({ ...form, builtArea: e.target.value === '' ? undefined : Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Área privativa (m²)</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Área privativa (m²)</label>
               <input
                 disabled={!canWriteTech}
                 type="number"
                 step="any"
                 value={form.privateArea ?? ''}
                 onChange={(e) => setForm({ ...form, privateArea: e.target.value === '' ? undefined : Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Idade aparente (anos)</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Idade aparente (anos)</label>
               <input
                 disabled={!canWriteTech}
                 type="number"
                 value={form.apparentAge ?? ''}
                 onChange={(e) => setForm({ ...form, apparentAge: e.target.value === '' ? undefined : Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Topografia</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Topografia</label>
               <input
                 disabled={!canWriteTech}
                 value={form.topography ?? ''}
                 onChange={(e) => setForm({ ...form, topography: e.target.value })}
                 placeholder="Ex.: Plano, aclive leve"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Padrão construtivo</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Padrão construtivo</label>
               <input
                 disabled={!canWriteTech}
                 value={form.constructiveStandard ?? ''}
                 onChange={(e) => setForm({ ...form, constructiveStandard: e.target.value })}
                 placeholder="Ex.: Alto, Médio, Normal"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Estado de conservação</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Estado de conservação</label>
               <input
                 disabled={!canWriteTech}
                 value={form.conservationState ?? ''}
                 onChange={(e) => setForm({ ...form, conservationState: e.target.value })}
                 placeholder="Ex.: Bom (C), Regular (E)"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Pavimentos</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Pavimentos</label>
               <input
                 disabled={!canWriteTech}
                 type="number"
                 value={form.floors ?? ''}
                 onChange={(e) => setForm({ ...form, floors: e.target.value === '' ? undefined : Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Sistema estrutural</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Sistema estrutural</label>
               <input
                 disabled={!canWriteTech}
                 value={form.structuralSystem ?? ''}
                 onChange={(e) => setForm({ ...form, structuralSystem: e.target.value })}
                 placeholder="Ex.: Concreto armado"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Cobertura</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Cobertura</label>
               <input
                 disabled={!canWriteTech}
                 value={form.roofType ?? ''}
                 onChange={(e) => setForm({ ...form, roofType: e.target.value })}
                 placeholder="Ex.: Laje impermeabilizada, metálica"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Fachadas</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Fachadas</label>
               <input
                 disabled={!canWriteTech}
                 value={form.facadeMaterial ?? ''}
                 onChange={(e) => setForm({ ...form, facadeMaterial: e.target.value })}
                 placeholder="Ex.: Pastilha cerâmica, textura"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Esquadrias</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Esquadrias</label>
               <input
                 disabled={!canWriteTech}
                 value={form.windowFrames ?? ''}
                 onChange={(e) => setForm({ ...form, windowFrames: e.target.value })}
                 placeholder="Ex.: Alumínio anodizado, PVC"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Acabamentos internos</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Acabamentos internos</label>
               <input
                 disabled={!canWriteTech}
                 value={form.finishes ?? ''}
                 onChange={(e) => setForm({ ...form, finishes: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Instalações (elétrica, hidráulica, gás, SPDA)</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Instalações (elétrica, hidráulica, gás, SPDA)</label>
               <input
                 disabled={!canWriteTech}
                 value={form.installations ?? ''}
                 onChange={(e) => setForm({ ...form, installations: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Infraestrutura disponível</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Infraestrutura disponível</label>
               <textarea
                 disabled={!canWriteTech}
                 rows={2}
                 value={form.infrastructure ?? ''}
                 onChange={(e) => setForm({ ...form, infrastructure: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Características da região / entorno</label>
+              <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Características da região / entorno</label>
               <textarea
                 disabled={!canWriteTech}
                 rows={2}
@@ -1741,7 +1741,7 @@ export function PropertyDossierView({
                     surroundings: e.target.value,
                   })
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
               />
             </div>
           </div>
@@ -1750,17 +1750,17 @@ export function PropertyDossierView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Evidências e acervo técnico
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Separação clara entre observação direta, medição, informação documental, declaração de terceiros e hipótese.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowEvForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
               {showEvForm ? 'Fechar formulário' : 'Registrar evidência'}
@@ -1768,24 +1768,24 @@ export function PropertyDossierView({
           </div>
 
           {showEvForm && (
-            <form onSubmit={handleAddEvidence} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <form onSubmit={handleAddEvidence} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Título da evidência *</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Título da evidência *</label>
                   <input
                     required
                     value={evTitle}
                     onChange={(e) => setEvTitle(e.target.value)}
                     placeholder="Ex.: Fissura diagonal junto à janela da sala"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Tipo</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Tipo</label>
                   <select
                     value={evKind}
                     onChange={(e) => setEvKind(e.target.value as EvidenceKind)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     {(Object.keys(EVIDENCE_KIND_LABELS) as EvidenceKind[]).map((k) => (
                       <option key={k} value={k}>
@@ -1795,11 +1795,11 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Natureza técnica</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Natureza técnica</label>
                   <select
                     value={evNature}
                     onChange={(e) => setEvNature(e.target.value as StatementNature)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     {(Object.keys(STATEMENT_NATURE_LABELS) as StatementNature[]).map((n) => (
                       <option key={n} value={n}>
@@ -1809,29 +1809,29 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Data do registro</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Data do registro</label>
                   <input
                     type="date"
                     value={evDate}
                     onChange={(e) => setEvDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Origem / Local exato</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Origem / Local exato</label>
                   <input
                     value={evOrigin}
                     onChange={(e) => setEvOrigin(e.target.value)}
                     placeholder="Ex.: Fachada leste, 8º pavimento"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Trabalho vinculado</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Trabalho vinculado</label>
                   <select
                     value={evJobId}
                     onChange={(e) => setEvJobId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
                   >
                     <option value="">Acervo geral do imóvel</option>
                     {linkedJobs.map((j) => (
@@ -1842,35 +1842,35 @@ export function PropertyDossierView({
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Arquivo original (foto, vídeo, PDF, planilha — máx. 50 MB)</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Arquivo original (foto, vídeo, PDF, planilha — máx. 50 MB)</label>
                   <input
                     type="file"
                     onChange={(e) => setEvFile(e.target.files?.[0] ?? null)}
-                    className="w-full text-xs text-slate-600 file:mr-3 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-slate-700"
+                    className="w-full text-[14px] text-[var(--text-muted)] file:mr-3 file:rounded file:border file:border-[var(--border-strong)] file:bg-[var(--bg-surface-subtle)] file:px-2.5 file:py-1.5 file:text-[14px] file:font-medium file:text-[var(--text-secondary)]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Descrição técnica</label>
+                <label className="block text-[14px] font-medium text-[var(--text-muted)] mb-1">Descrição técnica</label>
                 <textarea
                   rows={2}
                   value={evDesc}
                   onChange={(e) => setEvDesc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowEvForm(false)}
-                  className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-lg border border-[var(--border-strong)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={Boolean(busyAction)}
-                  className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 cursor-pointer"
                 >
                   Registrar evidência
                 </button>
@@ -1879,25 +1879,25 @@ export function PropertyDossierView({
           )}
 
           {evidence.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
               Nenhuma evidência registrada para este imóvel ainda.
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
               {evidence.map((ev) => (
                 <div key={ev.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium text-slate-900">{ev.title}</p>
-                    <p className="text-xs text-slate-500 tabular-nums">
+                    <p className="text-[15px] font-medium text-[var(--text-primary)]">{ev.title}</p>
+                    <p className="text-[14px] text-[var(--text-muted)] tabular-nums">
                       {EVIDENCE_KIND_LABELS[ev.kind]} · {STATEMENT_NATURE_LABELS[ev.statementNature]}
                       {ev.recordedDate ? ` · ${ev.recordedDate}` : ''}
                       {ev.origin ? ` · ${ev.origin}` : ''}
                       {ev.fileSizeBytes ? ` · ${formatFileSize(ev.fileSizeBytes)}` : ''}
                       {` · ${STORAGE_BACKEND_LABELS[ev.storageBackend]}`}
                     </p>
-                    {ev.description && <p className="text-xs text-slate-600">{ev.description}</p>}
+                    {ev.description && <p className="text-[14px] text-[var(--text-muted)]">{ev.description}</p>}
                     {ev.sha256 && (
-                      <p className="font-mono text-[10px] text-slate-400 truncate max-w-xl">
+                      <p className="font-mono text-[13px] text-[var(--text-muted)] truncate max-w-xl">
                         SHA-256: {ev.sha256}
                       </p>
                     )}
@@ -1908,7 +1908,7 @@ export function PropertyDossierView({
                         <button
                           type="button"
                           onClick={() => handlePreviewFile({ ...ev, name: ev.title })}
-                          className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                           title="Visualizar"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -1916,7 +1916,7 @@ export function PropertyDossierView({
                         <button
                           type="button"
                           onClick={() => handleDownloadFile({ ...ev, name: ev.title })}
-                          className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                           title="Baixar original"
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -1927,7 +1927,7 @@ export function PropertyDossierView({
                       <button
                         type="button"
                         onClick={() => setConfirmDelete({ kind: 'evidence', record: ev })}
-                        className="rounded border border-slate-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)] cursor-pointer"
                         title="Excluir evidência"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1943,10 +1943,10 @@ export function PropertyDossierView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Vistorias e ocorrências
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Histórico de inspeções técnicas vinculadas a este imóvel.
               </p>
             </div>
@@ -1954,7 +1954,7 @@ export function PropertyDossierView({
               <button
                 type="button"
                 onClick={() => onCreateJobForProperty(property.id, 'vistoria_constatacao')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Nova vistoria
@@ -1963,7 +1963,7 @@ export function PropertyDossierView({
           </div>
 
           {inspectionJobs.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
               Nenhuma vistoria vinculada a este imóvel.
             </div>
           ) : (
@@ -1971,30 +1971,30 @@ export function PropertyDossierView({
               {inspectionJobs.map((j) => {
                 const fList = forensicFindings[j.id] ?? [];
                 return (
-                  <div key={j.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                  <div key={j.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-mono text-xs text-slate-500 tabular-nums">
+                        <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
                           {j.code || j.id.slice(0, 8)} · {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
                         </p>
-                        <h3 className="text-sm font-semibold text-slate-900 mt-0.5">{j.title}</h3>
+                        <h3 className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">{j.title}</h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => onOpenJob(j)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+                        className="rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Abrir trabalho
                       </button>
                     </div>
                     {fList.length > 0 && (
-                      <div className="border-t border-slate-100 pt-3 divide-y divide-slate-100">
+                      <div className="border-t border-[var(--border-subtle)] pt-3 divide-y divide-[var(--border-subtle)]">
                         {fList.map((f) => (
-                          <div key={f.id} className="py-2 text-xs">
-                            <p className="font-medium text-slate-800">
+                          <div key={f.id} className="py-2 text-[14px]">
+                            <p className="font-medium text-[var(--text-secondary)]">
                               {f.room} — {f.element} · {f.statementType === 'constatacao' ? 'Constatação' : 'Hipótese'}
                             </p>
-                            <p className="text-slate-600 mt-0.5">{f.description}</p>
+                            <p className="text-[var(--text-muted)] mt-0.5">{f.description}</p>
                           </div>
                         ))}
                       </div>
@@ -2009,10 +2009,10 @@ export function PropertyDossierView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Avaliações do imóvel
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Histórico de avaliações urbanas e rurais vinculadas ao acervo do imóvel.
               </p>
             </div>
@@ -2025,7 +2025,7 @@ export function PropertyDossierView({
                     property.category === 'rural' ? 'avaliacao_rural' : 'avaliacao_urbana',
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Nova avaliação
@@ -2034,20 +2034,20 @@ export function PropertyDossierView({
           </div>
 
           {valuationJobs.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
               Nenhuma avaliação vinculada a este imóvel.
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
               {valuationJobs.map((j) => (
                 <div key={j.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs text-slate-500 tabular-nums">
+                    <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
                       {j.code || j.id.slice(0, 8)} · {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
                       {j.referenceDate ? ` · Data-base ${j.referenceDate}` : ''}
                     </p>
-                    <p className="text-sm font-semibold text-slate-900 mt-0.5">{j.title}</p>
-                    <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                    <p className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">{j.title}</p>
+                    <p className="text-[14px] text-[var(--text-muted)] mt-0.5 tabular-nums">
                       {j.valuationMethod ? `Método: ${METHOD_LABELS[j.valuationMethod]}` : 'Método a definir'}
                       {j.estimatedValue ? ` · Valor estimado: ${formatBRL(j.estimatedValue)}` : ''}
                     </p>
@@ -2055,7 +2055,7 @@ export function PropertyDossierView({
                   <button
                     type="button"
                     onClick={() => onOpenJob(j)}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+                    className="rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Abrir avaliação
                   </button>
@@ -2068,10 +2068,10 @@ export function PropertyDossierView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 Perícias e diagnósticos
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                 Constatações técnicas separadas de hipóteses causais em apuração.
               </p>
             </div>
@@ -2079,7 +2079,7 @@ export function PropertyDossierView({
               <button
                 type="button"
                 onClick={() => onCreateJobForProperty(property.id, 'pericia')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Nova perícia
@@ -2088,7 +2088,7 @@ export function PropertyDossierView({
           </div>
 
           {forensicJobs.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
               Nenhuma perícia ou exame técnico vinculado a este imóvel.
             </div>
           ) : (
@@ -2096,35 +2096,35 @@ export function PropertyDossierView({
               {forensicJobs.map((j) => {
                 const fList = forensicFindings[j.id] ?? [];
                 return (
-                  <div key={j.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                  <div key={j.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-mono text-xs text-slate-500 tabular-nums">
+                        <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
                           {j.code || j.id.slice(0, 8)} · {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
                         </p>
-                        <h3 className="text-sm font-semibold text-slate-900 mt-0.5">{j.title}</h3>
+                        <h3 className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">{j.title}</h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => onOpenJob(j)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+                        className="rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Abrir perícia
                       </button>
                     </div>
                     {fList.length > 0 && (
-                      <div className="border-t border-slate-100 pt-3 divide-y divide-slate-100">
+                      <div className="border-t border-[var(--border-subtle)] pt-3 divide-y divide-[var(--border-subtle)]">
                         {fList.map((f) => (
-                          <div key={f.id} className="py-2 text-xs space-y-0.5">
-                            <p className="font-medium text-slate-900">
+                          <div key={f.id} className="py-2 text-[14px] space-y-0.5">
+                            <p className="font-medium text-[var(--text-primary)]">
                               {f.room} — {f.element} ·{' '}
                               {f.statementType === 'constatacao'
                                 ? 'Constatação observada'
                                 : 'Hipótese técnica em avaliação'}
                             </p>
-                            <p className="text-slate-600">{f.description}</p>
+                            <p className="text-[var(--text-muted)]">{f.description}</p>
                             {f.technicalNote && (
-                              <p className="text-slate-500">Nota técnica / hipótese: {f.technicalNote}</p>
+                              <p className="text-[var(--text-muted)]">Nota técnica / hipótese: {f.technicalNote}</p>
                             )}
                           </div>
                         ))}
@@ -2139,23 +2139,23 @@ export function PropertyDossierView({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-3">
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Linha do tempo do imóvel
             </h2>
             {history.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-[15px] text-[var(--text-muted)]">
                 Nenhum evento registrado no histórico deste imóvel ainda.
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
                 {history.map((h) => (
                   <div key={h.id} className="p-4 space-y-1">
-                    <p className="text-xs text-slate-500 tabular-nums">
+                    <p className="text-[14px] text-[var(--text-muted)] tabular-nums">
                       {HISTORY_EVENT_LABELS[h.eventType]} · {formatTimestamp(h.createdAt)}
                       {h.actorName ? ` · ${h.actorName}` : ''}
                     </p>
-                    <p className="text-sm font-medium text-slate-900">{h.title}</p>
-                    <p className="text-xs text-slate-600">{h.summary}</p>
+                    <p className="text-[15px] font-medium text-[var(--text-primary)]">{h.title}</p>
+                    <p className="text-[14px] text-[var(--text-muted)]">{h.summary}</p>
                   </div>
                 ))}
               </div>
@@ -2163,22 +2163,22 @@ export function PropertyDossierView({
           </div>
 
           <div className="space-y-3">
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Snapshots do dossiê
             </h2>
             {snapshots.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-500">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-[14px] text-[var(--text-muted)]">
                 Nenhum pacote ZIP ou PDF consolidado registrado ainda.
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
                 {snapshots.map((s) => (
-                  <div key={s.id} className="p-4 space-y-1 text-xs">
-                    <p className="font-mono text-slate-500 tabular-nums">
+                  <div key={s.id} className="p-4 space-y-1 text-[14px]">
+                    <p className="font-mono text-[var(--text-muted)] tabular-nums">
                       v{s.versionNumber} · {s.exportType === 'zip' ? 'ZIP' : s.exportType === 'pdf_consolidado' ? 'PDF consolidado' : 'Doc. independente'} · {formatTimestamp(s.createdAt)}
                     </p>
-                    <p className="font-medium text-slate-900">{s.title}</p>
-                    <p className="text-slate-500 tabular-nums">
+                    <p className="font-medium text-[var(--text-primary)]">{s.title}</p>
+                    <p className="text-[var(--text-muted)] tabular-nums">
                       {formatNumber(s.itemCount, 0)} item(ns){s.createdByName ? ` · ${s.createdByName}` : ''}
                     </p>
                   </div>
@@ -2191,40 +2191,40 @@ export function PropertyDossierView({
 
       {/* Preview Modal */}
       {preview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-[var(--bg-overlay)] flex items-center justify-center p-4">
+          <div className="bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)] max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 truncate">{preview.title}</p>
-                <p className="text-xs text-slate-500 truncate">{preview.fileName}</p>
+                <p className="text-[15px] font-semibold text-[var(--text-primary)] truncate">{preview.title}</p>
+                <p className="text-[14px] text-[var(--text-muted)] truncate">{preview.fileName}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={preview.url}
                   download={preview.fileName}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Baixar
                 </a>
-                <button type="button" onClick={closePreview} className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer">
+                <button type="button" onClick={closePreview} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-4 bg-slate-50 flex items-center justify-center">
+            <div className="flex-1 overflow-auto p-4 bg-[var(--bg-surface-subtle)] flex items-center justify-center">
               {preview.mimeType.startsWith('image/') ? (
                 <img src={preview.url} alt={preview.title} className="max-h-[70vh] object-contain rounded" />
               ) : preview.mimeType === 'application/pdf' ? (
-                <iframe src={preview.url} title={preview.title} className="w-full h-[70vh] rounded border border-slate-200 bg-white" />
+                <iframe src={preview.url} title={preview.title} className="w-full h-[70vh] rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
               ) : preview.text !== undefined ? (
-                <pre className="w-full text-xs bg-white border border-slate-200 rounded p-4 whitespace-pre-wrap font-mono text-slate-800">
+                <pre className="w-full text-[14px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded p-4 whitespace-pre-wrap font-mono text-[var(--text-secondary)]">
                   {preview.text}
                 </pre>
               ) : (
-                <div className="text-center space-y-2 text-sm text-slate-600 p-8">
+                <div className="text-center space-y-2 text-[15px] text-[var(--text-muted)] p-8">
                   <p>Pré-visualização não suportada pelo navegador para este formato ({preview.mimeType}).</p>
-                  <p className="text-xs text-slate-500">Use o botão &quot;Baixar&quot; para abrir o arquivo original.</p>
+                  <p className="text-[14px] text-[var(--text-muted)]">Use o botão &quot;Baixar&quot; para abrir o arquivo original.</p>
                 </div>
               )}
             </div>
@@ -2234,12 +2234,12 @@ export function PropertyDossierView({
 
       {/* Confirm Delete Modal */}
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
-            <h3 className="font-display text-base font-semibold text-slate-900">
+        <div className="fixed inset-0 z-50 bg-[var(--bg-overlay)] flex items-center justify-center p-4">
+          <div className="bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)] max-w-md w-full p-6 space-y-4">
+            <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Confirmar exclusão
             </h3>
-            <p className="text-sm text-slate-600">
+            <p className="text-[15px] text-[var(--text-muted)]">
               Deseja remover{' '}
               <strong>
                 {confirmDelete.kind === 'document'
@@ -2252,14 +2252,14 @@ export function PropertyDossierView({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="rounded-lg border border-[var(--border-strong)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={executeConfirmDelete}
-                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-700 cursor-pointer"
+                className="rounded-lg bg-[#991B1B] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#991B1B] cursor-pointer"
               >
                 Excluir registro
               </button>

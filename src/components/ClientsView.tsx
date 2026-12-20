@@ -116,16 +116,16 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-900">Clientes</h1>
-          <p className="mt-1 text-sm text-slate-600">Cadastro completo de contratantes PF e PJ e histórico de trabalhos.</p>
+          <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Clientes</h1>
+          <p className="mt-1 text-[15px] text-[var(--text-muted)]">Cadastro completo de contratantes PF e PJ e histórico de trabalhos.</p>
         </div>
         {canWrite && (
           <button
             type="button"
             onClick={openNew}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Novo cliente
@@ -136,23 +136,23 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nome, CPF/CNPJ ou cidade..."
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
+            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-9 pr-3 py-2 text-[15px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none"
           />
         </div>
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 self-start">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)] self-start">
           {(['all', 'PF', 'PJ'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                typeFilter === t ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1.5 rounded-md text-[14px] font-medium transition-colors cursor-pointer ${
+                typeFilter === t ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t === 'all' ? 'Todos' : t}
@@ -162,9 +162,9 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
+        <table className="w-full text-[15px] text-left">
+          <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[14px] text-[var(--text-muted)]">
             <tr>
               <th className="px-4 py-3 font-medium">Cliente</th>
               <th className="px-4 py-3 font-medium">CPF / CNPJ</th>
@@ -174,10 +174,10 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
               <th className="px-4 py-3 font-medium text-right">Ações</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[var(--border-subtle)]">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
+                <td colSpan={6} className="px-4 py-10 text-center text-[15px] text-[var(--text-muted)]">
                   Nenhum cliente encontrado.
                 </td>
               </tr>
@@ -185,25 +185,25 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
               filtered.map((c) => {
                 const count = jobs.filter((j) => j.clientId === c.id).length;
                 return (
-                  <tr key={c.id} className="hover:bg-slate-50/70">
+                  <tr key={c.id} className="hover:bg-[var(--bg-surface-hover)]">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{c.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="font-medium text-[var(--text-primary)]">{c.name}</p>
+                      <p className="text-[14px] text-[var(--text-muted)]">
                         {c.type === 'PJ' ? 'Pessoa Jurídica' : 'Pessoa Física'}
                         {c.isDemo ? ' · Demonstrativo' : ''}
                       </p>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700 tabular-nums">
+                    <td className="px-4 py-3 font-mono text-[14px] text-[var(--text-secondary)] tabular-nums">
                       {c.document || '—'}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-4 py-3 text-[14px] text-[var(--text-muted)]">
                       <p>{c.email || '—'}</p>
-                      {c.phone && <p className="text-slate-500">{c.phone}</p>}
+                      {c.phone && <p className="text-[var(--text-muted)]">{c.phone}</p>}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-4 py-3 text-[14px] text-[var(--text-muted)]">
                       {c.city ? `${c.city}${c.state ? `/${c.state}` : ''}` : '—'}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs text-slate-800 tabular-nums">
+                    <td className="px-4 py-3 text-right font-mono text-[14px] text-[var(--text-secondary)] tabular-nums">
                       {count}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -212,7 +212,7 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
                           <button
                             type="button"
                             onClick={() => openEdit(c)}
-                            className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                            className="text-[14px] font-medium text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
                           >
                             Editar
                           </button>
@@ -222,7 +222,7 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
                             type="button"
                             onClick={() => handleDelete(c.id)}
                             aria-label="Excluir cliente"
-                            className="text-slate-400 hover:text-red-700 p-1 cursor-pointer"
+                            className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)] p-1 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -239,16 +239,16 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <h2 className="text-base font-semibold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-overlay)] p-4">
+          <div className="w-full max-w-lg rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 {editingId ? 'Editar cliente' : 'Novo cliente'}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -256,97 +256,97 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Tipo</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value as 'PF' | 'PJ' })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                   >
                     <option value="PJ">Pessoa Jurídica</option>
                     <option value="PF">Pessoa Física</option>
                   </select>
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">
                     {form.type === 'PJ' ? 'Razão social *' : 'Nome completo *'}
                   </label>
                   <input
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">
                     {form.type === 'PJ' ? 'CNPJ' : 'CPF'}
                   </label>
                   <input
                     value={form.document}
                     onChange={(e) => setForm({ ...form, document: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Telefone</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Telefone</label>
                   <input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">E-mail</label>
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">E-mail</label>
                 <input
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Endereço</label>
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Endereço</label>
                 <input
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Cidade</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cidade</label>
                   <input
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">UF</label>
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">UF</label>
                   <input
                     maxLength={2}
                     value={form.state}
                     onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
                   />
                 </div>
               </div>
-              {error && <p className="text-xs text-red-700">{error}</p>}
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              {error && <p className="text-[14px] text-[var(--status-error-fg)]">{error}</p>}
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Salvando...' : 'Salvar cliente'}
                 </button>

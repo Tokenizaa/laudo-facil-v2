@@ -323,14 +323,14 @@ export function MarketResearchPanel({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
+    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5">
       {/* Header & Primary Action */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">
+          <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
             Pesquisa automatizada de imóveis comparáveis
           </h3>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-[14px] text-[var(--text-muted)]">
             Consulta fontes públicas gratuitas (IBGE, dados.gov.br, catálogos municipais CKAN e ITBI aberto), sem APIs comerciais pagas, sem scraping não autorizado e sem dados simulados.
           </p>
         </div>
@@ -339,7 +339,7 @@ export function MarketResearchPanel({
           <button
             type="button"
             onClick={() => setShowFilters((v) => !v)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+            className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap"
           >
             {showFilters ? 'Ocultar critérios' : 'Ajustar critérios'}
           </button>
@@ -348,7 +348,7 @@ export function MarketResearchPanel({
               type="button"
               disabled={searching}
               onClick={handleRunSearch}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               {searching ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
               {searching ? 'Pesquisando fontes...' : 'Pesquisar imóveis comparáveis'}
@@ -358,9 +358,9 @@ export function MarketResearchPanel({
       </div>
 
       {/* Criteria Summary */}
-      <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-700 space-y-1">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-3 text-[14px] text-[var(--text-secondary)] space-y-1">
         <p className="tabular-nums">
-          <strong className="font-semibold text-slate-900">Critérios derivados:</strong>{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">Critérios derivados:</strong>{' '}
           {criteria.propertyCategory === 'rural' ? 'Rural' : 'Urbano'} · {criteria.propertyType} ·{' '}
           {criteria.city || 'Município não definido'}/{criteria.state || '--'}
           {criteria.neighborhood ? ` (${criteria.neighborhood})` : ''} · Raio {criteria.radiusKm} km
@@ -371,7 +371,7 @@ export function MarketResearchPanel({
           {` · Filtro: ${criteria.transactionFilter === 'todos' ? 'ofertas e transações' : criteria.transactionFilter}`}
         </p>
         {missingAttributes.length > 0 && (
-          <p className="text-amber-800">
+          <p className="text-[var(--status-warning-fg)]">
             Atributos ausentes no imóvel (recomenda-se completar ou ajustar manualmente): {missingAttributes.join(', ')}.
           </p>
         )}
@@ -379,42 +379,42 @@ export function MarketResearchPanel({
 
       {/* Editable Filters */}
       {showFilters && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 border border-slate-200 rounded-lg p-4 bg-white text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 border border-[var(--border-subtle)] rounded-lg p-4 bg-[var(--bg-surface)] text-[14px]">
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Município *</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Município *</label>
             <input
               value={criteria.city}
               onChange={(e) => setCriteria({ ...criteria, city: e.target.value })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">UF</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">UF</label>
             <input
               value={criteria.state}
               maxLength={2}
               onChange={(e) => setCriteria({ ...criteria, state: e.target.value.toUpperCase() })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 uppercase"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5 uppercase"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Bairro</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Bairro</label>
             <input
               value={criteria.neighborhood ?? ''}
               onChange={(e) => setCriteria({ ...criteria, neighborhood: e.target.value || undefined })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Tipologia *</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Tipologia *</label>
             <input
               value={criteria.propertyType}
               onChange={(e) => setCriteria({ ...criteria, propertyType: e.target.value })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Raio (km)</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Raio (km)</label>
             <input
               type="number"
               min={0.5}
@@ -422,11 +422,11 @@ export function MarketResearchPanel({
               step={0.5}
               value={criteria.radiusKm}
               onChange={(e) => setCriteria({ ...criteria, radiusKm: Number(e.target.value) || 2 })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5 font-mono tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Tipo de dado</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Tipo de dado</label>
             <select
               value={criteria.transactionFilter}
               onChange={(e) =>
@@ -435,7 +435,7 @@ export function MarketResearchPanel({
                   transactionFilter: e.target.value as MarketSearchCriteria['transactionFilter'],
                 })
               }
-              className="w-full rounded border border-slate-300 px-2 py-1.5 bg-white"
+              className="w-full rounded border border-[var(--border-strong)] px-2 py-1.5 bg-[var(--bg-surface)]"
             >
               <option value="todos">Ofertas e transações</option>
               <option value="oferta">Apenas ofertas</option>
@@ -443,36 +443,36 @@ export function MarketResearchPanel({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Área mín. (m²)</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Área mín. (m²)</label>
             <input
               type="number"
               value={criteria.minArea ?? ''}
               onChange={(e) =>
                 setCriteria({ ...criteria, minArea: e.target.value === '' ? undefined : Number(e.target.value) })
               }
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5 font-mono tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Área máx. (m²)</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Área máx. (m²)</label>
             <input
               type="number"
               value={criteria.maxArea ?? ''}
               onChange={(e) =>
                 setCriteria({ ...criteria, maxArea: e.target.value === '' ? undefined : Number(e.target.value) })
               }
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5 font-mono tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-600 mb-1">Meta mínima</label>
+            <label className="block text-[13px] text-[var(--text-muted)] mb-1">Meta mínima</label>
             <input
               type="number"
               min={3}
               max={50}
               value={criteria.minSamples}
               onChange={(e) => setCriteria({ ...criteria, minSamples: Number(e.target.value) || 6 })}
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums"
+              className="w-full rounded border border-[var(--border-strong)] px-2.5 py-1.5 font-mono tabular-nums"
             />
           </div>
           <label className="col-span-2 lg:col-span-3 flex items-center gap-2 pt-4 cursor-pointer">
@@ -482,7 +482,7 @@ export function MarketResearchPanel({
               onChange={(e) => setCriteria({ ...criteria, allowControlledRelaxation: e.target.checked })}
               className="h-4 w-4 accent-blue-700"
             />
-            <span className="text-slate-700">
+            <span className="text-[var(--text-secondary)]">
               Permitir ampliação controlada de raio/área com registro (nunca mistura categorias)
             </span>
           </label>
@@ -491,11 +491,11 @@ export function MarketResearchPanel({
 
       {/* Provider Status Matrix */}
       {providers.length > 0 && (
-        <div className="border-t border-slate-100 pt-4 space-y-2">
-          <p className="text-xs font-semibold text-slate-800">Situação real das fontes de dados</p>
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-[11px] text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+        <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2">
+          <p className="text-[14px] font-semibold text-[var(--text-secondary)]">Situação real das fontes de dados</p>
+          <div className="overflow-x-auto border border-[var(--border-subtle)] rounded-lg">
+            <table className="w-full text-[13px] text-left">
+              <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-3 py-2 font-medium">Fonte</th>
                   <th className="px-3 py-2 font-medium">Natureza</th>
@@ -503,11 +503,11 @@ export function MarketResearchPanel({
                   <th className="px-3 py-2 font-medium">Observação / Limitação</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {providers.map((p) => (
                   <tr key={p.providerId}>
-                    <td className="px-3 py-2 font-medium text-slate-900">{p.name}</td>
-                    <td className="px-3 py-2 text-slate-600">
+                    <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{p.name}</td>
+                    <td className="px-3 py-2 text-[var(--text-muted)]">
                       {p.kind === 'comercial_api'
                         ? 'API comercial B2B'
                         : p.kind === 'catalogo_descoberta'
@@ -518,14 +518,14 @@ export function MarketResearchPanel({
                     </td>
                     <td className="px-3 py-2">
                       {p.configured ? (
-                        <span className="text-emerald-800 font-medium">
+                        <span className="text-[var(--status-success-fg)] font-medium">
                           Configurada
                         </span>
                       ) : (
-                        <span className="text-amber-800 font-medium">Não configurada</span>
+                        <span className="text-[var(--status-warning-fg)] font-medium">Não configurada</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-slate-600">{p.limitations}</td>
+                    <td className="px-3 py-2 text-[var(--text-muted)]">{p.limitations}</td>
                   </tr>
                 ))}
               </tbody>
@@ -537,12 +537,12 @@ export function MarketResearchPanel({
       {/* Feedback Banner */}
       {message && (
         <div
-          className={`flex items-start gap-2 rounded-lg border px-4 py-2.5 text-xs ${
+          className={`flex items-start gap-2 rounded-lg border px-4 py-2.5 text-[14px] ${
             message.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
               : message.type === 'warn'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-red-200 bg-red-50 text-red-900'
+                ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
+                : 'border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]'
           }`}
         >
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -552,27 +552,27 @@ export function MarketResearchPanel({
 
       {/* Latest Search Audit Trail */}
       {latestSearch && (
-        <div className="border-t border-slate-100 pt-4 space-y-2 text-xs">
+        <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2 text-[14px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold text-slate-800">
+            <p className="font-semibold text-[var(--text-secondary)]">
               Última consulta ({new Date(latestSearch.executedAtIso).toLocaleString('pt-BR')})
             </p>
-            <p className="font-mono text-[11px] text-slate-500">{latestSearch.id}</p>
+            <p className="font-mono text-[13px] text-[var(--text-muted)]">{latestSearch.id}</p>
           </div>
           {latestSearch.providersQueried && latestSearch.providersQueried.length > 0 && (
             <div className="grid sm:grid-cols-2 gap-2">
               {latestSearch.providersQueried.map((pq) => (
-                <div key={pq.providerId} className="rounded border border-slate-200 bg-slate-50/60 px-3 py-2">
-                  <p className="font-medium text-slate-900">
+                <div key={pq.providerId} className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-3 py-2">
+                  <p className="font-medium text-[var(--text-primary)]">
                     {pq.name} · {PROVIDER_EXEC_LABEL[pq.status]} ({pq.returnedCount})
                   </p>
-                  {pq.message && <p className="text-[11px] text-slate-600 mt-0.5">{pq.message}</p>}
+                  {pq.message && <p className="text-[13px] text-[var(--text-muted)] mt-0.5">{pq.message}</p>}
                 </div>
               ))}
             </div>
           )}
           {latestSearch.adjustmentsApplied && latestSearch.adjustmentsApplied.length > 0 && (
-            <div className="rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
+            <div className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-[13px] text-[var(--status-warning-fg)]">
               <strong className="font-semibold">Ajustes de critério aplicados:</strong>{' '}
               {latestSearch.adjustmentsApplied.join(' · ')}
             </div>
@@ -581,15 +581,15 @@ export function MarketResearchPanel({
       )}
 
       {/* Candidates Counts & Selective Incorporation */}
-      <div className="border-t border-slate-100 pt-4 space-y-3">
+      <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
-            <span><strong className="text-slate-900">{counts.found}</strong> encontrados</span>
-            <span><strong className="text-emerald-800">{counts.valid}</strong> válidos</span>
-            <span><strong className="text-slate-700">{counts.duplicated}</strong> duplicados</span>
-            <span><strong className="text-amber-800">{counts.incomplete}</strong> incompletos</span>
-            <span><strong className="text-slate-700">{counts.incompatible}</strong> incompatíveis</span>
-            <span><strong className="text-blue-800">{counts.incorporated}</strong> incorporados</span>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-[var(--text-muted)] tabular-nums">
+            <span><strong className="text-[var(--text-primary)]">{counts.found}</strong> encontrados</span>
+            <span><strong className="text-[var(--status-success-fg)]">{counts.valid}</strong> válidos</span>
+            <span><strong className="text-[var(--text-secondary)]">{counts.duplicated}</strong> duplicados</span>
+            <span><strong className="text-[var(--status-warning-fg)]">{counts.incomplete}</strong> incompletos</span>
+            <span><strong className="text-[var(--text-secondary)]">{counts.incompatible}</strong> incompatíveis</span>
+            <span><strong className="text-[var(--accent-primary-fg)]">{counts.incorporated}</strong> incorporados</span>
           </div>
 
           {canWrite && selectableCandidates.length > 0 && (
@@ -603,7 +603,7 @@ export function MarketResearchPanel({
                     setSelectedIds(new Set(selectableCandidates.map((c) => c.id)));
                   }
                 }}
-                className="text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="text-[14px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 {selectedIds.size === selectableCandidates.length ? 'Limpar seleção' : 'Selecionar válidos'}
               </button>
@@ -611,7 +611,7 @@ export function MarketResearchPanel({
                 type="button"
                 disabled={selectedIds.size === 0 || incorporating}
                 onClick={handleIncorporateSelected}
-                className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                className="rounded-lg bg-[var(--accent-primary)] px-3.5 py-1.5 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 {incorporating ? 'Incorporando...' : `Incorporar selecionados (${selectedIds.size})`}
               </button>
@@ -620,15 +620,15 @@ export function MarketResearchPanel({
         </div>
 
         {loadingSaved ? (
-          <p className="text-xs text-slate-500 py-4 text-center">Carregando histórico de candidatos...</p>
+          <p className="text-[14px] text-[var(--text-muted)] py-4 text-center">Carregando histórico de candidatos...</p>
         ) : candidates.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">
+          <p className="text-[14px] text-[var(--text-muted)] py-4 text-center border border-dashed border-[var(--border-subtle)] rounded-lg">
             Nenhum candidato coletado ainda para este trabalho. Clique em &ldquo;Pesquisar imóveis comparáveis&rdquo; para consultar as fontes reais disponíveis.
           </p>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-[11px] text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+          <div className="overflow-x-auto border border-[var(--border-subtle)] rounded-lg">
+            <table className="w-full text-[13px] text-left">
+              <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-2.5 py-2 w-8"></th>
                   <th className="px-2.5 py-2 font-medium">Fonte / Link</th>
@@ -642,7 +642,7 @@ export function MarketResearchPanel({
                   <th className="px-2.5 py-2 font-medium text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {candidates.slice(0, 100).map((c) => {
                   const nature = c.dataNature ?? 'anuncio';
                   const canSelect =
@@ -657,44 +657,44 @@ export function MarketResearchPanel({
                       key={c.id}
                       className={
                         c.reviewStatus === 'descartado' || c.reviewStatus === 'duplicado'
-                          ? 'bg-slate-50/70 text-slate-400'
-                          : 'hover:bg-slate-50/50'
+                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]'
+                          : 'hover:bg-[var(--bg-surface-subtle)]'
                       }
                     >
                       <td className="px-2.5 py-2">
                         {canSelect ? (
                           <button type="button" onClick={() => toggleSelect(c.id)} className="cursor-pointer">
                             {checked ? (
-                              <CheckSquare className="h-3.5 w-3.5 text-blue-700" />
+                              <CheckSquare className="h-3.5 w-3.5 text-[var(--accent-primary-fg)]" />
                             ) : (
-                              <Square className="h-3.5 w-3.5 text-slate-400" />
+                              <Square className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                             )}
                           </button>
                         ) : null}
                       </td>
                       <td className="px-2.5 py-2 max-w-[200px]">
-                        <p className="font-medium text-slate-900 truncate">{c.sourceName}</p>
+                        <p className="font-medium text-[var(--text-primary)] truncate">{c.sourceName}</p>
                         {safeLink && (
                           <a
                             href={safeLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-700 hover:underline mt-0.5"
+                            className="inline-flex items-center gap-1 text-[var(--accent-primary-fg)] hover:underline mt-0.5"
                           >
                             Ver origem <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
                         {c.validationIssues && c.validationIssues.length > 0 && (
-                          <p className="text-[10px] text-amber-800 mt-0.5">{c.validationIssues.join(' · ')}</p>
+                          <p className="text-[13px] text-[var(--status-warning-fg)] mt-0.5">{c.validationIssues.join(' · ')}</p>
                         )}
                       </td>
                       <td className="px-2.5 py-2">
                         <p>{DATA_NATURE_LABELS[c.dataNature ?? (c.transactionType === 'transacao' ? 'transacao' : 'anuncio')]}</p>
-                        <p className="text-[10px] text-slate-500">{c.propertyType || '—'}</p>
+                        <p className="text-[13px] text-[var(--text-muted)]">{c.propertyType || '—'}</p>
                       </td>
                       <td className="px-2.5 py-2">
                         <p>{c.neighborhood || c.address || c.city || '—'}</p>
-                        <p className="text-[10px] text-slate-500 tabular-nums">
+                        <p className="text-[13px] text-[var(--text-muted)] tabular-nums">
                           {c.distanceKm !== undefined ? `${c.distanceKm.toFixed(2)} km` : 'Sem coord.'}
                         </p>
                       </td>
@@ -713,7 +713,7 @@ export function MarketResearchPanel({
                       <td className="px-2.5 py-2">
                         <p className="font-medium">{REVIEW_STATUS_LABEL[c.reviewStatus]}</p>
                         {c.exclusionReason && (
-                          <p className="text-[10px] text-slate-500 max-w-[160px] truncate" title={c.exclusionReason}>
+                          <p className="text-[13px] text-[var(--text-muted)] max-w-[160px] truncate" title={c.exclusionReason}>
                             {c.exclusionReason}
                           </p>
                         )}
@@ -726,7 +726,7 @@ export function MarketResearchPanel({
                               setDiscardTargetId(c.id);
                               setDiscardReason('');
                             }}
-                            className="text-red-700 hover:underline cursor-pointer"
+                            className="text-[var(--status-error-fg)] hover:underline cursor-pointer"
                           >
                             Descartar
                           </button>
@@ -742,25 +742,25 @@ export function MarketResearchPanel({
 
         {/* Inline Discard Justification Modal */}
         {discardTargetId && (
-          <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+          <div className="rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-[14px]">
             <input
               value={discardReason}
               onChange={(e) => setDiscardReason(e.target.value)}
               placeholder="Justificativa técnica do descarte (ex.: padrão construtivo divergente)"
-              className="flex-1 rounded border border-red-200 bg-white px-3 py-1.5"
+              className="flex-1 rounded border border-[var(--status-error-border)] bg-[var(--bg-surface)] px-3 py-1.5"
             />
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setDiscardTargetId(null)}
-                className="px-2.5 py-1.5 text-slate-600 cursor-pointer"
+                className="px-2.5 py-1.5 text-[var(--text-muted)] cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => handleDiscardCandidate(discardTargetId)}
-                className="rounded bg-red-700 px-3 py-1.5 text-white font-medium hover:bg-red-800 cursor-pointer"
+                className="rounded bg-[#991B1B] px-3 py-1.5 text-white font-medium hover:bg-[#7F1D1D] cursor-pointer"
               >
                 Confirmar descarte
               </button>

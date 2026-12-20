@@ -345,7 +345,7 @@ export function ValuationWorkspace({
     <div className="space-y-5">
       {/* Sub-navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)]">
           {([
             ['amostras', `Pesquisa de mercado (${samples.length})`],
             ['comparativo', 'Comparativo Direto'],
@@ -356,22 +356,22 @@ export function ValuationWorkspace({
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                subTab === id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3 py-1.5 rounded-md text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                subTab === id ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {label}
             </button>
           ))}
         </div>
-        {feedback && <p className="text-xs font-medium text-blue-700">{feedback}</p>}
+        {feedback && <p className="text-[14px] font-medium text-[var(--accent-primary-fg)]">{feedback}</p>}
       </div>
 
       {/* TAB 1: MARKET SAMPLES */}
       {subTab === 'amostras' && (
         <div className="space-y-5">
           {samples.some((s) => isDemoSample(s)) && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-[14px] text-[var(--status-warning-fg)]">
               <strong className="font-semibold">Amostras demonstrativas [DEMO] detectadas:</strong>{' '}
               este trabalho contém dados ilustrativos marcados como <code className="font-mono">[DEMO]</code>. Eles servem apenas para testar o sistema e <strong>não devem</strong> ser usados em avaliações reais.
             </div>
@@ -387,16 +387,16 @@ export function ValuationWorkspace({
           />
 
           {canWrite && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Entrada manual alternativa</h3>
-                  <p className="text-[11px] text-slate-500">Use quando coletar dados diretamente em cartório, imobiliárias ou pesquisa de campo.</p>
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Entrada manual alternativa</h3>
+                  <p className="text-[13px] text-[var(--text-muted)]">Use quando coletar dados diretamente em cartório, imobiliárias ou pesquisa de campo.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowCsv(!showCsv)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Importar planilha (CSV/TSV)
@@ -404,8 +404,8 @@ export function ValuationWorkspace({
               </div>
 
               {showCsv && (
-                <div className="mb-5 p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
-                  <p className="text-xs text-slate-600">
+                <div className="mb-5 p-4 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2.5">
+                  <p className="text-[14px] text-[var(--text-muted)]">
                     Cole linhas no formato: <code className="font-mono">codigo;fonte;preco_total;area_m2;oferta_ou_transacao;indice_localizacao;idade</code>
                   </p>
                   <textarea
@@ -413,13 +413,13 @@ export function ValuationWorkspace({
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
                     placeholder="AM-10;Portal X;950000;95;oferta;1.02;12"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
+                    className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] font-mono text-[var(--text-primary)]"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowCsv(false)}
-                      className="text-xs text-slate-600 px-3 py-1.5 cursor-pointer"
+                      className="text-[14px] text-[var(--text-muted)] px-3 py-1.5 cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -427,7 +427,7 @@ export function ValuationWorkspace({
                       type="button"
                       disabled={saving}
                       onClick={handleImportCsv}
-                      className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+                      className="rounded-lg bg-[var(--accent-primary)] px-3.5 py-1.5 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                     >
                       Processar importação
                     </button>
@@ -437,25 +437,25 @@ export function ValuationWorkspace({
 
               <form onSubmit={handleAddSample} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Código</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Código</label>
                   <input
                     value={smp.code}
                     onChange={(e) => setSmp({ ...smp, code: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-[11px] text-slate-600 mb-1">Fonte *</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Fonte *</label>
                   <input
                     required
                     value={smp.source}
                     onChange={(e) => setSmp({ ...smp, source: e.target.value })}
                     placeholder="Portal / Cartório / Imobiliária"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Tipo</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Tipo</label>
                   <select
                     value={smp.transactionType}
                     onChange={(e) =>
@@ -465,77 +465,77 @@ export function ValuationWorkspace({
                         factorOffer: e.target.value === 'transacao' ? '1.0' : '0.90',
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px]"
                   >
                     <option value="oferta">Oferta</option>
                     <option value="transacao">Transação</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Preço total (R$) *</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Preço total (R$) *</label>
                   <input
                     required
                     value={smp.totalPrice}
                     onChange={(e) => setSmp({ ...smp, totalPrice: e.target.value })}
                     placeholder="1250000"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Área (m²) *</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Área (m²) *</label>
                   <input
                     required
                     value={smp.area}
                     onChange={(e) => setSmp({ ...smp, area: e.target.value })}
                     placeholder="110"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Índ. localiz.</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Índ. localiz.</label>
                   <input
                     value={smp.locationIndex}
                     onChange={(e) => setSmp({ ...smp, locationIndex: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Idade (anos)</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Idade (anos)</label>
                   <input
                     value={smp.ageYears}
                     onChange={(e) => setSmp({ ...smp, ageYears: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">F. oferta</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. oferta</label>
                   <input
                     value={smp.factorOffer}
                     onChange={(e) => setSmp({ ...smp, factorOffer: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">F. localiz.</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. localiz.</label>
                   <input
                     value={smp.factorLocation}
                     onChange={(e) => setSmp({ ...smp, factorLocation: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">F. conserv.</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. conserv.</label>
                   <input
                     value={smp.factorConservation}
                     onChange={(e) => setSmp({ ...smp, factorConservation: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
                 <div className="flex items-end">
                   <button
                     type="submit"
                     disabled={saving}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Adicionar
@@ -545,9 +545,9 @@ export function ValuationWorkspace({
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
+            <table className="w-full text-[14px] text-left">
+              <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-3.5 py-2.5 font-medium">Código</th>
                   <th className="px-3.5 py-2.5 font-medium">Fonte</th>
@@ -561,10 +561,10 @@ export function ValuationWorkspace({
                   <th className="px-3.5 py-2.5 font-medium text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {samples.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-4 py-10 text-center text-slate-500">
+                    <td colSpan={10} className="px-4 py-10 text-center text-[var(--text-muted)]">
                       Nenhuma amostra cadastrada. Insira amostras reais ou importe uma planilha acima.
                     </td>
                   </tr>
@@ -573,20 +573,20 @@ export function ValuationWorkspace({
                     const safeUrl = canonicalizeUrl(s.listingUrl);
                     const demoFlag = isDemoSample(s);
                     return (
-                    <tr key={s.id} className={s.excluded ? 'bg-slate-50/70 text-slate-400' : 'hover:bg-slate-50/60'}>
+                    <tr key={s.id} className={s.excluded ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]' : 'hover:bg-[var(--bg-surface-hover)]'}>
                       <td className="px-3.5 py-2.5 font-mono font-medium">
                         {s.code}
                         {demoFlag ? ' [DEMO]' : ''}
                       </td>
                       <td className="px-3.5 py-2.5">
                         <p>{s.source}</p>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-muted)] mt-0.5">
                           {safeUrl && (
                             <a
                               href={safeUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
+                              className="inline-flex items-center gap-0.5 text-[var(--accent-primary-fg)] hover:underline"
                             >
                               Link <ExternalLink className="h-2.5 w-2.5" />
                             </a>
@@ -627,7 +627,7 @@ export function ValuationWorkspace({
                                 );
                                 await onRefresh();
                               }}
-                              className="text-blue-700 hover:underline cursor-pointer"
+                              className="text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
                             >
                               {s.excluded ? 'Reativar' : 'Saneamento'}
                             </button>
@@ -637,7 +637,7 @@ export function ValuationWorkspace({
                                 await deleteSample(orgId, job.id, s.id);
                                 await onRefresh();
                               }}
-                              className="text-slate-400 hover:text-red-700 cursor-pointer"
+                              className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)] cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -657,14 +657,14 @@ export function ValuationWorkspace({
       {/* TAB 2: COMPARATIVE DIRECT (FACTORS & OLS) */}
       {subTab === 'comparativo' && (
         <div className="space-y-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100">
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)]">
                 <button
                   type="button"
                   onClick={() => setCompMode('regressao_linear')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                    compMode === 'regressao_linear' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  className={`px-3 py-1.5 rounded-md text-[14px] font-medium cursor-pointer ${
+                    compMode === 'regressao_linear' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   Regressão Linear Múltipla (OLS)
@@ -672,8 +672,8 @@ export function ValuationWorkspace({
                 <button
                   type="button"
                   onClick={() => setCompMode('homogeneizacao_fatores')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                    compMode === 'homogeneizacao_fatores' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  className={`px-3 py-1.5 rounded-md text-[14px] font-medium cursor-pointer ${
+                    compMode === 'homogeneizacao_fatores' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   Homogeneização por Fatores
@@ -684,7 +684,7 @@ export function ValuationWorkspace({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveComparative}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
                   Salvar memória de cálculo
@@ -692,29 +692,29 @@ export function ValuationWorkspace({
               )}
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-3 border-t border-slate-100 pt-4">
+            <div className="grid sm:grid-cols-3 gap-3 border-t border-[var(--border-subtle)] pt-4">
               <div>
-                <label className="block text-xs text-slate-600 mb-1">Área do imóvel avaliando (m²)</label>
+                <label className="block text-[14px] text-[var(--text-muted)] mb-1">Área do imóvel avaliando (m²)</label>
                 <input
                   value={subjectArea}
                   onChange={(e) => setSubjectArea(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1">Índice de localização do avaliando</label>
+                <label className="block text-[14px] text-[var(--text-muted)] mb-1">Índice de localização do avaliando</label>
                 <input
                   value={subjectLoc}
                   onChange={(e) => setSubjectLoc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1">Idade aparente do avaliando (anos)</label>
+                <label className="block text-[14px] text-[var(--text-muted)] mb-1">Idade aparente do avaliando (anos)</label>
                 <input
                   value={subjectAge}
                   onChange={(e) => setSubjectAge(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
                 />
               </div>
             </div>
@@ -722,46 +722,46 @@ export function ValuationWorkspace({
 
           {/* Warnings */}
           {comparativeResult.warnings.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-1.5">
-              <p className="text-xs font-semibold text-amber-900">Alertas técnicos e pressupostos</p>
+            <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-1.5">
+              <p className="text-[14px] font-semibold text-[var(--status-warning-fg)]">Alertas técnicos e pressupostos</p>
               {comparativeResult.warnings.map((w, idx) => (
-                <p key={idx} className="text-xs text-amber-800">• {w}</p>
+                <p key={idx} className="text-[14px] text-[var(--status-warning-fg)]">• {w}</p>
               ))}
             </div>
           )}
 
           {/* KPI Output */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-            <div className="bg-white p-4">
-              <p className="text-xs text-slate-500">Valor total estimado</p>
-              <p className="mt-1.5 font-display text-xl font-semibold text-slate-900 tabular-nums">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] rounded-xl overflow-hidden">
+            <div className="bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">Valor total estimado</p>
+              <p className="mt-1.5 font-display text-[22px] font-semibold text-[var(--text-primary)] tabular-nums">
                 {comparativeResult.canReportCentralEstimate ? formatBRL(comparativeResult.estimatedTotalValue) : 'Insuficiente'}
               </p>
             </div>
-            <div className="bg-white p-4">
-              <p className="text-xs text-slate-500">Valor unitário estimado</p>
-              <p className="mt-1.5 font-mono text-lg font-semibold text-slate-900 tabular-nums">
+            <div className="bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">Valor unitário estimado</p>
+              <p className="mt-1.5 font-mono text-[19px] font-semibold text-[var(--text-primary)] tabular-nums">
                 {comparativeResult.canReportCentralEstimate ? `${formatBRL(comparativeResult.estimatedUnitValue)}/m²` : '—'}
               </p>
             </div>
-            <div className="bg-white p-4">
-              <p className="text-xs text-slate-500">
+            <div className="bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">
                 {compMode === 'regressao_linear' ? 'IP 80% individual (amplitude)' : 'IC 80% média (amplitude)'}
               </p>
-              <p className="mt-1.5 font-mono text-sm font-medium text-slate-900 tabular-nums">
+              <p className="mt-1.5 font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
                 {comparativeResult.canReportCentralEstimate
                   ? `${formatBRL(comparativeResult.interval80.min)} – ${formatBRL(comparativeResult.interval80.max)} (${comparativeResult.interval80.amplitudePct.toFixed(1)}%)`
                   : '—'}
               </p>
               {compMode === 'regressao_linear' && comparativeResult.confidenceInterval80 && comparativeResult.canReportCentralEstimate && (
-                <p className="mt-1 font-mono text-[10px] text-slate-500 tabular-nums">
+                <p className="mt-1 font-mono text-[13px] text-[var(--text-muted)] tabular-nums">
                   IC 80% média: {formatBRL(comparativeResult.confidenceInterval80.min)} – {formatBRL(comparativeResult.confidenceInterval80.max)} ({comparativeResult.confidenceInterval80.amplitudePct.toFixed(1)}%)
                 </p>
               )}
             </div>
-            <div className="bg-white p-4">
-              <p className="text-xs text-slate-500">Campo de arbítrio (±15%)</p>
-              <p className="mt-1.5 font-mono text-sm font-medium text-slate-900 tabular-nums">
+            <div className="bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">Campo de arbítrio (±15%)</p>
+              <p className="mt-1.5 font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
                 {comparativeResult.canReportCentralEstimate
                   ? `${formatBRL(comparativeResult.arbitrio15.min)} – ${formatBRL(comparativeResult.arbitrio15.max)}`
                   : '—'}
@@ -771,23 +771,23 @@ export function ValuationWorkspace({
 
           {/* Framing & Precision */}
           <div className="grid lg:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs text-slate-500">Enquadramento indicativo (requer validação técnica)</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">{comparativeResult.framingGrade}</p>
-              <p className="mt-2 text-xs text-slate-600 tabular-nums">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">Enquadramento indicativo (requer validação técnica)</p>
+              <p className="mt-1 text-[15px] font-semibold text-[var(--text-primary)]">{comparativeResult.framingGrade}</p>
+              <p className="mt-2 text-[14px] text-[var(--text-muted)] tabular-nums">
                 Precisão: {comparativeResult.precisionGrade} · Válidas: {comparativeResult.validSamplesCount} ({comparativeResult.offerCount} ofertas / {comparativeResult.transactionCount} transações) · Excluídas: {comparativeResult.excludedSamplesCount}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs text-slate-500">Rastreabilidade determinística</p>
-              <p className="mt-1 font-mono text-xs text-slate-900">{comparativeResult.inputHash}</p>
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+              <p className="text-[14px] text-[var(--text-muted)]">Rastreabilidade determinística</p>
+              <p className="mt-1 font-mono text-[14px] text-[var(--text-primary)]">{comparativeResult.inputHash}</p>
               {comparativeResult.rSquared !== undefined && (
-                <p className="mt-2 font-mono text-xs text-slate-700 tabular-nums">
+                <p className="mt-2 font-mono text-[14px] text-[var(--text-secondary)] tabular-nums">
                   R² = {comparativeResult.rSquared.toFixed(4)} · R² ajust. = {(comparativeResult.adjustedRSquared ?? 0).toFixed(4)} · F = {(comparativeResult.fStatistic ?? 0).toFixed(2)}
                 </p>
               )}
               {comparativeResult.sanitizationDiagnostics && (
-                <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                <p className="mt-1.5 text-[13px] text-[var(--text-muted)] tabular-nums">
                   IQR ref.: [{formatBRL(comparativeResult.sanitizationDiagnostics.iqrLower)} ; {formatBRL(comparativeResult.sanitizationDiagnostics.iqrUpper)}]/m² · Chauvenet |z| &gt; {comparativeResult.sanitizationDiagnostics.chauvenetThreshold.toFixed(2)}
                 </p>
               )}
@@ -797,32 +797,53 @@ export function ValuationWorkspace({
           {/* OLS Charts & Coefficients */}
           {compMode === 'regressao_linear' && comparativeResult.residuals && comparativeResult.residuals.length > 0 && (
             <div className="grid lg:grid-cols-2 gap-5">
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h4 className="text-xs font-semibold text-slate-900 mb-3">Aderência: Observado vs. Previsto (R$/m²)</h4>
-                <div className="h-56">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+                <h4 className="text-[16px] font-semibold text-[var(--text-primary)] mb-3">Aderência: Observado vs. Previsto (R$/m²)</h4>
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 8, right: 12, bottom: 8, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="observed" name="Observado" tick={{ fontSize: 11 }} />
-                      <YAxis dataKey="predicted" name="Previsto" tick={{ fontSize: 11 }} />
-                      <Tooltip formatter={(val) => formatBRL(Number(val))} />
-                      <Scatter data={comparativeResult.residuals} fill="#1d4ed8" />
+                    <ScatterChart margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                      <XAxis dataKey="observed" name="Observado" tick={{ fontSize: 13, fill: 'var(--chart-axis)' }} axisLine={{ stroke: 'var(--border-subtle)' }} />
+                      <YAxis dataKey="predicted" name="Previsto" tick={{ fontSize: 13, fill: 'var(--chart-axis)' }} axisLine={{ stroke: 'var(--border-subtle)' }} />
+                      <Tooltip
+                        formatter={(val) => formatBRL(Number(val))}
+                        contentStyle={{
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          borderColor: 'var(--chart-tooltip-border)',
+                          borderRadius: 10,
+                          fontSize: 14,
+                          color: 'var(--text-primary)',
+                        }}
+                        labelStyle={{ color: 'var(--text-primary)', fontWeight: 600 }}
+                        itemStyle={{ color: 'var(--text-secondary)' }}
+                      />
+                      <Scatter data={comparativeResult.residuals} fill="var(--chart-bar)" />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h4 className="text-xs font-semibold text-slate-900 mb-3">Resíduos padronizados (alerta |z| &gt; 2,0)</h4>
-                <div className="h-56">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+                <h4 className="text-[16px] font-semibold text-[var(--text-primary)] mb-3">Resíduos padronizados (alerta |z| &gt; 2,0)</h4>
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={comparativeResult.residuals} margin={{ top: 8, right: 12, bottom: 8, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="code" tick={{ fontSize: 11 }} />
-                      <YAxis domain={[-3, 3]} tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <ReferenceLine y={2} stroke="#b91c1c" strokeDasharray="4 4" />
-                      <ReferenceLine y={-2} stroke="#b91c1c" strokeDasharray="4 4" />
-                      <Bar dataKey="standardizedResidual" name="Resíduo z" fill="#0f172a" radius={[3, 3, 0, 0]} />
+                    <BarChart data={comparativeResult.residuals} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                      <XAxis dataKey="code" tick={{ fontSize: 13, fill: 'var(--chart-axis)' }} axisLine={{ stroke: 'var(--border-subtle)' }} />
+                      <YAxis domain={[-3, 3]} tick={{ fontSize: 13, fill: 'var(--chart-axis)' }} axisLine={{ stroke: 'var(--border-subtle)' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          borderColor: 'var(--chart-tooltip-border)',
+                          borderRadius: 10,
+                          fontSize: 14,
+                          color: 'var(--text-primary)',
+                        }}
+                        labelStyle={{ color: 'var(--text-primary)', fontWeight: 600 }}
+                        itemStyle={{ color: 'var(--text-secondary)' }}
+                      />
+                      <ReferenceLine y={2} stroke="var(--status-error-fg)" strokeDasharray="4 4" />
+                      <ReferenceLine y={-2} stroke="var(--status-error-fg)" strokeDasharray="4 4" />
+                      <Bar dataKey="standardizedResidual" name="Resíduo z" fill="var(--chart-bar)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -831,9 +852,9 @@ export function ValuationWorkspace({
           )}
 
           {comparativeResult.coefficients && (
-            <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
+              <table className="w-full text-[14px] text-left">
+                <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Variável</th>
                     <th className="px-4 py-2.5 font-medium text-right">Coeficiente (β)</th>
@@ -842,10 +863,10 @@ export function ValuationWorkspace({
                     <th className="px-4 py-2.5 font-medium text-right">Signif. 90%</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {comparativeResult.coefficients.map((c) => (
                     <tr key={c.name}>
-                      <td className="px-4 py-2.5 font-medium text-slate-900">{c.name}</td>
+                      <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">{c.name}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums">{c.estimate.toFixed(4)}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums">{c.stdError.toFixed(4)}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums">{c.tStatistic.toFixed(3)}</td>
@@ -863,30 +884,30 @@ export function ValuationWorkspace({
       {subTab === 'metodos' && (
         <div className="grid lg:grid-cols-3 gap-5">
           {/* Evolutivo */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
-            <h3 className="text-sm font-semibold text-slate-900">Método Evolutivo (Ross-Heidecke)</h3>
-            <div className="mt-4 space-y-2.5 text-xs">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Método Evolutivo (Ross-Heidecke)</h3>
+            <div className="mt-4 space-y-2.5 text-[14px]">
               <div className="grid grid-cols-2 gap-2">
-                <label>Terreno (R$)<input value={evol.landValue} onChange={(e) => setEvol({ ...evol, landValue: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-                <label>Área constr. (m²)<input value={evol.builtArea} onChange={(e) => setEvol({ ...evol, builtArea: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-                <label>Custo unit. (R$/m²)<input value={evol.unitConstructionCost} onChange={(e) => setEvol({ ...evol, unitConstructionCost: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-                <label>Idade / Vida útil<div className="flex gap-1 mt-1"><input value={evol.apparentAge} onChange={(e) => setEvol({ ...evol, apparentAge: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /><input value={evol.usefulLife} onChange={(e) => setEvol({ ...evol, usefulLife: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /></div></label>
+                <label>Terreno (R$)<input value={evol.landValue} onChange={(e) => setEvol({ ...evol, landValue: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+                <label>Área constr. (m²)<input value={evol.builtArea} onChange={(e) => setEvol({ ...evol, builtArea: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+                <label>Custo unit. (R$/m²)<input value={evol.unitConstructionCost} onChange={(e) => setEvol({ ...evol, unitConstructionCost: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+                <label>Idade / Vida útil<div className="flex gap-1 mt-1"><input value={evol.apparentAge} onChange={(e) => setEvol({ ...evol, apparentAge: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /><input value={evol.usefulLife} onChange={(e) => setEvol({ ...evol, usefulLife: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></div></label>
                 <label>Conservação Heidecke
-                  <select value={evol.heideckeCode} onChange={(e) => setEvol({ ...evol, heideckeCode: e.target.value as EvolutivoInput['heideckeCode'] })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5">
+                  <select value={evol.heideckeCode} onChange={(e) => setEvol({ ...evol, heideckeCode: e.target.value as EvolutivoInput['heideckeCode'] })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5">
                     {(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const).map((k) => <option key={k} value={k}>Estado {k}</option>)}
                   </select>
                 </label>
-                <label>Fator comercializ.<input value={evol.commercializationFactor} onChange={(e) => setEvol({ ...evol, commercializationFactor: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
+                <label>Fator comercializ.<input value={evol.commercializationFactor} onChange={(e) => setEvol({ ...evol, commercializationFactor: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
               </div>
             </div>
-            <div className="mt-auto pt-4 border-t border-slate-100 space-y-2">
-              <p className="text-xs text-slate-500">Depreciação: {(evolResult.depreciationCoeff * 100).toFixed(1)}% · CRN: {formatBRL(evolResult.reproductionCostNew)}</p>
-              <p className="font-display text-lg font-semibold text-slate-900 tabular-nums">{formatBRL(evolResult.estimatedTotalValue)}</p>
+            <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] space-y-2">
+              <p className="text-[14px] text-[var(--text-muted)]">Depreciação: {(evolResult.depreciationCoeff * 100).toFixed(1)}% · CRN: {formatBRL(evolResult.reproductionCostNew)}</p>
+              <p className="font-display text-[19px] font-semibold text-[var(--text-primary)] tabular-nums">{formatBRL(evolResult.estimatedTotalValue)}</p>
               {canWrite && (
                 <button
                   type="button"
                   onClick={() => handleSaveMethodCalc('evolutivo', evolResult.modelName, evolResult.estimatedTotalValue, evolResult.formulaTrace, evolResult.warnings, evolResult.inputHash)}
-                  className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+                  className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}
                 </button>
@@ -895,25 +916,25 @@ export function ValuationWorkspace({
           </div>
 
           {/* Involutivo */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
-            <h3 className="text-sm font-semibold text-slate-900">Método Involutivo (Residual)</h3>
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <label className="col-span-2">VGV Total (R$)<input value={invol.vgvTotal} onChange={(e) => setInvol({ ...invol, vgvTotal: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Área obra (m²)<input value={invol.builtArea} onChange={(e) => setInvol({ ...invol, builtArea: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Custo obra/m²<input value={invol.constructionCostPerSqm} onChange={(e) => setInvol({ ...invol, constructionCostPerSqm: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>BDI (%)<input value={invol.bdiPct} onChange={(e) => setInvol({ ...invol, bdiPct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Impostos/Vendas (%)<input value={invol.taxesAndSalesPct} onChange={(e) => setInvol({ ...invol, taxesAndSalesPct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Margem (%)<input value={invol.developerMarginPct} onChange={(e) => setInvol({ ...invol, developerMarginPct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Prazo / Taxa % a.m.<div className="flex gap-1 mt-1"><input value={invol.projectMonths} onChange={(e) => setInvol({ ...invol, projectMonths: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /><input value={invol.monthlyDiscountRatePct} onChange={(e) => setInvol({ ...invol, monthlyDiscountRatePct: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /></div></label>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Método Involutivo (Residual)</h3>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-[14px]">
+              <label className="col-span-2">VGV Total (R$)<input value={invol.vgvTotal} onChange={(e) => setInvol({ ...invol, vgvTotal: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Área obra (m²)<input value={invol.builtArea} onChange={(e) => setInvol({ ...invol, builtArea: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Custo obra/m²<input value={invol.constructionCostPerSqm} onChange={(e) => setInvol({ ...invol, constructionCostPerSqm: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>BDI (%)<input value={invol.bdiPct} onChange={(e) => setInvol({ ...invol, bdiPct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Impostos/Vendas (%)<input value={invol.taxesAndSalesPct} onChange={(e) => setInvol({ ...invol, taxesAndSalesPct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Margem (%)<input value={invol.developerMarginPct} onChange={(e) => setInvol({ ...invol, developerMarginPct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Prazo / Taxa % a.m.<div className="flex gap-1 mt-1"><input value={invol.projectMonths} onChange={(e) => setInvol({ ...invol, projectMonths: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /><input value={invol.monthlyDiscountRatePct} onChange={(e) => setInvol({ ...invol, monthlyDiscountRatePct: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></div></label>
             </div>
-            <div className="mt-auto pt-4 border-t border-slate-100 space-y-2">
-              <p className="text-xs text-slate-500">Residual nominal: {formatBRL(involResult.nominalResidualLand)}</p>
-              <p className="font-display text-lg font-semibold text-slate-900 tabular-nums">{formatBRL(involResult.presentResidualLand)}</p>
+            <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] space-y-2">
+              <p className="text-[14px] text-[var(--text-muted)]">Residual nominal: {formatBRL(involResult.nominalResidualLand)}</p>
+              <p className="font-display text-[19px] font-semibold text-[var(--text-primary)] tabular-nums">{formatBRL(involResult.presentResidualLand)}</p>
               {canWrite && (
                 <button
                   type="button"
                   onClick={() => handleSaveMethodCalc('involutivo', involResult.modelName, involResult.presentResidualLand, involResult.formulaTrace, involResult.warnings, involResult.inputHash)}
-                  className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+                  className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}
                 </button>
@@ -922,24 +943,24 @@ export function ValuationWorkspace({
           </div>
 
           {/* Capitalização da Renda */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
-            <h3 className="text-sm font-semibold text-slate-900">Capitalização da Renda (FCD)</h3>
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <label className="col-span-2">Aluguel bruto mensal (R$)<input value={renda.monthlyGrossRent} onChange={(e) => setRenda({ ...renda, monthlyGrossRent: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Vacância (%)<input value={renda.vacancyRatePct} onChange={(e) => setRenda({ ...renda, vacancyRatePct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Despesas (%)<input value={renda.operatingExpensesPct} onChange={(e) => setRenda({ ...renda, operatingExpensesPct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Cap rate % a.m.<input value={renda.monthlyCapRatePct} onChange={(e) => setRenda({ ...renda, monthlyCapRatePct: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
-              <label>Meses / Desc. %<div className="flex gap-1 mt-1"><input value={renda.projectionMonths} onChange={(e) => setRenda({ ...renda, projectionMonths: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /><input value={renda.discountRateMonthlyPct} onChange={(e) => setRenda({ ...renda, discountRateMonthlyPct: e.target.value })} className="w-1/2 rounded border border-slate-300 px-2 py-1.5 font-mono" /></div></label>
-              <label className="col-span-2">Valor residual (R$)<input value={renda.residualSaleValue} onChange={(e) => setRenda({ ...renda, residualSaleValue: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono" /></label>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Capitalização da Renda (FCD)</h3>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-[14px]">
+              <label className="col-span-2">Aluguel bruto mensal (R$)<input value={renda.monthlyGrossRent} onChange={(e) => setRenda({ ...renda, monthlyGrossRent: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Vacância (%)<input value={renda.vacancyRatePct} onChange={(e) => setRenda({ ...renda, vacancyRatePct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Despesas (%)<input value={renda.operatingExpensesPct} onChange={(e) => setRenda({ ...renda, operatingExpensesPct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Cap rate % a.m.<input value={renda.monthlyCapRatePct} onChange={(e) => setRenda({ ...renda, monthlyCapRatePct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Meses / Desc. %<div className="flex gap-1 mt-1"><input value={renda.projectionMonths} onChange={(e) => setRenda({ ...renda, projectionMonths: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /><input value={renda.discountRateMonthlyPct} onChange={(e) => setRenda({ ...renda, discountRateMonthlyPct: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></div></label>
+              <label className="col-span-2">Valor residual (R$)<input value={renda.residualSaleValue} onChange={(e) => setRenda({ ...renda, residualSaleValue: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
             </div>
-            <div className="mt-auto pt-4 border-t border-slate-100 space-y-2">
-              <p className="text-xs text-slate-500">NOI anual: {formatBRL(rendaResult.annualNetOperatingIncome)} · Cap. direta: {formatBRL(rendaResult.directCapitalizationValue)}</p>
-              <p className="font-display text-lg font-semibold text-slate-900 tabular-nums">{formatBRL(rendaResult.dcfPresentValue)}</p>
+            <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] space-y-2">
+              <p className="text-[14px] text-[var(--text-muted)]">NOI anual: {formatBRL(rendaResult.annualNetOperatingIncome)} · Cap. direta: {formatBRL(rendaResult.directCapitalizationValue)}</p>
+              <p className="font-display text-[19px] font-semibold text-[var(--text-primary)] tabular-nums">{formatBRL(rendaResult.dcfPresentValue)}</p>
               {canWrite && (
                 <button
                   type="button"
                   onClick={() => handleSaveMethodCalc('capitalizacao_renda', rendaResult.modelName, rendaResult.dcfPresentValue, rendaResult.formulaTrace, rendaResult.warnings, rendaResult.inputHash)}
-                  className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+                  className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}
                 </button>
@@ -953,27 +974,27 @@ export function ValuationWorkspace({
       {subTab === 'memoria' && (
         <div className="space-y-3">
           {calculations.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-[15px] text-[var(--text-muted)]">
               Nenhuma versão de memória de cálculo registrada ainda. Execute um modelo e salve a memória para auditoria reproduzível.
             </div>
           ) : (
             calculations.map((c) => (
-              <div key={c.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-2.5">
+              <div key={c.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                       Versão v{c.versionNumber} — {c.modelName}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-[14px] text-[var(--text-muted)] mt-0.5">
                       {c.framingGrade || 'Sem enquadramento adicional'} · {c.precisionGrade || ''}
                     </p>
                   </div>
-                  <p className="font-display text-lg font-semibold text-slate-900 tabular-nums">
+                  <p className="font-display text-[19px] font-semibold text-[var(--text-primary)] tabular-nums">
                     {formatBRL(c.estimatedValue)}
                   </p>
                 </div>
                 {c.summary && (
-                  <p className="font-mono text-[11px] bg-slate-50 border border-slate-100 rounded-lg p-3 text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  <p className="font-mono text-[13px] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg p-3 text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
                     {c.summary}
                   </p>
                 )}

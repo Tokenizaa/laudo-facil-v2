@@ -115,11 +115,11 @@ export function JobDetailView({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4 space-y-3">
+      <div className="border-b border-[var(--border-subtle)] pb-4 space-y-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Voltar aos trabalhos
@@ -127,17 +127,17 @@ export function JobDetailView({
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <p className="text-xs text-slate-500">
+            <p className="text-[14px] text-[var(--text-muted)]">
               {job.code || job.id.slice(0, 8)} · {MODALITY_LABELS[job.modality]} · {job.normativeEdition || 'Norma de referência'}
             </p>
-            <h1 className="font-display text-2xl font-semibold text-slate-900 mt-0.5">{job.title}</h1>
-            <p className="text-xs text-slate-600 mt-1">
+            <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)] mt-0.5">{job.title}</h1>
+            <p className="text-[14px] text-[var(--text-muted)] mt-1">
               Cliente: {client?.name || 'Não vinculado'} · Imóvel:{' '}
               {property && onOpenPropertyDossier ? (
                 <button
                   type="button"
                   onClick={() => onOpenPropertyDossier(property)}
-                  className="font-medium text-blue-700 hover:underline cursor-pointer"
+                  className="font-medium text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
                 >
                   {property.title} (abrir dossiê)
                 </button>
@@ -148,12 +148,12 @@ export function JobDetailView({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <label className="text-xs text-slate-500">Etapa:</label>
+            <label className="text-[14px] text-[var(--text-muted)]">Etapa:</label>
             <select
               value={job.status}
               onChange={(e) => handleStatusChange(e.target.value as JobStatus)}
               disabled={!hasPermission(role, 'reports.edit_draft')}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+              className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] font-medium text-[var(--text-primary)]"
             >
               {(Object.keys(STATUS_LABELS) as JobStatus[]).map((st) => {
                 const isRestricted = st === 'aprovado' || st === 'emitido' || st === 'retificado';
@@ -169,7 +169,7 @@ export function JobDetailView({
       </div>
 
       {/* Tabs */}
-      <div className="flex overflow-x-auto gap-1 border-b border-slate-200">
+      <div className="flex overflow-x-auto gap-1 border-b border-[var(--border-subtle)]">
         {([
           ['avaliacao', 'Avaliação (NBR 14653)'],
           ['vistoria', `Vistoria / Perícia (${findings.length})`],
@@ -180,10 +180,10 @@ export function JobDetailView({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+            className={`px-4 py-2.5 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
               tab === id
-                ? 'border-blue-700 text-blue-800'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             {label}
@@ -192,7 +192,7 @@ export function JobDetailView({
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
           Carregando registros do trabalho...
         </div>
       ) : tab === 'avaliacao' ? (

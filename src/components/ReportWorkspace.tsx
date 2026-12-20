@@ -202,13 +202,13 @@ export function ReportWorkspace({
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-slate-500">
+          <p className="text-[14px] text-[var(--text-muted)]">
             Status: {existing ? REPORT_STATUS_LABELS[existing.status] : 'Não salvo'} · Versão v{existing?.activeVersion ?? 1} · Modelo {existing?.templateId || selectedTemplateId}
             {existing?.locked ? ' · Bloqueado (imutável)' : ''}
           </p>
-          <p className="text-xs text-slate-600">{existing?.normativeEdition || defaultTemplate.normativeEdition}</p>
+          <p className="text-[14px] text-[var(--text-muted)]">{existing?.normativeEdition || defaultTemplate.normativeEdition}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canEditDraft && (
@@ -217,7 +217,7 @@ export function ReportWorkspace({
                 type="button"
                 disabled={saving}
                 onClick={() => handleSaveDraft()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" />
                 Salvar rascunho
@@ -226,7 +226,7 @@ export function ReportWorkspace({
                 type="button"
                 disabled={saving}
                 onClick={() => handleSaveDraft('em_revisao')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
                 Enviar para revisão
               </button>
@@ -237,7 +237,7 @@ export function ReportWorkspace({
               type="button"
               disabled={saving}
               onClick={() => handleIssue('emitido', 'Emissão oficial aprovada pelo revisor/administrador.')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#115E37] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#0D4A2B] cursor-pointer"
             >
               <FileCheck2 className="h-3.5 w-3.5" />
               Emitir versão imutável
@@ -247,7 +247,7 @@ export function ReportWorkspace({
             <button
               type="button"
               onClick={() => setShowRectify(!showRectify)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2 text-[14px] font-medium text-[var(--status-warning-fg)] hover:brightness-95 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Retificar
@@ -256,7 +256,7 @@ export function ReportWorkspace({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Exportar PDF
@@ -265,27 +265,27 @@ export function ReportWorkspace({
       </div>
 
       {feedback && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-medium text-blue-900">
+        <div className="rounded-lg border border-[var(--status-info-border)] bg-[var(--accent-primary-soft)] px-4 py-2.5 text-[14px] font-medium text-[var(--accent-primary-soft-fg)]">
           {feedback}
         </div>
       )}
 
       {showRectify && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-          <p className="text-xs font-semibold text-amber-900">Registrar retificação em nova versão imutável</p>
+        <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-3">
+          <p className="text-[14px] font-semibold text-[var(--status-warning-fg)]">Registrar retificação em nova versão imutável</p>
           <input
             value={rectifyReason}
             onChange={(e) => setRectifyReason(e.target.value)}
             placeholder="Justificativa técnica da retificação *"
-            className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs"
+            className="w-full rounded-lg border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-3 py-2 text-[14px]"
           />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowRectify(false)} className="text-xs text-slate-600 px-3 py-1.5 cursor-pointer">Cancelar</button>
+            <button type="button" onClick={() => setShowRectify(false)} className="text-[14px] text-[var(--text-muted)] px-3 py-1.5 cursor-pointer">Cancelar</button>
             <button
               type="button"
               disabled={!rectifyReason.trim() || saving}
               onClick={() => handleIssue('retificado', rectifyReason.trim())}
-              className="rounded-lg bg-amber-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#9A5B0B] px-4 py-1.5 text-[14px] font-medium text-white hover:bg-[#7D4908] disabled:opacity-50 cursor-pointer"
             >
               Emitir retificação v{(existing?.activeVersion ?? 1) + 1}
             </button>
@@ -294,14 +294,14 @@ export function ReportWorkspace({
       )}
 
       {/* Header fields */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 grid sm:grid-cols-3 gap-4">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 grid sm:grid-cols-3 gap-4">
         <div>
-          <label className="block text-xs text-slate-600 mb-1">Modelo documental</label>
+          <label className="block text-[14px] text-[var(--text-muted)] mb-1">Modelo documental</label>
           <select
             disabled={!!existing}
             value={selectedTemplateId}
             onChange={(e) => handleApplyTemplate(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+            className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
           >
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
@@ -311,22 +311,22 @@ export function ReportWorkspace({
           </select>
         </div>
         <div>
-          <label className="block text-xs text-slate-600 mb-1">Título do documento</label>
+          <label className="block text-[14px] text-[var(--text-muted)] mb-1">Título do documento</label>
           <input
             disabled={!canEditDraft}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+            className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]"
           />
         </div>
         <div>
-          <label className="block text-xs text-slate-600 mb-1">ART / RRT</label>
+          <label className="block text-[14px] text-[var(--text-muted)] mb-1">ART / RRT</label>
           <input
             disabled={!canEditDraft}
             value={artRrt}
             onChange={(e) => setArtRrt(e.target.value)}
             placeholder="Número da anotação"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono disabled:bg-slate-50"
+            className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono disabled:bg-[var(--bg-surface-subtle)]"
           />
         </div>
       </div>
@@ -334,13 +334,13 @@ export function ReportWorkspace({
       {/* Sections editor */}
       <div className="space-y-3">
         {sections.map((sec, idx) => (
-          <div key={sec.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-2">
+          <div key={sec.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-slate-900">
+              <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
                 {sec.number}. {sec.title}
               </h4>
               {sec.autoSource && (
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[13px] text-[var(--text-muted)]">
                   Preenchimento automático no PDF ({sec.autoSource.replace(/_/g, ' ')})
                 </span>
               )}
@@ -354,41 +354,41 @@ export function ReportWorkspace({
                 copy[idx] = { ...sec, content: e.target.value };
                 setSections(copy);
               }}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 leading-relaxed disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-[15px] text-[var(--text-secondary)] leading-relaxed disabled:bg-[var(--bg-surface-subtle)]"
             />
           </div>
         ))}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-2">
-          <h4 className="text-sm font-semibold text-slate-900">Síntese conclusiva final</h4>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+          <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">Síntese conclusiva final</h4>
           <textarea
             rows={4}
             disabled={!canEditDraft}
             value={conclusions}
             onChange={(e) => setConclusions(e.target.value)}
             placeholder="Redija a conclusão técnica fundamentada exclusiva do responsável técnico..."
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 leading-relaxed disabled:bg-slate-50"
+            className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-[15px] text-[var(--text-secondary)] leading-relaxed disabled:bg-[var(--bg-surface-subtle)]"
           />
         </div>
       </div>
 
       {/* Immutable Version History */}
       {versions.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-          <h4 className="text-sm font-semibold text-slate-900 inline-flex items-center gap-2">
-            <Lock className="h-4 w-4 text-slate-500" />
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+          <h4 className="text-[15px] font-semibold text-[var(--text-primary)] inline-flex items-center gap-2">
+            <Lock className="h-4 w-4 text-[var(--text-muted)]" />
             Histórico imutável de versões emitidas
           </h4>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {versions.map((v) => (
-              <div key={v.id} className="py-2.5 flex items-center justify-between text-xs">
+              <div key={v.id} className="py-2.5 flex items-center justify-between text-[14px]">
                 <div>
-                  <p className="font-medium text-slate-900">
+                  <p className="font-medium text-[var(--text-primary)]">
                     Versão v{v.versionNumber} · {v.status === 'emitido' ? 'Emitido' : 'Retificado'}
                   </p>
-                  <p className="text-slate-500">{v.snapshotReason || 'Emissão registrada'}</p>
+                  <p className="text-[var(--text-muted)]">{v.snapshotReason || 'Emissão registrada'}</p>
                 </div>
-                <span className="font-mono text-slate-500">{v.templateId} v{v.templateVersion}</span>
+                <span className="font-mono text-[var(--text-muted)]">{v.templateId} v{v.templateVersion}</span>
               </div>
             ))}
           </div>

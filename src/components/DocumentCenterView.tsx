@@ -357,29 +357,29 @@ export function DocumentCenterView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             {properties.length === 1 && (
               <button
                 type="button"
                 onClick={() => onOpenPropertyDossier(properties[0])}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                className="text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 ← Voltar ao dossiê
               </button>
             )}
-            <h1 className="font-display text-2xl font-semibold text-slate-900">
+            <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">
               {properties.length === 1 ? 'Gestão documental' : 'Central de documentos'}
             </h1>
           </div>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-[15px] text-[var(--text-muted)] mt-1">
             {properties.length === 1
               ? `Documentos e evidências de ${properties[0].title}, com filtros e exportação em lote.`
               : 'Gerencie, filtre e exporte em lote documentos e evidências preservados nos seus formatos originais.'}
           </p>
         </div>
-        <div className="text-xs text-slate-500 tabular-nums">
+        <div className="text-[14px] text-[var(--text-muted)] tabular-nums">
           {allItems.length} item(ns) · {documents.length} doc(s) · {evidence.length} evidência(s)
         </div>
       </div>
@@ -390,12 +390,12 @@ export function DocumentCenterView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar por nome, arquivo ou imóvel..."
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px]"
         />
         <select
           value={propertyFilter}
           onChange={(e) => setPropertyFilter(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px]"
         >
           <option value="todos">Todos os imóveis</option>
           {properties.map((p) => (
@@ -407,7 +407,7 @@ export function DocumentCenterView({
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'todos' | 'document' | 'evidence')}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px]"
         >
           <option value="todos">Documentos e evidências</option>
           <option value="document">Apenas documentos</option>
@@ -416,7 +416,7 @@ export function DocumentCenterView({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px]"
         >
           <option value="todas">Todas as categorias</option>
           {(Object.keys(DOCUMENT_CATEGORY_LABELS) as PropertyDocumentCategory[]).map((cat) => (
@@ -432,7 +432,7 @@ export function DocumentCenterView({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px]"
         >
           <option value="todas">Todas as situações</option>
           <option value="conferido">Conferido</option>
@@ -446,14 +446,14 @@ export function DocumentCenterView({
 
       {/* Category quick-select row */}
       {uniqueCategoriesInFiltered.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500">Selecionar por categoria:</span>
+        <div className="flex flex-wrap items-center gap-2 text-[14px]">
+          <span className="text-[var(--text-muted)]">Selecionar por categoria:</span>
           {uniqueCategoriesInFiltered.slice(0, 6).map(([catKey, catLabel]) => (
             <button
               key={catKey}
               type="button"
               onClick={() => selectByCategory(catKey)}
-              className="rounded border border-slate-200 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
             >
               + {catLabel}
             </button>
@@ -462,29 +462,29 @@ export function DocumentCenterView({
       )}
 
       {/* Selection action bar */}
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-sm">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 text-[15px]">
           <button
             type="button"
             onClick={toggleSelectAllFiltered}
-            className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+            className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             {allFilteredSelected ? (
-              <CheckSquare className="h-4 w-4 text-blue-700" />
+              <CheckSquare className="h-4 w-4 text-[var(--accent-primary-fg)]" />
             ) : (
-              <Square className="h-4 w-4 text-slate-400" />
+              <Square className="h-4 w-4 text-[var(--text-muted)]" />
             )}
             Selecionar visíveis ({filteredItems.length})
           </button>
-          <span className="text-slate-300">|</span>
-          <span className="text-xs text-slate-600 tabular-nums">
-            <strong className="font-semibold text-slate-900">{selectedItems.length}</strong> selecionado(s)
+          <span className="text-[var(--border-strong)]">|</span>
+          <span className="text-[14px] text-[var(--text-muted)] tabular-nums">
+            <strong className="font-semibold text-[var(--text-primary)]">{selectedItems.length}</strong> selecionado(s)
           </span>
           {selectedItems.length > 0 && (
             <button
               type="button"
               onClick={() => setSelectedKeys(new Set())}
-              className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+              className="text-[14px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               Limpar seleção
             </button>
@@ -496,7 +496,7 @@ export function DocumentCenterView({
             type="button"
             disabled={selectedItems.length === 0 || Boolean(progress)}
             onClick={handleBatchZip}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
           >
             <FileArchive className="h-3.5 w-3.5" />
             Baixar ZIP ({selectedItems.length})
@@ -505,7 +505,7 @@ export function DocumentCenterView({
             type="button"
             disabled={selectedItems.length === 0 || Boolean(progress)}
             onClick={handleConsolidatedPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
           >
             <FileText className="h-3.5 w-3.5" />
             PDF consolidado
@@ -515,16 +515,16 @@ export function DocumentCenterView({
 
       {/* Progress */}
       {progress && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-medium text-blue-900">
+        <div className="rounded-lg border border-[var(--status-info-border)] bg-[var(--accent-primary-soft)] px-4 py-3 space-y-1.5">
+          <div className="flex items-center justify-between text-[14px] font-medium text-[var(--accent-primary-soft-fg)]">
             <span>{progress.label}</span>
             <span className="tabular-nums">
               {progress.current}/{progress.total || 1}
             </span>
           </div>
-          <div className="h-1.5 w-full rounded bg-blue-100 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-[var(--bg-surface)] border border-[var(--status-info-border)] overflow-hidden">
             <div
-              className="h-full bg-blue-700 transition-all"
+              className="h-full bg-[var(--accent-primary)] transition-all"
               style={{ width: `${Math.min(100, Math.round((progress.current / Math.max(1, progress.total)) * 100))}%` }}
             />
           </div>
@@ -534,12 +534,12 @@ export function DocumentCenterView({
       {/* Feedback Banner */}
       {banner && (
         <div
-          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-2.5 text-[14px] ${
             banner.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
               : banner.type === 'warn'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-red-200 bg-red-50 text-red-900'
+                ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
+                : 'border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]'
           }`}
         >
           <span>{banner.text}</span>
@@ -551,11 +551,11 @@ export function DocumentCenterView({
 
       {/* Items List */}
       {filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
           Nenhum documento ou evidência corresponde aos filtros atuais. Adicione arquivos dentro do dossiê de um imóvel.
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
           {filteredItems.map((item) => {
             const prop = propertyMap.get(item.propertyId);
             const checked = selectedKeys.has(item.key);
@@ -563,7 +563,7 @@ export function DocumentCenterView({
               <div
                 key={item.key}
                 className={`p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors ${
-                  checked ? 'bg-blue-50/40' : 'hover:bg-slate-50/70'
+                  checked ? 'bg-[var(--accent-primary-soft)]' : 'hover:bg-[var(--bg-surface-hover)]'
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
@@ -574,14 +574,14 @@ export function DocumentCenterView({
                     className="mt-0.5 cursor-pointer shrink-0"
                   >
                     {checked ? (
-                      <CheckSquare className="h-4 w-4 text-blue-700" />
+                      <CheckSquare className="h-4 w-4 text-[var(--accent-primary-fg)]" />
                     ) : (
-                      <Square className="h-4 w-4 text-slate-400" />
+                      <Square className="h-4 w-4 text-[var(--text-muted)]" />
                     )}
                   </button>
                   <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium text-slate-900 truncate">{item.name}</p>
-                    <p className="text-xs text-slate-500 tabular-nums">
+                    <p className="text-[15px] font-medium text-[var(--text-primary)] truncate">{item.name}</p>
+                    <p className="text-[14px] text-[var(--text-muted)] tabular-nums">
                       {item.categoryLabel} · {item.statusLabel}
                       {item.dateStr ? ` · ${item.dateStr}` : ''}
                       {item.fileSizeBytes ? ` · ${formatFileSize(item.fileSizeBytes)}` : ''}
@@ -591,7 +591,7 @@ export function DocumentCenterView({
                       <button
                         type="button"
                         onClick={() => onOpenPropertyDossier(prop)}
-                        className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                        className="text-[14px] font-medium text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
                       >
                         Imóvel: {prop.code ? `${prop.code} — ` : ''}{prop.title}
                       </button>
@@ -605,7 +605,7 @@ export function DocumentCenterView({
                       <button
                         type="button"
                         onClick={() => handlePreviewOne(item)}
-                        className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                         title="Visualizar"
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -613,14 +613,14 @@ export function DocumentCenterView({
                       <button
                         type="button"
                         onClick={() => handleDownloadOne(item)}
-                        className="rounded border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        className="rounded border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                         title="Baixar original"
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>
                     </>
                   ) : (
-                    <span className="text-[11px] text-slate-400">Somente registro</span>
+                    <span className="text-[13px] text-[var(--text-muted)]">Somente registro</span>
                   )}
                 </div>
               </div>
@@ -631,18 +631,18 @@ export function DocumentCenterView({
 
       {/* Preview Modal */}
       {preview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-[var(--bg-overlay)] flex items-center justify-center p-4">
+          <div className="bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)] max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 truncate">{preview.title}</p>
-                <p className="text-xs text-slate-500 truncate">{preview.fileName}</p>
+                <p className="text-[15px] font-semibold text-[var(--text-primary)] truncate">{preview.title}</p>
+                <p className="text-[14px] text-[var(--text-muted)] truncate">{preview.fileName}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={preview.url}
                   download={preview.fileName}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Baixar
@@ -653,25 +653,25 @@ export function DocumentCenterView({
                     URL.revokeObjectURL(preview.url);
                     setPreview(null);
                   }}
-                  className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-4 bg-slate-50 flex items-center justify-center">
+            <div className="flex-1 overflow-auto p-4 bg-[var(--bg-surface-subtle)] flex items-center justify-center">
               {preview.mimeType.startsWith('image/') ? (
                 <img src={preview.url} alt={preview.title} className="max-h-[70vh] object-contain rounded" />
               ) : preview.mimeType === 'application/pdf' ? (
-                <iframe src={preview.url} title={preview.title} className="w-full h-[70vh] rounded border border-slate-200 bg-white" />
+                <iframe src={preview.url} title={preview.title} className="w-full h-[70vh] rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
               ) : preview.text !== undefined ? (
-                <pre className="w-full text-xs bg-white border border-slate-200 rounded p-4 whitespace-pre-wrap font-mono text-slate-800">
+                <pre className="w-full text-[14px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded p-4 whitespace-pre-wrap font-mono text-[var(--text-secondary)]">
                   {preview.text}
                 </pre>
               ) : (
-                <div className="text-center space-y-2 text-sm text-slate-600 p-8">
+                <div className="text-center space-y-2 text-[15px] text-[var(--text-muted)] p-8">
                   <p>Pré-visualização não suportada pelo navegador ({preview.mimeType}).</p>
-                  <p className="text-xs text-slate-500">Baixe o arquivo original para abri-lo no aplicativo apropriado.</p>
+                  <p className="text-[14px] text-[var(--text-muted)]">Baixe o arquivo original para abri-lo no aplicativo apropriado.</p>
                 </div>
               )}
             </div>
