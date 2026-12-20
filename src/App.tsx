@@ -1,5 +1,6 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  BrainCircuit,
   Briefcase,
   Building2,
   ChevronDown,
@@ -18,6 +19,7 @@ import { DocumentCenterView } from './components/DocumentCenterView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
 import { JobDetailView } from './components/JobDetailView';
+import { IntelligenceCenterView } from './components/IntelligenceCenterView';
 import { JobsListView } from './components/JobsListView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { PropertiesView } from './components/PropertiesView';
@@ -62,6 +64,7 @@ type NavKey =
   | 'properties'
   | 'clients'
   | 'jobs'
+  | 'intelligence'
   | 'documents'
   | 'team'
   | 'settings'
@@ -72,6 +75,7 @@ const SIDEBAR_NAV: Array<{ key: Exclude<NavKey, 'field'>; label: string; icon: t
   { key: 'properties', label: 'Imóveis', icon: Building2 },
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
+  { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
@@ -98,6 +102,7 @@ export default function App() {
   const [initialJobPropertyId, setInitialJobPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
+  const [intelligenceOpen, setIntelligenceOpen] = useState(false);
 
   const [clients, setClients] = useState<Client[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
@@ -538,6 +543,16 @@ export default function App() {
                 onOpenPropertyDossier={openPropertyDossier}
                 onRefresh={refreshOrgData}
               />
+            ) : nav === 'intelligence' ? (
+              <IntelligenceCenterView
+                org={activeOrg}
+                role={role}
+                currentUserName={user.displayName || user.email || 'Usuário'}
+                properties={properties}
+                jobs={jobs}
+                initialPropertyId={selectedProperty?.id || selectedJob?.propertyId || null}
+                onOpenPropertyDossier={openPropertyDossier}
+              />
             ) : nav === 'field' ? (
               <FieldMobileMode
                 orgId={activeOrg.id}
@@ -568,6 +583,49 @@ export default function App() {
             )}
           </main>
         </div>
+
+        {/* Atalho global: abre diretamente o chat do Chief of Staff sem perder a tela/contexto atual. */}
+        {!intelligenceOpen && (
+          <button
+            type="button"
+            onClick={() => setIntelligenceOpen(true)}
+            aria-label="Abrir chat da inteligência"
+            title="Conversar com a inteligência"
+            className="fixed z-50 bottom-20 right-4 lg:bottom-6 lg:right-6 inline-flex items-center gap-2 rounded-full bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-xl shadow-blue-950/25 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300"
+          >
+            <BrainCircuit className="h-5 w-5" />
+            <span className="hidden sm:inline">Inteligência</span>
+          </button>
+        )}
+
+        {intelligenceOpen && (
+          <div className="fixed inset-0 z-[60] bg-slate-950/45 lg:p-4" role="dialog" aria-modal="true" aria-label="Chat da Central de Inteligência">
+            <section className="ml-auto flex h-full w-full flex-col overflow-hidden bg-slate-50 shadow-2xl lg:max-w-4xl lg:rounded-2xl lg:border lg:border-slate-200">
+              <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <BrainCircuit className="h-5 w-5 text-blue-700" />
+                  Chief of Staff
+                  <span className="hidden sm:inline text-xs font-normal text-slate-500">· Assistente da organização</span>
+                </div>
+                <button type="button" onClick={() => setIntelligenceOpen(false)} aria-label="Fechar chat da inteligência" className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                  Fechar
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                <IntelligenceCenterView
+                  org={activeOrg}
+                  role={role}
+                  currentUserName={user.displayName || user.email || 'Usuário'}
+                  properties={properties}
+                  jobs={jobs}
+                  initialPropertyId={selectedProperty?.id || selectedJob?.propertyId || null}
+                  onOpenPropertyDossier={openPropertyDossier}
+                  compact
+                />
+              </div>
+            </section>
+          </div>
+        )}
 
         {/* Mobile Bottom Tab Bar (5 primary destinations) */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5">
