@@ -1,4 +1,4 @@
-import { Download, Smartphone, WifiOff } from 'lucide-react';
+import { Download, Smartphone, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -115,17 +115,18 @@ export function PWAInstallButton() {
   return null;
 }
 
-export function OfflineBanner({ pendingCount }: { pendingCount: number }) {
+export function OfflineBanner({ pendingCount, conflictCount = 0 }: { pendingCount: number; conflictCount?: number }) {
   const isOnline = useOnlineStatus();
   if (isOnline && pendingCount === 0) return null;
 
   return (
     <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 flex items-center justify-between gap-3">
       <span className="inline-flex items-center gap-2 font-medium">
-        <WifiOff className="h-3.5 w-3.5 shrink-0" />
+        {isOnline ? <Wifi className="h-3.5 w-3.5 shrink-0" /> : <WifiOff className="h-3.5 w-3.5 shrink-0" />}
         {!isOnline
-          ? 'Modo offline ativo — alterações em campo ficam salvas localmente para sincronização.'
-          : `${pendingCount} registro(s) offline aguardando sincronização.`}
+          ? 'Sem conexão. As alterações compatíveis ficam salvas neste dispositivo.'
+          : `${pendingCount} alteração(ões) aguardando sincronização automática.`}
+        {conflictCount > 0 && <span className="font-semibold">· {conflictCount} conflito(s) preservado(s) para revisão</span>}
       </span>
     </div>
   );
