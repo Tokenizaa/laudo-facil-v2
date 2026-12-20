@@ -1,6 +1,6 @@
-import { normalizeText } from '../engine/marketResearchEngine';
+import { normalizeText } from '../engine/marketResearchEngine.ts';
 import type { GeocodeResult } from '../types/domain';
-import { validateSafeOutboundHttpsUrl } from './marketResearch';
+import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
 const TIMEOUT_MS = 8_000;
 const USER_AGENT = 'BaseTecnica/1.0 (plataforma-avaliacao-imobiliaria; contato: suporte)';
