@@ -75,7 +75,6 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   { key: 'properties', label: 'Imóveis', icon: Building2 },
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
-  { key: 'field', label: 'Modo de campo', icon: Smartphone },
   { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
@@ -85,7 +84,6 @@ const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDa
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
   { key: 'properties', shortLabel: 'Imóveis', icon: Building2 },
   { key: 'clients', shortLabel: 'Clientes', icon: Users },
-  { key: 'field', shortLabel: 'Campo', icon: Smartphone },
   { key: 'jobs', shortLabel: 'Trabalhos', icon: Briefcase },
 ];
 
@@ -445,6 +443,7 @@ export default function App() {
                 onOpenPropertyDossier={openPropertyDossier}
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
+                onOpenFieldCapture={() => navigateTo('field')}
               />
             ) : selectedProperty && nav === 'documents' ? (
               <DocumentCenterView
@@ -560,6 +559,7 @@ export default function App() {
                 jobs={jobs}
                 properties={properties}
                 queue={offlineQueue}
+                initialJobId={selectedJob?.id}
                 onRefreshQueue={refreshQueue}
                 onRefreshJobs={refreshOrgData}
               />
@@ -579,7 +579,6 @@ export default function App() {
                 role={role}
                 templates={templates}
                 onRefresh={refreshOrgData}
-                onOpenFieldMode={() => navigateTo('field')}
               />
             )}
           </main>
