@@ -122,9 +122,9 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.meanSe!).toBeCloseTo(expectedMeanSe, 4);
     expect(res.predictionSe!).toBeCloseTo(expectedPredSe, 4);
     expect(res.predictionSe!).toBeGreaterThan(res.meanSe!);
-    // interval80 for individual property valuation must match predictionInterval80
-    expect(res.interval80.min).toBeCloseTo(res.predictionInterval80!.min, 4);
-    expect(res.interval80.max).toBeCloseTo(res.predictionInterval80!.max, 4);
+    // Precision classification uses the confidence interval around the central estimate.
+    expect(res.interval80.min).toBeCloseTo(res.confidenceInterval80!.min, 4);
+    expect(res.interval80.max).toBeCloseTo(res.confidenceInterval80!.max, 4);
     expect(res.predictionInterval80!.amplitudePct).toBeGreaterThan(res.confidenceInterval80!.amplitudePct);
     expect(res.extrapolatedVariables).toEqual([]);
   });
