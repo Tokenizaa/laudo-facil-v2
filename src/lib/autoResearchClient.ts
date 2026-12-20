@@ -100,8 +100,7 @@ export function buildInitialResearchCriteria(
 }
 
 /**
- * Dispara a pesquisa automática em segundo plano (202 Accepted), registra o estado
- * inicial no Firestore e retorna imediatamente sem bloquear a navegação do usuário.
+ * Executa a pesquisa no backend e persiste a execução e os candidatos retornados no Firestore.
  */
 export async function triggerPropertyAutoResearch(params: {
   orgId: string;
@@ -178,7 +177,7 @@ export async function triggerPropertyAutoResearch(params: {
         criteria,
         counts: body.result?.counts ?? emptyCounts(),
         coverageNote:
-          body.result?.coverageNote ?? 'Consulta às fontes públicas gratuitas iniciada em segundo plano.',
+          body.result?.coverageNote ?? 'Pesquisa de mercado concluída no backend.',
         errorMessage: body.errorMessage,
         attemptNumber: 1,
       },
@@ -195,7 +194,7 @@ export async function triggerPropertyAutoResearch(params: {
     marketResearchFingerprint: fingerprint,
     marketResearchError: body.errorMessage ?? '',
     marketResearchCoverageNote:
-      body.result?.coverageNote ?? 'Consulta às fontes públicas gratuitas em andamento.',
+      body.result?.coverageNote ?? 'Pesquisa de mercado processada no backend.',
   });
 
   if (body.result && body.status !== 'pesquisando') {
