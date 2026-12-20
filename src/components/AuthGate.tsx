@@ -27,8 +27,20 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
     try {
       await signInWithGoogle();
     } catch (err) {
-      console.error(err);
-      setError('Não foi possível concluir a autenticação com Google. Tente novamente.');
+      const authError = err as { code?: string; message?: string };
+      const code = typeof authError?.code === 'string' ? authError.code : 'auth/unknown';
+      const detail = typeof authError?.message === 'string' ? authError.message : 'Erro sem mensagem retornada pelo Firebase.';
+      console.error('[Google Authentication] Falha no signInWithPopup:', { code, message: detail, origin: window.location.origin });
+      const friendlyErrors: Record<string, string> = {
+        'auth/operation-not-allowed': 'O provedor Google não está habilitado no Firebase Authentication.',
+        'auth/unauthorized-domain': 'O domínio atual não está autorizado no Firebase Authentication.',
+        'auth/popup-blocked': 'O navegador bloqueou a janela de autenticação. Permita pop-ups para este site.',
+        'auth/popup-closed-by-user': 'A janela de autenticação foi fechada antes da conclusão.',
+        'auth/cancelled-popup-request': 'Outra janela de autenticação foi iniciada. Tente novamente.',
+        'auth/network-request-failed': 'Falha de rede ao comunicar com o Google/Firebase.',
+        'auth/invalid-oauth-client-id': 'O Client ID OAuth configurado é inválido.',
+      };
+      setError((friendlyErrors[code] || 'Falha na autenticação Google.') + ' (' + code + ') ' + detail);
     } finally {
       setSigningIn(false);
     }
