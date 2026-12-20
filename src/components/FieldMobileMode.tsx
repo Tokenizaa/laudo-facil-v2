@@ -18,6 +18,7 @@ interface FieldMobileModeProps {
   jobs: TechnicalJob[];
   properties: Property[];
   queue: OfflineQueueItem[];
+  initialJobId?: string;
   onRefreshQueue: () => Promise<void>;
   onRefreshJobs: () => Promise<void>;
 }
@@ -27,11 +28,12 @@ export function FieldMobileMode({
   jobs,
   properties,
   queue,
+  initialJobId,
   onRefreshQueue,
   onRefreshJobs,
 }: FieldMobileModeProps) {
   const isOnline = useOnlineStatus();
-  const [selectedJobId, setSelectedJobId] = useState(jobs[0]?.id ?? '');
+  const [selectedJobId, setSelectedJobId] = useState(initialJobId || jobs[0]?.id || '');
   const [room, setRoom] = useState('');
   const [note, setNote] = useState('');
   const [measurement, setMeasurement] = useState('');
