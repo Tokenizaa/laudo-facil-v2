@@ -160,6 +160,7 @@ interface IntelligenceCenterViewProps {
   jobs: TechnicalJob[];
   initialPropertyId?: string | null;
   onOpenPropertyDossier?: (property: Property) => void;
+  compact?: boolean;
 }
 
 export function IntelligenceCenterView({
@@ -170,6 +171,7 @@ export function IntelligenceCenterView({
   jobs,
   initialPropertyId,
   onOpenPropertyDossier,
+  compact = false,
 }: IntelligenceCenterViewProps) {
   const canWrite = role === 'admin' || role === 'revisor' || role === 'profissional' || role === 'avaliador' || role === 'perito';
   const canApproveOrHire = role === 'admin' || role === 'revisor';
@@ -597,20 +599,15 @@ export function IntelligenceCenterView({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-slate-200 pb-4">
+      {/* Cabeçalho compacto: a navegação estrutural permanece na sidebar global. */}
+      <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${compact ? 'pb-2' : 'border-b border-slate-200 pb-4'}`}>
         <div>
-          <div className="flex items-center gap-2">
+          {!compact && <div className="flex items-center gap-2">
             <BrainCircuit className="h-5 w-5 text-blue-700" />
             <h1 className="text-xl font-semibold text-slate-900">Central de Inteligência</h1>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-              Sistema Multiagente
-            </span>
-          </div>
-          <p className="text-xs text-slate-600 mt-1">
-            Direção técnica, Chief of Staff, Orquestrador Global e 7 departamentos integrados aos motores reais do Laudo Fácil V2.
-          </p>
-        </div>
+            <span className="text-xs font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Multiagente</span>
+          </div>}
+          {compact && <p className="text-sm font-semibold text-slate-900">Conversa com o Chief of Staff</p>}
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5">
@@ -694,40 +691,21 @@ export function IntelligenceCenterView({
         </div>
       )}
 
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
-        {([
-          { key: 'chief', label: 'Chief of Staff', icon: MessageSquare, badge: 0 },
-          { key: 'org', label: 'Organização & Talentos', icon: Network, badge: effectiveAgents.filter((a) => a.status === 'hired').length },
-          { key: 'activity', label: 'Atividade & Tarefas', icon: Activity, badge: activeTasksCounts.total },
-          { key: 'approvals', label: 'Aprovações', icon: ShieldAlert, badge: pendingApprovals.length },
-          { key: 'history', label: 'Histórico & Memória', icon: History, badge: memories.length },
-        ] as const).map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
-                active
-                  ? 'border-blue-700 text-blue-800 bg-blue-50/40'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
-              {t.badge > 0 && (
-                <span className={`px-1.5 py-0.2 rounded text-[10px] ${
-                  t.key === 'approvals' ? 'bg-amber-200 text-amber-900 font-semibold' : 'bg-slate-200 text-slate-700'
-                }`}>
-                  {t.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Ferramentas administrativas em seletor secundário; sem uma segunda navbar. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-xs font-medium text-slate-600" htmlFor="intelligence-section">Área da inteligência</label>
+        <select
+          id="intelligence-section"
+          value={tab}
+          onChange={(e) => setTab(e.target.value as HubTab)}
+          className="min-h-10 max-w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+        >
+          <option value="chief">Conversa com Chief of Staff</option>
+          <option value="org">Organização e agentes ({effectiveAgents.filter((a) => a.status === 'hired').length})</option>
+          <option value="activity">Tarefas e atividade ({activeTasksCounts.total})</option>
+          <option value="approvals">Aprovações ({pendingApprovals.length} pendentes)</option>
+          <option value="history">Histórico e memória</option>
+        </select>
       </div>
 
       {/* TAB 1: CHIEF OF STAFF */}
