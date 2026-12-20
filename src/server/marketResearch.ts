@@ -19,6 +19,18 @@ import { findIbgeMunicipality } from './geocodeService';
 const DEFAULT_TIMEOUT_MS = 9_000;
 const USER_AGENT = 'BaseTecnica/1.0 (pesquisa-publica-gratuita)';
 
+/** Catálogo nacional genérico para descoberta de conjuntos públicos. */
+const PUBLIC_CKAN_CATALOGS = [
+  {
+    providerId: 'dados_gov_br_ckan',
+    name: 'Portal Brasileiro de Dados Abertos',
+    host: 'dados.gov.br',
+    portalBase: 'https://dados.gov.br/dataset',
+    packageSearchUrl: 'https://dados.gov.br/api/3/action/package_search',
+    scope: 'nacional',
+  },
+] as const;
+
 /**
  * Bloqueia SSRF: exige HTTPS, rejeita IPs privados/loopback/metadata
  * e verifica allowlist de hosts quando informada.
