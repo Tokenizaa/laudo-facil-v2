@@ -273,8 +273,8 @@ describe('marketResearch server provider orchestration (free national open data)
     expect(statuses.every((s) => s.configured)).toBe(true);
 
     // A lista de fontes não muda conforme a cidade: não existe whitelist municipal.
-    expect(listMarketProviderStatuses('Porto Alegre', 'RS')).toEqual(statuses);
-    expect(listMarketProviderStatuses('Recife', 'PE')).toEqual(statuses);
+    expect(listMarketProviderStatuses('Município Alfa', 'AA')).toEqual(statuses);
+    expect(listMarketProviderStatuses('Município Beta', 'BB')).toEqual(statuses);
     expect(listMarketProviderStatuses('Município sem adaptador', 'XX')).toEqual(statuses);
   });
 
