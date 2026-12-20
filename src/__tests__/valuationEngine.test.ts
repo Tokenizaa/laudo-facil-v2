@@ -49,8 +49,10 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(classifyPrecision(25)).toContain('Grau III');
     expect(classifyPrecision(30)).toContain('Grau III');
     expect(classifyPrecision(30.1)).toContain('Grau II');
-    expect(classifyPrecision(50)).toContain('Grau II');
-    expect(classifyPrecision(50.1)).toContain('Grau I');
+    expect(classifyPrecision(40)).toContain('Grau II');
+    expect(classifyPrecision(40.1)).toContain('Grau I');
+    expect(classifyPrecision(50)).toContain('Grau I');
+    expect(classifyPrecision(50.1)).toContain('Sem grau de precisão');
     expect(classifyPrecision(28)).toContain('validar requisitos');
   });
 
