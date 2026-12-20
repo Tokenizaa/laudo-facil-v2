@@ -137,14 +137,27 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     const realSample: MarketSample = {
       id: 'r1',
       code: 'AM-01',
-      source: 'ITBI Porto Alegre',
+      source: 'Registro público de transação',
       totalPrice: 500000,
       area: 100,
       createdBy: 'u1',
     };
-    const ready = validateReportReadinessForEmission({
+    const duplicated = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100 },
       samples: [realSample, { ...realSample, id: 'r2' }, { ...realSample, id: 'r3' }],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(duplicated.ready).toBe(false);
+    expect(duplicated.blockers.some((b) => b.includes('independentes'))).toBe(true);
+
+    const ready = validateReportReadinessForEmission({
+      property: { ...baseProperty, privateArea: 100 },
+      samples: [
+        { ...realSample, id: 'r1', externalId: 'tx-1', providerId: 'fonte-a' },
+        { ...realSample, id: 'r2', externalId: 'tx-2', providerId: 'fonte-a', totalPrice: 510000 },
+        { ...realSample, id: 'r3', externalId: 'tx-3', providerId: 'fonte-a', totalPrice: 520000 },
+      ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
     });
