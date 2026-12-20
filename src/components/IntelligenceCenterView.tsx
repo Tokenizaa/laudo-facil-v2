@@ -325,6 +325,11 @@ export function IntelligenceCenterView({
     });
   }, [effectiveAgents, deptFilter, statusFilter, talentQuery]);
 
+  const conversationMessages = useMemo(
+    () => messages.filter((message) => (message.propertyId || '') === (activeProperty?.id || '')),
+    [messages, activeProperty?.id],
+  );
+
   const filteredMemories = useMemo(() => {
     if (memoryLayerFilter === 'all') return memories;
     return memories.filter((m) => m.layer === memoryLayerFilter);
@@ -711,8 +716,8 @@ export function IntelligenceCenterView({
 
       {/* TAB 1: CHIEF OF STAFF */}
       {tab === 'chief' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden min-h-[440px]">
+        <div className={`grid grid-cols-1 ${compact ? '' : 'lg:grid-cols-3'} gap-4`}>
+          <div className={`${compact ? '' : 'lg:col-span-2'} flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden min-h-[440px]`}>
             <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div className="text-xs font-semibold text-slate-800">
                 Canal Executivo — Chief of Staff
@@ -723,7 +728,7 @@ export function IntelligenceCenterView({
             </div>
 
             <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[420px]">
-              {messages.length === 0 ? (
+              {conversationMessages.length === 0 ? (
                 <div className="text-xs text-slate-500 py-8 text-center space-y-2">
                   <BrainCircuit className="h-7 w-7 mx-auto text-slate-300" />
                   <p>Envie uma instrução ao Chief of Staff ou acione um fluxo rápido ao lado.</p>
@@ -732,7 +737,7 @@ export function IntelligenceCenterView({
                   </p>
                 </div>
               ) : (
-                messages.map((m) => (
+                conversationMessages.map((m) => (
                   <div
                     key={m.messageId}
                     className={`flex ${m.fromType === 'human' ? 'justify-end' : 'justify-start'}`}
@@ -806,7 +811,7 @@ export function IntelligenceCenterView({
           </div>
 
           {/* Quick Workflow Triggers */}
-          <div className="space-y-3">
+          <div className={`space-y-3 ${compact ? 'hidden' : ''}`}>
             <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
               <div className="text-xs font-semibold text-slate-800">Fluxos rápidos</div>
               <p className="text-[11px] text-slate-500">
