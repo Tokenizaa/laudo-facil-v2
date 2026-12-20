@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, CheckSquare, RefreshCw, Save } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, CheckSquare, RefreshCw, Save } from 'lucide-react';
 import { useState } from 'react';
 import { listFindings, listInspections, listPhotos, saveFinding, saveInspection, savePhoto } from '../lib/dataService';
 import {
@@ -19,6 +19,7 @@ interface FieldMobileModeProps {
   properties: Property[];
   queue: OfflineQueueItem[];
   initialJobId?: string;
+  onBack?: () => void;
   onRefreshQueue: () => Promise<void>;
   onRefreshJobs: () => Promise<void>;
 }
@@ -29,6 +30,7 @@ export function FieldMobileMode({
   properties,
   queue,
   initialJobId,
+  onBack,
   onRefreshQueue,
   onRefreshJobs,
 }: FieldMobileModeProps) {
@@ -326,9 +328,10 @@ export function FieldMobileMode({
     <div className="space-y-5 max-w-2xl mx-auto">
       <div className="border-b border-slate-200 pb-4 flex items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-900">Modo campo mobile</h1>
+          {onBack && <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5" />Voltar ao trabalho</button>}
+          <h1 className="font-display text-2xl font-semibold text-slate-900">Captura de campo</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Captura rápida com alvos de toque amplos, câmera direta e fila offline segura.
+            Registre fotos, medições e constatações no local. Sem conexão, os dados ficam na fila segura e sincronizam quando a rede voltar.
           </p>
         </div>
         <button
