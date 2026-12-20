@@ -282,6 +282,7 @@ describe('marketResearch server provider orchestration (free national open data)
     expect(statuses.every((s) => s.requiresContract === false)).toBe(true);
     expect(statuses.find((s) => s.providerId === 'ibge_localidades')?.configured).toBe(true);
     expect(statuses.find((s) => s.providerId === 'dados_gov_br_ckan')?.configured).toBe(true);
+    expect(statuses.find((s) => s.providerId === 'itbi_recife_ckan')?.configured).toBe(true);
     expect(statuses.find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(false);
     expect(listMarketProviderStatuses('Porto Alegre', 'RS').find((s) => s.providerId === 'itbi_poa_ckan')?.availableForCity).toBe(true);
   });
@@ -355,8 +356,8 @@ describe('marketResearch server provider orchestration (free national open data)
         padrao_acabamento: 'Alto',
         tipo_imovel: 'Apartamento',
         data_transacao: '2026-09-15T00:00:00',
-        latitude: '-8.125',
-        longitude: '-34.896',
+        latitude: '-8,125',
+        longitude: '-34,896',
       },
       criteria,
     );
