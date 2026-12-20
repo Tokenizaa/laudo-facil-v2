@@ -490,6 +490,9 @@ export function validateReportReadinessForEmission(params: {
   valuationMethod?: string;
 }): { ready: boolean; blockers: string[] } {
   const blockers: string[] = [];
+  if (!params.valuationMethod) {
+    blockers.push('Método de avaliação não definido no trabalho técnico.');
+  }
   if (!params.property) {
     blockers.push('Imóvel não vinculado ao trabalho técnico.');
   } else {
@@ -506,7 +509,11 @@ export function validateReportReadinessForEmission(params: {
       blockers.push('Área de referência do imóvel não informada.');
     }
   }
-  const activeSamples = params.samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const pricedSamples = params.samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const activeSamples = pricedSamples.filter((s) => Boolean(s.source?.trim()));
+  if (activeSamples.length !== pricedSamples.length) {
+    blockers.push('Existem amostras sem identificação de origem verificável.');
+  }
   const uniqueSampleKeys = new Set(
     activeSamples.map((sample) => {
       const listingUrl = sample.listingUrl?.trim().toLowerCase().replace(/[?#].*$/, '').replace(/\/$/, '');
