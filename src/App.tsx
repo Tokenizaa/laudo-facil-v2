@@ -70,11 +70,12 @@ type NavKey =
   | 'settings'
   | 'field';
 
-const SIDEBAR_NAV: Array<{ key: Exclude<NavKey, 'field'>; label: string; icon: typeof LayoutDashboard }> = [
+const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'properties', label: 'Imóveis', icon: Building2 },
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
+  { key: 'field', label: 'Modo de campo', icon: Smartphone },
   { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
