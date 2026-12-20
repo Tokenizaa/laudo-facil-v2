@@ -458,7 +458,6 @@ export interface MarketProviderStatus {
   dataNature: ReferenceDataNature;
   transactionType: 'oferta' | 'transacao' | 'misto';
   configured: boolean;
-  availableForCity?: boolean;
   coverageNote: string;
   requiresContract: boolean;
   envVarsRequired: string[];
@@ -471,7 +470,7 @@ export interface MarketProviderExecutionResult {
   name: string;
   kind: 'dados_abertos_publicos' | 'catalogo_descoberta' | 'estatistica_oficial' | 'comercial_api';
   dataNature?: ReferenceDataNature;
-  status: 'sucesso' | 'vazio' | 'nao_configurado' | 'nao_suportado_municipio' | 'erro';
+  status: 'sucesso' | 'vazio' | 'nao_configurado' | 'erro';
   returnedCount: number;
   message?: string;
   elapsedMs?: number;
