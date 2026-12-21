@@ -1,46 +1,37 @@
 import {
   Activity,
-  AlertTriangle,
-  Bot,
-  BrainCircuit,
   Building2,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   History,
-  Lock,
   MessageSquare,
-  Network,
   Play,
   RefreshCw,
   RotateCcw,
   Search,
-  Send,
-  ShieldAlert,
   ShieldCheck,
   UserCheck,
   UserMinus,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AGENT_TALENT_CATALOG,
-  HUMAN_AUTHORITY_ID,
   PERMANENT_DEPARTMENTS,
   evaluateTalentFit,
   getAgentDefinition,
 } from '../agents/catalog';
+import { getAgentIdentity } from '../agents/identities';
+import { getAgentPortrait } from '../agents/portraits';
 import {
   bootstrapAgentOrganization,
   cancelAgentTask,
   createAgentProjectWithPlan,
   disableTalentAgent,
-  fetchAgentCatalogStatus,
   hireTalentAgent,
-  postAgentMessage,
   recoverExpiredAgentLeases,
-  requestAgentChat,
   requestAgentPlan,
   resolveAgentApproval,
   retryAgentTask,
@@ -48,13 +39,11 @@ import {
   subscribeAgentApprovals,
   subscribeAgentDepartments,
   subscribeAgentMemories,
-  subscribeAgentMessages,
   subscribeAgentProjects,
   subscribeAgentTaskEvents,
   subscribeAgentTasks,
   subscribeAgents,
   type AgentPropertyContextPayload,
-  type AgentProviderStatus,
 } from '../lib/agentService';
 import {
   listCalculations,
@@ -67,6 +56,10 @@ import {
   listSamples,
 } from '../lib/dataService';
 import {
+  PROJECT_STATUS_FRIENDLY_LABELS,
+  toUserFriendlyError,
+} from '../lib/userMessages';
+import {
   AGENT_MEMORY_LAYER_LABELS,
   AGENT_STATUS_LABELS,
   AGENT_TASK_STATUS_LABELS,
@@ -77,7 +70,6 @@ import {
   type AgentDepartmentRecord,
   type AgentMemoryEntry,
   type AgentMemoryLayer,
-  type AgentMessage,
   type AgentProject,
   type AgentRecord,
   type AgentStatus,
@@ -85,56 +77,21 @@ import {
   type AgentTaskRecord,
 } from '../types/agents';
 import type { MemberRole, Organization, Property, TechnicalJob } from '../types/domain';
+import { AgentAvatar } from './intelligence/AgentAvatar';
+import { ChatWorkspace } from './intelligence/ChatWorkspace';
 
-type HubTab = 'chief' | 'org' | 'activity' | 'approvals' | 'history';
-
-const QUICK_COMMANDS: ReadonlyArray<{
-  label: string;
-  workflowType: AgentProject['workflowType'];
-  prompt: string;
-}> = [
-  {
-    label: 'Avaliação completa',
-    workflowType: 'full_valuation',
-    prompt: 'Realize uma avaliação completa deste imóvel.',
-  },
-  {
-    label: 'Pesquisar comparáveis',
-    workflowType: 'market_research',
-    prompt: 'Pesquise imóveis comparáveis e classifique a natureza dos preços coletados.',
-  },
-  {
-    label: 'Revisar cálculos',
-    workflowType: 'calculation_review',
-    prompt: 'Revise os cálculos de avaliação, estatísticas e premissas pelo motor oficial.',
-  },
-  {
-    label: 'Verificar documentação',
-    workflowType: 'document_check',
-    prompt: 'Verifique a documentação do dossiê e aponte pendências e inconsistências.',
-  },
-  {
-    label: 'Auditar laudo',
-    workflowType: 'report_audit',
-    prompt: 'Execute auditoria independente das fontes, cálculos e consistência técnica do laudo.',
-  },
-  {
-    label: 'Explicar pendências',
-    workflowType: 'pending_explanation',
-    prompt: 'Explique por que o imóvel ainda possui pendências ou bloqueios para emissão.',
-  },
-];
+type HubTab = 'chat' | 'team' | 'activity' | 'approvals' | 'history';
 
 const TASK_STATUS_STYLE: Record<AgentTaskRecord['status'], string> = {
-  queued: 'bg-slate-100 text-slate-700 border-slate-200',
-  assigned: 'bg-sky-50 text-sky-700 border-sky-200',
-  running: 'bg-blue-50 text-blue-700 border-blue-200',
-  waiting_dependency: 'bg-slate-50 text-slate-500 border-slate-200',
-  waiting_approval: 'bg-amber-50 text-amber-800 border-amber-200',
-  completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  failed: 'bg-rose-50 text-rose-700 border-rose-200',
-  cancelled: 'bg-slate-100 text-slate-500 border-slate-200',
-  retrying: 'bg-amber-50 text-amber-700 border-amber-200',
+  queued: 'bg-surface-subtle text-ink-secondary border-line',
+  assigned: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]',
+  running: 'bg-brand-soft text-brand-ink border-line-strong',
+  waiting_dependency: 'bg-surface-subtle text-ink-muted border-line',
+  waiting_approval: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]',
+  completed: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]',
+  failed: 'bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border-[var(--status-error-border)]',
+  cancelled: 'bg-surface-subtle text-ink-muted border-line',
+  retrying: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]',
 };
 
 function formatDateTime(ts: unknown): string {
@@ -142,12 +99,22 @@ function formatDateTime(ts: unknown): string {
   if (typeof ts === 'string') {
     const parsed = Date.parse(ts);
     return Number.isFinite(parsed)
-      ? new Date(parsed).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      ? new Date(parsed).toLocaleString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
       : ts;
   }
   const secs = (ts as { seconds?: number })?.seconds;
   if (typeof secs === 'number') {
-    return new Date(secs * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return new Date(secs * 1000).toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
   return '—';
 }
@@ -173,10 +140,15 @@ export function IntelligenceCenterView({
   onOpenPropertyDossier,
   compact = false,
 }: IntelligenceCenterViewProps) {
-  const canWrite = role === 'admin' || role === 'revisor' || role === 'profissional' || role === 'avaliador' || role === 'perito';
+  const canWrite =
+    role === 'admin' ||
+    role === 'revisor' ||
+    role === 'profissional' ||
+    role === 'avaliador' ||
+    role === 'perito';
   const canApproveOrHire = role === 'admin' || role === 'revisor';
 
-  const [tab, setTab] = useState<HubTab>('chief');
+  const [tab, setTab] = useState<HubTab>('chat');
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>(initialPropertyId || '');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
@@ -187,18 +159,11 @@ export function IntelligenceCenterView({
   const [events, setEvents] = useState<AgentTaskEvent[]>([]);
   const [approvals, setApprovals] = useState<AgentApproval[]>([]);
   const [memories, setMemories] = useState<AgentMemoryEntry[]>([]);
-  const [messages, setMessages] = useState<AgentMessage[]>([]);
 
-  const [providerStatus, setProviderStatus] = useState<AgentProviderStatus | null>(null);
-  const [bootstrapping, setBootstrapping] = useState(false);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'warn' | 'err'; text: string } | null>(null);
 
-  // Chat state
-  const [promptInput, setPromptInput] = useState('');
-  const [suggestedWorkflow, setSuggestedWorkflow] = useState<AgentProject['workflowType'] | null>(null);
-
-  // Org & Talent Bank filters
+  // Team filters
   const [talentQuery, setTalentQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState<AgentDepartmentId | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<AgentStatus | 'all'>('all');
@@ -207,7 +172,7 @@ export function IntelligenceCenterView({
   // Approval notes
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
 
-  // Memory layer filter
+  // History filter
   const [memoryLayerFilter, setMemoryLayerFilter] = useState<AgentMemoryLayer | 'all'>('all');
 
   useEffect(() => {
@@ -216,35 +181,13 @@ export function IntelligenceCenterView({
     }
   }, [initialPropertyId]);
 
-  // Bootstrap departments + initial agents idempotently
   useEffect(() => {
-    let active = true;
-    const init = async () => {
-      try {
-        setBootstrapping(true);
-        if (canWrite) {
-          await bootstrapAgentOrganization(org.id);
-        }
-        const cat = await fetchAgentCatalogStatus(org.id);
-        if (active) setProviderStatus(cat.provider);
-      } catch (err) {
-        if (active) {
-          setBanner({
-            type: 'warn',
-            text: err instanceof Error ? err.message : 'Não foi possível consultar o status do provedor NVIDIA NIM.',
-          });
-        }
-      } finally {
-        if (active) setBootstrapping(false);
-      }
-    };
-    void init();
-    return () => {
-      active = false;
-    };
+    if (!canWrite) return;
+    void bootstrapAgentOrganization(org.id).catch((err) => {
+      console.error('Erro ao inicializar equipe:', err);
+    });
   }, [org.id, canWrite]);
 
-  // Real-time bounded Firestore subscriptions
   useEffect(() => {
     const unsubs = [
       subscribeAgentDepartments(org.id, setDepartments),
@@ -256,7 +199,6 @@ export function IntelligenceCenterView({
       subscribeAgentTaskEvents(org.id, setEvents),
       subscribeAgentApprovals(org.id, setApprovals),
       subscribeAgentMemories(org.id, setMemories),
-      subscribeAgentMessages(org.id, setMessages),
     ];
     return () => unsubs.forEach((u) => u());
   }, [org.id]);
@@ -280,38 +222,46 @@ export function IntelligenceCenterView({
     [approvals],
   );
 
-  const agentsById = useMemo(
-    () => new Map(agents.map((a) => [a.id, a])),
-    [agents],
-  );
-
   const effectiveDepartments = departments.length > 0
     ? departments
     : PERMANENT_DEPARTMENTS.map((d) => ({ ...d }));
 
   const effectiveAgents = useMemo<AgentRecord[]>(() => {
-    if (agents.length > 0) return agents;
-    return AGENT_TALENT_CATALOG.map((def) => ({
-      id: def.id,
-      name: def.name,
-      roleTitle: def.roleTitle,
-      departmentId: def.departmentId,
-      reportsTo: def.reportsTo,
-      mission: def.mission,
-      specialties: def.specialties,
-      instructions: def.instructions,
-      authorizedTools: def.authorizedTools,
-      accessLevel: def.accessLevel,
-      successCriteria: def.successCriteria,
-      limitations: def.limitations,
-      version: def.version,
-      status: def.defaultStatus,
-      isCore: def.isCore,
-      canDelegateTo: def.canDelegateTo,
-      canAudit: def.canAudit,
-      tasksCompleted: 0,
-      tasksFailed: 0,
-    }));
+    const source = agents.length > 0
+      ? agents
+      : AGENT_TALENT_CATALOG.map((def) => ({
+          id: def.id,
+          name: def.name,
+          roleTitle: def.roleTitle,
+          departmentId: def.departmentId,
+          reportsTo: def.reportsTo,
+          mission: def.mission,
+          specialties: def.specialties,
+          instructions: def.instructions,
+          authorizedTools: def.authorizedTools,
+          accessLevel: def.accessLevel,
+          successCriteria: def.successCriteria,
+          limitations: def.limitations,
+          version: def.version,
+          status: def.defaultStatus,
+          isCore: def.isCore,
+          canDelegateTo: def.canDelegateTo,
+          canAudit: def.canAudit,
+          tasksCompleted: 0,
+          tasksFailed: 0,
+        }));
+
+    // Always enrich with human identities and local portraits
+    return source.map((ag) => {
+      const identity = getAgentIdentity(ag.id);
+      return {
+        ...ag,
+        name: identity.name,
+        roleTitle: identity.roleTitle,
+        shortBio: identity.shortBio,
+        avatarUrl: getAgentPortrait(ag.id),
+      };
+    });
   }, [agents]);
 
   const filteredAgents = useMemo(() => {
@@ -320,149 +270,85 @@ export function IntelligenceCenterView({
       if (deptFilter !== 'all' && ag.departmentId !== deptFilter) return false;
       if (statusFilter !== 'all' && ag.status !== statusFilter) return false;
       if (!q) return true;
-      const hay = `${ag.name} ${ag.roleTitle} ${ag.mission} ${ag.specialties.join(' ')}`.toLowerCase();
+      const hay = `${ag.name} ${ag.roleTitle} ${ag.shortBio || ''} ${ag.mission} ${ag.specialties.join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
   }, [effectiveAgents, deptFilter, statusFilter, talentQuery]);
-
-  const conversationMessages = useMemo(
-    () => messages.filter((message) => (message.propertyId || '') === (activeProperty?.id || '')),
-    [messages, activeProperty?.id],
-  );
 
   const filteredMemories = useMemo(() => {
     if (memoryLayerFilter === 'all') return memories;
     return memories.filter((m) => m.layer === memoryLayerFilter);
   }, [memories, memoryLayerFilter]);
 
-  const loadPropertyContext = useCallback(async (propertyId?: string): Promise<AgentPropertyContextPayload> => {
-    const prop = propertyId ? properties.find((p) => p.id === propertyId) : activeProperty;
-    if (!prop) return {};
-    const linkedJob = jobs.find((j) => j.propertyId === prop.id);
-    const [docs, evs, cands] = await Promise.all([
-      listPropertyDocuments(org.id, prop.id).catch(() => []),
-      listPropertyEvidence(org.id, prop.id).catch(() => []),
-      listPropertyResearchCandidates(org.id, prop.id).catch(() => []),
-    ]);
-
-    if (!linkedJob) {
-      return { property: prop, documents: docs, evidence: evs, candidates: cands };
-    }
-
-    const [samples, calcs, findings, photos, reports] = await Promise.all([
-      listSamples(org.id, linkedJob.id).catch(() => []),
-      listCalculations(org.id, linkedJob.id).catch(() => []),
-      listFindings(org.id, linkedJob.id).catch(() => []),
-      listPhotos(org.id, linkedJob.id).catch(() => []),
-      listReports(org.id, linkedJob.id).catch(() => []),
-    ]);
-
-    return {
-      property: prop,
-      job: linkedJob,
-      documents: docs,
-      evidence: evs,
-      candidates: cands,
-      samples,
-      calculations: calcs,
-      findings,
-      photos,
-      report: reports[0],
-      hasInspectionRecord: findings.length > 0 || photos.length > 0,
-    };
-  }, [org.id, properties, jobs, activeProperty]);
-
-  const handleSendChat = async () => {
-    const msg = promptInput.trim();
-    if (!msg) return;
-    setBusyMessage('Consultando Chief of Staff...');
-    setBanner(null);
-    try {
-      await postAgentMessage(org.id, {
-        projectId: selectedProjectId || undefined,
-        propertyId: activeProperty?.id,
-        fromType: 'human',
-        fromId: HUMAN_AUTHORITY_ID,
-        toId: 'chief_of_staff',
-        channel: 'chief_of_staff',
-        content: msg,
-      });
-      const res = await requestAgentChat({
-        orgId: org.id,
-        message: msg,
-        propertyTitle: activeProperty ? `${activeProperty.code || ''} ${activeProperty.title}`.trim() : undefined,
-        summaryCounts: {
-          projetosAtivos: projects.filter((p) => p.status === 'running').length,
-          tarefasAguardandoAprovacao: pendingApprovals.length,
-          agentesAtivos: effectiveAgents.filter((a) => a.status === 'hired').length,
-        },
-        recentProjects: projects.slice(0, 5).map((p) => `${p.title} (${p.status})`),
-        pendingApprovals: pendingApprovals.slice(0, 5).map((a) => a.title),
-      });
-      setSuggestedWorkflow(res.suggestedWorkflowType);
-      await postAgentMessage(org.id, {
-        projectId: selectedProjectId || undefined,
-        propertyId: activeProperty?.id,
-        fromType: 'agent',
-        fromId: 'chief_of_staff',
-        toId: HUMAN_AUTHORITY_ID,
-        channel: 'chief_of_staff',
-        content: res.reply,
-        modelVersion: res.modelVersion,
-      });
-      if (res.providerWarning) {
-        setBanner({ type: 'warn', text: res.providerWarning });
+  const loadPropertyContext = useCallback(
+    async (propertyId?: string): Promise<AgentPropertyContextPayload> => {
+      const prop = propertyId ? properties.find((p) => p.id === propertyId) : activeProperty;
+      if (!prop) return {};
+      const linkedJob = jobs.find((j) => j.propertyId === prop.id);
+      const [docs, evs, cands] = await Promise.all([
+        listPropertyDocuments(org.id, prop.id).catch(() => []),
+        listPropertyEvidence(org.id, prop.id).catch(() => []),
+        listPropertyResearchCandidates(org.id, prop.id).catch(() => []),
+      ]);
+      if (!linkedJob) {
+        return { property: prop, documents: docs, evidence: evs, candidates: cands };
       }
-      setPromptInput('');
-    } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Erro ao conversar com o Chief of Staff.' });
-    } finally {
-      setBusyMessage(null);
-    }
-  };
+      const [samples, calcs, findings, photos, reports] = await Promise.all([
+        listSamples(org.id, linkedJob.id).catch(() => []),
+        listCalculations(org.id, linkedJob.id).catch(() => []),
+        listFindings(org.id, linkedJob.id).catch(() => []),
+        listPhotos(org.id, linkedJob.id).catch(() => []),
+        listReports(org.id, linkedJob.id).catch(() => []),
+      ]);
+      return {
+        property: prop,
+        job: linkedJob,
+        documents: docs,
+        evidence: evs,
+        candidates: cands,
+        samples,
+        calculations: calcs,
+        findings,
+        photos,
+        report: reports[0],
+        hasInspectionRecord: findings.length > 0 || photos.length > 0,
+      };
+    },
+    [org.id, properties, jobs, activeProperty],
+  );
 
-  const handleLaunchWorkflow = async (params: {
-    workflowType?: AgentProject['workflowType'];
-    prompt: string;
-    autoRun?: boolean;
-  }) => {
-    if (!canWrite) {
-      setBanner({ type: 'err', text: 'Seu perfil atual possui acesso somente leitura para acionar fluxos multiagente.' });
-      return;
-    }
-    setBusyMessage('Planejando delegação multiagente...');
-    setBanner(null);
-    try {
-      const plan = await requestAgentPlan({
-        orgId: org.id,
-        prompt: params.prompt,
-        workflowType: params.workflowType,
-        propertyId: activeProperty?.id,
-        propertyTitle: activeProperty ? `${activeProperty.code || ''} ${activeProperty.title}`.trim() : undefined,
-      });
-      const linkedJob = activeProperty ? jobs.find((j) => j.propertyId === activeProperty.id) : undefined;
-      const created = await createAgentProjectWithPlan({
-        orgId: org.id,
-        goal: params.prompt,
-        workflowType: plan.workflowType,
-        plannerMode: plan.plannerMode,
-        rationale: plan.rationale,
-        tasks: plan.tasks,
-        propertyId: activeProperty?.id,
-        propertyTitle: activeProperty?.title,
-        jobId: linkedJob?.id,
-        requestedByName: currentUserName,
-      });
-      setSelectedProjectId(created.projectId);
-      setTab('activity');
-      setSuggestedWorkflow(null);
-      setPromptInput('');
+  const handleLaunchFromChat = useCallback(
+    async (prompt: string): Promise<string | null> => {
+      if (!canWrite) {
+        setBanner({ type: 'err', text: 'Seu perfil está em modo de leitura e não pode iniciar novas tarefas.' });
+        return null;
+      }
+      try {
+        const plan = await requestAgentPlan({
+          orgId: org.id,
+          prompt,
+          propertyId: activeProperty?.id,
+          propertyTitle: activeProperty
+            ? `${activeProperty.code || ''} ${activeProperty.title}`.trim()
+            : undefined,
+        });
+        const linkedJob = activeProperty ? jobs.find((j) => j.propertyId === activeProperty.id) : undefined;
+        const created = await createAgentProjectWithPlan({
+          orgId: org.id,
+          goal: prompt,
+          workflowType: plan.workflowType,
+          plannerMode: plan.plannerMode,
+          rationale: plan.rationale,
+          tasks: plan.tasks,
+          propertyId: activeProperty?.id,
+          propertyTitle: activeProperty?.title,
+          jobId: linkedJob?.id,
+          requestedByName: currentUserName,
+        });
+        setSelectedProjectId(created.projectId);
 
-      if (params.autoRun) {
-        setBusyMessage('Executando ondas iniciais (com paralelismo departamental)...');
         const ctx = await loadPropertyContext(activeProperty?.id);
         let rounds = 0;
-        let lastStatus: AgentProject['status'] = 'running';
         while (rounds < 6) {
           const batch = await runProjectNextBatch({
             orgId: org.id,
@@ -470,35 +356,24 @@ export function IntelligenceCenterView({
             propertyContext: ctx,
             onProgress: (m) => setBusyMessage(m),
           });
-          lastStatus = batch.projectStatus;
           if (batch.executed === 0) break;
           rounds++;
         }
-        setBanner({
-          type: lastStatus === 'failed' ? 'warn' : 'ok',
-          text:
-            lastStatus === 'waiting_approval'
-              ? 'Fluxo avançou até portão(ões) de aprovação humana. Acesse a aba "Aprovações" para decidir.'
-              : lastStatus === 'completed'
-                ? 'Fluxo concluído com rastreabilidade persistida no Firestore.'
-                : `Execução processada (${rounds} lote(s)). Estado atual: ${lastStatus}.`,
-        });
-      } else {
-        setBanner({
-          type: 'ok',
-          text: `Projeto criado com ${created.taskIds.length} tarefa(s) persistida(s). Clique em "Executar próximo lote" para rodar.`,
-        });
+        return created.projectId;
+      } catch (err) {
+        console.error('Erro ao distribuir trabalho:', err);
+        setBanner({ type: 'err', text: toUserFriendlyError(err, 'Não foi possível iniciar este trabalho agora.') });
+        return null;
+      } finally {
+        setBusyMessage(null);
       }
-    } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao iniciar fluxo multiagente.' });
-    } finally {
-      setBusyMessage(null);
-    }
-  };
+    },
+    [org.id, canWrite, activeProperty, jobs, currentUserName, loadPropertyContext],
+  );
 
-  const handleRunNextBatch = async (runUntilPause: boolean) => {
+  const handleRunNextBatch = async () => {
     if (!selectedProjectId) return;
-    setBusyMessage('Carregando contexto real do imóvel e executando lote...');
+    setBusyMessage('Avançando etapas pendentes...');
     setBanner(null);
     try {
       const ctx = await loadPropertyContext(activeProject?.propertyId || activeProperty?.id);
@@ -516,35 +391,38 @@ export function IntelligenceCenterView({
         lastStatus = res.projectStatus;
         if (res.executed === 0) break;
         rounds++;
-      } while (runUntilPause && rounds < 6);
+      } while (rounds < 6);
       setBanner({
         type: lastStatus === 'failed' ? 'warn' : 'ok',
         text:
           totalExecuted === 0
             ? lastStatus === 'waiting_approval'
-              ? 'Nenhuma tarefa pronta agora: aguardando aprovação humana na aba "Aprovações".'
-              : 'Nenhuma tarefa elegível para execução imediata neste projeto.'
-            : `${totalExecuted} tarefa(s) executada(s) em ${rounds} lote(s). Estado do projeto: ${lastStatus}.`,
+              ? 'Este trabalho aguarda sua decisão na aba Aprovações.'
+              : 'Nenhuma etapa pronta para avançar agora.'
+            : `${totalExecuted} etapa(s) atualizada(s). Situação atual: ${PROJECT_STATUS_FRIENDLY_LABELS[lastStatus]}.`,
       });
     } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Erro ao executar lote.' });
+      console.error('Erro ao avançar etapas:', err);
+      setBanner({ type: 'err', text: toUserFriendlyError(err, 'Não foi possível avançar as etapas agora.') });
     } finally {
       setBusyMessage(null);
     }
   };
 
-  const handleRecoverLeases = async () => {
-    setBusyMessage('Verificando leases expirados...');
+  const handleRecoverTasks = async () => {
+    setBusyMessage('Verificando etapas interrompidas...');
     try {
       const count = await recoverExpiredAgentLeases(org.id, selectedProjectId || undefined);
       setBanner({
         type: 'ok',
-        text: count > 0
-          ? `${count} tarefa(s) com lease expirado foram recuperadas para retomada.`
-          : 'Nenhum lease expirado encontrado.',
+        text:
+          count > 0
+            ? `${count} etapa(s) interrompida(s) foram liberadas para retomada.`
+            : 'Nenhuma etapa interrompida encontrada.',
       });
     } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao recuperar leases.' });
+      console.error('Erro ao recuperar etapas:', err);
+      setBanner({ type: 'err', text: toUserFriendlyError(err, 'Não foi possível verificar as etapas agora.') });
     } finally {
       setBusyMessage(null);
     }
@@ -552,7 +430,7 @@ export function IntelligenceCenterView({
 
   const handleApprovalDecision = async (approval: AgentApproval, decision: 'approved' | 'rejected') => {
     if (!canApproveOrHire) return;
-    setBusyMessage(decision === 'approved' ? 'Registrando aprovação humana...' : 'Registrando rejeição humana...');
+    setBusyMessage(decision === 'approved' ? 'Registrando aprovação...' : 'Registrando recusa...');
     try {
       await resolveAgentApproval({
         orgId: org.id,
@@ -563,10 +441,14 @@ export function IntelligenceCenterView({
       });
       setBanner({
         type: 'ok',
-        text: `Decisão "${decision === 'approved' ? 'Aprovado' : 'Rejeitado'}" registrada com trilha de auditoria e memória humana.`,
+        text:
+          decision === 'approved'
+            ? 'Aprovação registrada no histórico.'
+            : 'Solicitação marcada como não aprovada.',
       });
     } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao registrar decisão humana.' });
+      console.error('Erro ao registrar decisão:', err);
+      setBanner({ type: 'err', text: toUserFriendlyError(err, 'Não foi possível registrar sua decisão agora.') });
     } finally {
       setBusyMessage(null);
     }
@@ -574,60 +456,98 @@ export function IntelligenceCenterView({
 
   const handleHireOrDisable = async (agent: AgentRecord, action: 'hire' | 'disable') => {
     if (!canApproveOrHire) return;
-    setBusyMessage(action === 'hire' ? `Contratando ${agent.name}...` : `Desativando ${agent.name}...`);
+    setBusyMessage(action === 'hire' ? `Ativando ${agent.name}...` : `Desativando ${agent.name}...`);
     try {
       if (action === 'hire') {
         await hireTalentAgent(org.id, agent.id, currentUserName);
-        setBanner({ type: 'ok', text: `${agent.name} ativado e autorizado na organização.` });
+        setBanner({ type: 'ok', text: `${agent.name} agora faz parte da equipe ativa.` });
       } else {
         await disableTalentAgent(org.id, agent.id, currentUserName);
-        setBanner({ type: 'warn', text: `${agent.name} desativado. Histórico e execuções anteriores preservados.` });
+        setBanner({ type: 'warn', text: `${agent.name} foi pausado. O histórico anterior continua salvo.` });
       }
     } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao atualizar status do agente.' });
+      console.error('Erro ao atualizar especialista:', err);
+      setBanner({ type: 'err', text: toUserFriendlyError(err, 'Não foi possível atualizar este especialista.') });
     } finally {
       setBusyMessage(null);
     }
   };
 
-  const activeTasksCounts = useMemo(() => {
-    const counts = { total: tasks.length, completed: 0, running: 0, queued: 0, waitingApproval: 0, failed: 0 };
-    for (const t of tasks) {
-      if (t.status === 'completed') counts.completed++;
-      else if (t.status === 'running') counts.running++;
-      else if (t.status === 'queued' || t.status === 'assigned' || t.status === 'retrying') counts.queued++;
-      else if (t.status === 'waiting_approval') counts.waitingApproval++;
-      else if (t.status === 'failed') counts.failed++;
-    }
-    return counts;
-  }, [tasks]);
+  const tabs: Array<{ key: HubTab; label: string; icon: typeof MessageSquare; badge?: number }> = [
+    { key: 'chat', label: 'Conversas', icon: MessageSquare },
+    { key: 'team', label: 'Equipe', icon: Users, badge: effectiveAgents.filter((a) => a.status === 'hired').length },
+    { key: 'activity', label: 'Atividades', icon: Activity, badge: tasks.length || undefined },
+    { key: 'approvals', label: 'Aprovações', icon: ShieldCheck, badge: pendingApprovals.length || undefined },
+    { key: 'history', label: 'Histórico', icon: History },
+  ];
+
+  // Compact mode (opened from floating shortcut drawer): render ChatWorkspace directly at full height!
+  if (compact) {
+    return (
+      <div className="flex flex-col h-full min-h-0">
+        {banner && (
+          <div
+            className={`mb-2 px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+              banner.type === 'ok'
+                ? 'bg-[var(--status-success-bg)] border-[var(--status-success-border)] text-[var(--status-success-fg)]'
+                : banner.type === 'warn'
+                  ? 'bg-[var(--status-warning-bg)] border-[var(--status-warning-border)] text-[var(--status-warning-fg)]'
+                  : 'bg-[var(--status-error-bg)] border-[var(--status-error-border)] text-[var(--status-error-fg)]'
+            }`}
+          >
+            <span>{banner.text}</span>
+            <button type="button" onClick={() => setBanner(null)} className="cursor-pointer font-medium">
+              Fechar
+            </button>
+          </div>
+        )}
+        <div className="flex-1 min-h-0">
+          <ChatWorkspace
+            orgId={org.id}
+            currentUserName={currentUserName}
+            canWrite={canWrite}
+            canManageParticipants={canWrite}
+            activeProperty={activeProperty}
+            agents={effectiveAgents}
+            projects={projects}
+            pendingApprovalsCount={pendingApprovals.length}
+            compact
+            onStartWorkflow={canWrite ? (prompt) => handleLaunchFromChat(prompt) : undefined}
+            onOpenActivity={(projId) => {
+              setSelectedProjectId(projId);
+              setTab('activity');
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-5">
-      {/* Cabeçalho compacto: a navegação estrutural permanece na sidebar global. */}
-      <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${compact ? 'pb-2' : 'border-b border-slate-200 pb-4'}`}>
-        <div>
-          {!compact && <div className="flex items-center gap-2">
-            <BrainCircuit className="h-5 w-5 text-blue-700" />
-            <h1 className="text-xl font-semibold text-slate-900">Central de Inteligência</h1>
-            <span className="text-xs font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Multiagente</span>
-          </div>}
-          {compact && <p className="text-sm font-semibold text-slate-900">Conversa com o Chief of Staff</p>}
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold text-ink tracking-tight">Central de Inteligência</h1>
+          <p className="text-sm text-ink-muted mt-0.5">
+            Converse com a equipe técnica, acompanhe etapas e revise decisões em um só lugar.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5">
-            <Building2 className="h-3.5 w-3.5 text-slate-500" />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 h-9 text-xs">
+            <Building2 className="h-3.5 w-3.5 text-ink-muted shrink-0" />
             <select
               aria-label="Imóvel em contexto"
               value={selectedPropertyId}
               onChange={(e) => setSelectedPropertyId(e.target.value)}
-              className="bg-transparent text-slate-800 focus:outline-none max-w-[220px]"
+              className="bg-transparent text-ink focus:outline-none max-w-[210px] text-xs"
             >
               <option value="">Organização (geral)</option>
               {properties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code ? `${p.code} — ` : ''}{p.title}
+                  {p.code ? `${p.code} — ` : ''}
+                  {p.title}
                 </option>
               ))}
             </select>
@@ -637,752 +557,541 @@ export function IntelligenceCenterView({
             <button
               type="button"
               onClick={() => onOpenPropertyDossier(activeProperty)}
-              className="text-xs font-medium px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="rounded-lg border border-line bg-surface px-3 h-9 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
             >
               Abrir dossiê
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Infrastructure & Provider transparency strip */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        <div className={`flex items-center justify-between px-3 py-2 rounded-md border ${
-          providerStatus?.configured
-            ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
-            : 'bg-amber-50/70 border-amber-200 text-amber-900'
-        }`}>
-          <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 shrink-0" />
-            <span>
-              <strong>Provedor IA:</strong> NVIDIA NIM ({providerStatus?.primaryModel || 'nvidia/nemotron-3.5-super-vl-120b-a12b'})
-              {providerStatus?.configured
-                ? ' — ativo'
-                : ' — NVIDIA_API_KEY ausente (execução com motores determinísticos reais)'}
-            </span>
-          </div>
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/80 border border-current/20 shrink-0 ml-2">
-            Sem Gemini
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-slate-700">
-          <Lock className="h-4 w-4 shrink-0 text-slate-500" />
-          <span>
-            <strong>Fila persistente:</strong> Firestore (retomável após recarregar/fechar; sem worker contínuo 24/7 no plano serverless atual).
-          </span>
-        </div>
+      {/* Secondary area tabs */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-1">
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-brand-soft text-brand-ink'
+                  : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+              {typeof item.badge === 'number' && item.badge > 0 && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    item.key === 'approvals'
+                      ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
+                      : 'bg-surface-subtle text-ink-muted'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Feedback Banner */}
       {banner && (
-        <div className={`px-3 py-2 rounded-md border text-xs flex items-center justify-between ${
-          banner.type === 'ok'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-            : banner.type === 'warn'
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-rose-50 border-rose-200 text-rose-900'
-        }`}>
+        <div
+          className={`px-4 py-2.5 rounded-lg border text-sm flex items-center justify-between gap-3 ${
+            banner.type === 'ok'
+              ? 'bg-[var(--status-success-bg)] border-[var(--status-success-border)] text-[var(--status-success-fg)]'
+              : banner.type === 'warn'
+                ? 'bg-[var(--status-warning-bg)] border-[var(--status-warning-border)] text-[var(--status-warning-fg)]'
+                : 'bg-[var(--status-error-bg)] border-[var(--status-error-border)] text-[var(--status-error-fg)]'
+          }`}
+        >
           <span>{banner.text}</span>
-          <button type="button" onClick={() => setBanner(null)} className="ml-3 text-current opacity-70 hover:opacity-100 cursor-pointer">
+          <button type="button" onClick={() => setBanner(null)} className="text-xs font-medium cursor-pointer shrink-0">
             Fechar
           </button>
         </div>
       )}
 
       {busyMessage && (
-        <div className="px-3 py-2 rounded-md border border-blue-200 bg-blue-50 text-blue-800 text-xs flex items-center gap-2">
-          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+        <div className="px-4 py-2 rounded-lg border border-line bg-brand-soft text-brand-ink text-xs flex items-center gap-2">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
           <span>{busyMessage}</span>
         </div>
       )}
 
-      {/* Ferramentas administrativas em seletor secundário; sem uma segunda navbar. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-xs font-medium text-slate-600" htmlFor="intelligence-section">Área da inteligência</label>
-        <select
-          id="intelligence-section"
-          value={tab}
-          onChange={(e) => setTab(e.target.value as HubTab)}
-          className="min-h-10 max-w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-        >
-          <option value="chief">Conversa com Chief of Staff</option>
-          <option value="org">Organização e agentes ({effectiveAgents.filter((a) => a.status === 'hired').length})</option>
-          <option value="activity">Tarefas e atividade ({activeTasksCounts.total})</option>
-          <option value="approvals">Aprovações ({pendingApprovals.length} pendentes)</option>
-          <option value="history">Histórico e memória</option>
-        </select>
-      </div>
-
-      {/* TAB 1: CHIEF OF STAFF */}
-      {tab === 'chief' && (
-        <div className={`grid grid-cols-1 ${compact ? '' : 'lg:grid-cols-3'} gap-4`}>
-          <div className={`${compact ? '' : 'lg:col-span-2'} flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden min-h-[440px]`}>
-            <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="text-xs font-semibold text-slate-800">
-                Canal Executivo — Chief of Staff
-              </div>
-              <span className="text-[11px] text-slate-500">
-                {activeProperty ? `Imóvel: ${activeProperty.code || activeProperty.title}` : 'Contexto organizacional'}
-              </span>
-            </div>
-
-            <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[420px]">
-              {conversationMessages.length === 0 ? (
-                <div className="text-xs text-slate-500 py-8 text-center space-y-2">
-                  <BrainCircuit className="h-7 w-7 mx-auto text-slate-300" />
-                  <p>Envie uma instrução ao Chief of Staff ou acione um fluxo rápido ao lado.</p>
-                  <p className="text-[11px]">
-                    Exemplo: &ldquo;Realize uma avaliação completa deste imóvel.&rdquo;
-                  </p>
-                </div>
-              ) : (
-                conversationMessages.map((m) => (
-                  <div
-                    key={m.messageId}
-                    className={`flex ${m.fromType === 'human' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div
-                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs whitespace-pre-wrap border ${
-                        m.fromType === 'human'
-                          ? 'bg-blue-700 text-white border-blue-800'
-                          : 'bg-slate-50 text-slate-800 border-slate-200'
-                      }`}
-                    >
-                      <div className={`text-[10px] mb-1 font-medium ${m.fromType === 'human' ? 'text-blue-100' : 'text-slate-500'}`}>
-                        {m.fromType === 'human' ? currentUserName : `Chief of Staff${m.modelVersion ? ` • ${m.modelVersion}` : ''}`}
-                        {' • '}
-                        {formatDateTime(m.createdAt)}
-                      </div>
-                      <div>{m.content}</div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="p-3 border-t border-slate-200 bg-slate-50 space-y-2">
-              <textarea
-                rows={2}
-                value={promptInput}
-                onChange={(e) => setPromptInput(e.target.value)}
-                placeholder="Descreva o que deseja que a organização de agentes execute..."
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || !promptInput.trim() || !canWrite}
-                    onClick={handleSendChat}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Conversar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || !promptInput.trim() || !canWrite}
-                    onClick={() => handleLaunchWorkflow({ prompt: promptInput.trim(), autoRun: true })}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-700 text-white text-xs font-medium hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Criar e executar plano
-                  </button>
-                </div>
-                {suggestedWorkflow && (
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || !canWrite}
-                    onClick={() =>
-                      handleLaunchWorkflow({
-                        workflowType: suggestedWorkflow,
-                        prompt: `Execute o fluxo ${suggestedWorkflow} conforme conversa com o Chief of Staff.`,
-                        autoRun: true,
-                      })
-                    }
-                    className="text-[11px] font-medium text-blue-700 hover:underline cursor-pointer"
-                  >
-                    Acionar fluxo sugerido ({suggestedWorkflow}) →
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Workflow Triggers */}
-          <div className={`space-y-3 ${compact ? 'hidden' : ''}`}>
-            <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-              <div className="text-xs font-semibold text-slate-800">Fluxos rápidos</div>
-              <p className="text-[11px] text-slate-500">
-                Cada fluxo persiste tarefas no Firestore, executa frentes paralelas independentes e abre portões de aprovação humana quando necessário.
-              </p>
-              <div className="space-y-1.5 pt-1">
-                {QUICK_COMMANDS.map((cmd) => (
-                  <button
-                    key={cmd.workflowType}
-                    type="button"
-                    disabled={Boolean(busyMessage) || !canWrite}
-                    onClick={() =>
-                      handleLaunchWorkflow({
-                        workflowType: cmd.workflowType,
-                        prompt: cmd.prompt,
-                        autoRun: true,
-                      })
-                    }
-                    className="w-full text-left px-3 py-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs text-slate-800 font-medium transition-colors disabled:opacity-50 cursor-pointer"
-                  >
-                    {cmd.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2 text-xs">
-              <div className="font-semibold text-slate-800">Governança permanente</div>
-              <ul className="space-y-1 text-[11px] text-slate-600 list-disc pl-4">
-                <li>Nível 1: Responsável Técnico Humano (CREA/CAU)</li>
-                <li>Nível 2: Diretor Técnico de IA</li>
-                <li>Nível 3: Chief of Staff</li>
-                <li>Nível 4: Orquestrador Global (serviço interno)</li>
-                <li>7 Departamentos + Auditoria Independente (D07)</li>
-                <li>Emissão e assinatura sempre humanas</li>
-              </ul>
-            </div>
-          </div>
-        </div>
+      {/* TAB 1: CONVERSAS (Collaborative Chat Workspace) */}
+      {tab === 'chat' && (
+        <ChatWorkspace
+          orgId={org.id}
+          currentUserName={currentUserName}
+          canWrite={canWrite}
+          canManageParticipants={canWrite}
+          activeProperty={activeProperty}
+          agents={effectiveAgents}
+          projects={projects}
+          pendingApprovalsCount={pendingApprovals.length}
+          onStartWorkflow={canWrite ? (prompt) => handleLaunchFromChat(prompt) : undefined}
+          onOpenActivity={(projId) => {
+            setSelectedProjectId(projId);
+            setTab('activity');
+          }}
+        />
       )}
 
-      {/* TAB 2: ORGANIZAÇÃO & BANCO DE TALENTOS */}
-      {tab === 'org' && (
+      {/* TAB 2: EQUIPE & ESPECIALISTAS */}
+      {tab === 'team' && (
         <div className="space-y-4">
-          {/* Org Chart Summary */}
-          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">Organograma hierárquico permanente</h2>
-              <span className="text-[11px] text-slate-500">
-                {effectiveAgents.filter((a) => a.status === 'hired').length} ativo(s) •{' '}
-                {effectiveAgents.filter((a) => a.status === 'available').length} no banco de talentos •{' '}
-                {effectiveAgents.filter((a) => a.status === 'disabled').length} desativado(s)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
-              <div className="p-2.5 rounded border border-slate-900 bg-slate-900 text-white">
-                <div className="text-[10px] uppercase tracking-wider text-slate-300">Nível 1 — Autoridade</div>
-                <div className="font-semibold mt-0.5">Responsável Técnico Humano</div>
-              </div>
-              <div className="p-2.5 rounded border border-blue-200 bg-blue-50 text-blue-950">
-                <div className="text-[10px] uppercase tracking-wider text-blue-700">Nível 2 — Direção</div>
-                <div className="font-semibold mt-0.5">Diretor Técnico de IA</div>
-              </div>
-              <div className="p-2.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-950">
-                <div className="text-[10px] uppercase tracking-wider text-indigo-700">Nível 3 — Coordenação</div>
-                <div className="font-semibold mt-0.5">Chief of Staff</div>
-              </div>
-              <div className="p-2.5 rounded border border-slate-300 bg-slate-100 text-slate-900">
-                <div className="text-[10px] uppercase tracking-wider text-slate-600">Nível 4 — Infraestrutura</div>
-                <div className="font-semibold mt-0.5">Orquestrador Global (serviço)</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-              {effectiveDepartments.filter((d) => d.id !== 'executive').map((dept) => {
+          {/* Departments filter */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {effectiveDepartments
+              .filter((d) => d.id !== 'executive')
+              .map((dept) => {
                 const deptAgents = effectiveAgents.filter((a) => a.departmentId === dept.id);
-                const hiredCount = deptAgents.filter((a) => a.status === 'hired').length;
+                const activeCount = deptAgents.filter((a) => a.status === 'hired').length;
+                const selected = deptFilter === dept.id;
                 return (
                   <button
                     key={dept.id}
                     type="button"
-                    onClick={() => setDeptFilter(deptFilter === dept.id ? 'all' : dept.id)}
-                    className={`text-left p-2.5 rounded-md border text-xs transition-colors cursor-pointer ${
-                      deptFilter === dept.id
-                        ? 'border-blue-600 bg-blue-50'
-                        : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                    onClick={() => setDeptFilter(selected ? 'all' : dept.id)}
+                    className={`text-left rounded-xl border p-3 transition-colors cursor-pointer ${
+                      selected
+                        ? 'border-brand bg-brand-soft'
+                        : 'border-line bg-surface hover:bg-surface-hover'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold text-blue-700">{dept.code}</span>
-                      <span className="text-[10px] text-slate-500">{hiredCount}/{deptAgents.length} ativos</span>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-ink">{dept.name}</span>
+                      <span className="text-ink-muted tabular-nums shrink-0">
+                        {activeCount}/{deptAgents.length}
+                      </span>
                     </div>
-                    <div className="font-medium text-slate-900 mt-0.5">{dept.name}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{dept.description}</div>
+                    <p className="mt-1 text-xs text-ink-muted line-clamp-2">{dept.description}</p>
                   </button>
                 );
               })}
-            </div>
           </div>
 
-          {/* Talent Bank Filter Bar */}
-          <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
-            <div className="flex items-center gap-1.5 flex-1 min-w-[200px] border border-slate-200 rounded-md px-2.5 py-1.5 bg-slate-50">
-              <Search className="h-3.5 w-3.5 text-slate-400" />
+          {/* Search & filters */}
+          <div className="rounded-xl border border-line bg-surface p-3 flex flex-wrap gap-2 items-center">
+            <div className="flex items-center gap-2 flex-1 min-w-[200px] rounded-lg border border-line bg-surface-subtle px-3 py-1.5">
+              <Search className="h-4 w-4 text-ink-muted shrink-0" />
               <input
                 type="text"
                 value={talentQuery}
                 onChange={(e) => setTalentQuery(e.target.value)}
-                placeholder="Buscar no banco de talentos (ex.: rural, regressão, ABNT, patologia)..."
-                className="w-full bg-transparent text-xs focus:outline-none"
+                placeholder="Buscar por nome ou especialidade..."
+                className="w-full bg-transparent text-sm text-ink placeholder:text-[var(--text-placeholder)] focus:outline-none"
               />
             </div>
 
             <select
-              aria-label="Filtrar por departamento"
+              aria-label="Filtrar por área"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value as AgentDepartmentId | 'all')}
-              className="text-xs border border-slate-200 rounded-md px-2 py-1.5 bg-white"
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink"
             >
-              <option value="all">Todos departamentos</option>
+              <option value="all">Todas as áreas</option>
               {effectiveDepartments.map((d) => (
-                <option key={d.id} value={d.id}>{d.code} — {d.name}</option>
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
               ))}
             </select>
 
             <select
-              aria-label="Filtrar por status"
+              aria-label="Filtrar por situação"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as AgentStatus | 'all')}
-              className="text-xs border border-slate-200 rounded-md px-2 py-1.5 bg-white"
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink"
             >
-              <option value="all">Todos os status</option>
-              <option value="hired">Contratados e ativos</option>
-              <option value="available">Banco de talentos (disponíveis)</option>
-              <option value="disabled">Desativados</option>
+              <option value="all">Todos</option>
+              <option value="hired">Na equipe</option>
+              <option value="available">Disponíveis para ativar</option>
+              <option value="disabled">Inativos</option>
             </select>
           </div>
 
-          {/* Agent Cards */}
+          {/* Human Specialist Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {filteredAgents.map((ag) => {
               const expanded = expandedAgentId === ag.id;
               const def = getAgentDefinition(ag.id);
-              const fit = talentQuery.trim() && def
-                ? evaluateTalentFit(def, talentQuery.split(/\s+/).filter(Boolean))
-                : null;
+              const fit =
+                talentQuery.trim() && def
+                  ? evaluateTalentFit(def, talentQuery.split(/\s+/).filter(Boolean))
+                  : null;
+              const manager = getAgentIdentity(ag.reportsTo);
+
               return (
-                <div key={ag.id} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
+                <article
+                  key={ag.id}
+                  className="rounded-xl border border-line bg-surface p-4 space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <AgentAvatar agentId={ag.id} size="lg" />
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-slate-900">{ag.name}</span>
-                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${
-                          ag.status === 'hired'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : ag.status === 'disabled'
-                              ? 'bg-slate-100 text-slate-500 border-slate-200'
-                              : 'bg-sky-50 text-sky-700 border-sky-200'
-                        }`}>
+                        <h3 className="text-[15px] font-semibold text-ink">{ag.name}</h3>
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                            ag.status === 'hired'
+                              ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]'
+                              : ag.status === 'disabled'
+                                ? 'bg-surface-subtle text-ink-muted border-line'
+                                : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]'
+                          }`}
+                        >
                           {AGENT_STATUS_LABELS[ag.status]}
                         </span>
-                        {ag.canAudit && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
-                            Auditor D07
-                          </span>
-                        )}
                       </div>
-                      <div className="text-xs text-slate-600">{ag.roleTitle}</div>
+                      <p className="text-xs font-medium text-ink-secondary mt-0.5">{ag.roleTitle}</p>
+                      <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">
+                        {ag.shortBio || ag.mission}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
+                    <div className="flex items-center gap-3 text-xs text-ink-muted">
+                      <span>Responde a {manager.name}</span>
+                      {fit && fit.score > 0 && (
+                        <span className="font-medium text-brand-ink">Compatibilidade: {fit.score}%</span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {canApproveOrHire && ag.status !== 'hired' && (
                         <button
                           type="button"
                           disabled={Boolean(busyMessage)}
-                          onClick={() => handleHireOrDisable(ag, 'hire')}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded bg-blue-700 text-white hover:bg-blue-800 cursor-pointer"
+                          onClick={() => void handleHireOrDisable(ag, 'hire')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-brand px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-hover cursor-pointer"
                         >
-                          <UserCheck className="h-3 w-3" />
-                          Contratar
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Ativar
                         </button>
                       )}
                       {canApproveOrHire && ag.status === 'hired' && !ag.isCore && (
                         <button
                           type="button"
                           disabled={Boolean(busyMessage)}
-                          onClick={() => handleHireOrDisable(ag, 'disable')}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          onClick={() => void handleHireOrDisable(ag, 'disable')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
                         >
-                          <UserMinus className="h-3 w-3" />
-                          Desativar
+                          <UserMinus className="h-3.5 w-3.5" />
+                          Pausar
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => setExpandedAgentId(expanded ? null : ag.id)}
-                        className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"
-                        aria-label="Ver ficha técnica do agente"
+                        aria-label="Ver detalhes do especialista"
+                        className="p-1.5 rounded-lg border border-line text-ink-muted hover:bg-surface-hover cursor-pointer"
                       >
-                        {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-600">{ag.mission}</p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span>Reporta a: <strong className="text-slate-700">{ag.reportsTo}</strong></span>
-                    <span>Concluídas: {ag.tasksCompleted} • Falhas: {ag.tasksFailed}</span>
-                    {fit && fit.score > 0 && (
-                      <span className="text-blue-700 font-medium">Aderência: {fit.score}%</span>
-                    )}
-                  </div>
-
                   {expanded && (
-                    <div className="pt-2 border-t border-slate-100 space-y-2 text-[11px] text-slate-700">
+                    <div className="pt-2 border-t border-line space-y-2 text-xs text-ink-secondary">
                       <div>
-                        <strong>Instruções:</strong> {ag.instructions}
+                        <strong className="text-ink">Especialidades:</strong>{' '}
+                        {ag.specialties.join(', ')}
                       </div>
                       <div>
-                        <strong>Ferramentas autorizadas:</strong>{' '}
-                        {ag.authorizedTools.length > 0 ? ag.authorizedTools.join(', ') : 'Nenhuma ferramenta direta'}
+                        <strong className="text-ink">Como atua:</strong> {ag.mission}
                       </div>
                       <div>
-                        <strong>Critérios de sucesso:</strong>
-                        <ul className="list-disc pl-4 mt-0.5 text-slate-600">
-                          {ag.successCriteria.map((s) => <li key={s}>{s}</li>)}
+                        <strong className="text-ink">Limites de atuação:</strong>
+                        <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-ink-muted">
+                          {ag.limitations.slice(0, 4).map((l) => (
+                            <li key={l}>{l}</li>
+                          ))}
                         </ul>
-                      </div>
-                      <div>
-                        <strong>Limitações:</strong>
-                        <ul className="list-disc pl-4 mt-0.5 text-slate-600">
-                          {ag.limitations.map((l) => <li key={l}>{l}</li>)}
-                        </ul>
-                      </div>
-                      <div className="text-slate-400">
-                        Versão {ag.version} • Nível de acesso: {ag.accessLevel}
                       </div>
                     </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
         </div>
       )}
 
-      {/* TAB 3: ATIVIDADE & TAREFAS */}
+      {/* TAB 3: ATIVIDADES */}
       {tab === 'activity' && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Selecionar projeto multiagente"
-                value={selectedProjectId || ''}
-                onChange={(e) => setSelectedProjectId(e.target.value || null)}
-                className="text-xs border border-slate-300 rounded-md px-2.5 py-1.5 bg-white max-w-[340px]"
-              >
-                {projects.length === 0 ? (
-                  <option value="">Nenhum projeto registrado</option>
-                ) : (
-                  projects.map((p) => (
-                    <option key={p.projectId} value={p.projectId}>
-                      {p.title} [{p.status}]
-                    </option>
-                  ))
-                )}
-              </select>
-
-              {activeProject && (
-                <span className="text-[11px] text-slate-500">
-                  Planejador: {activeProject.plannerMode === 'nvidia_nim' ? 'NVIDIA NIM' : 'Determinístico'}
-                </span>
+          <div className="rounded-xl border border-line bg-surface p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <select
+              aria-label="Selecionar trabalho"
+              value={selectedProjectId || ''}
+              onChange={(e) => setSelectedProjectId(e.target.value || null)}
+              className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink max-w-md"
+            >
+              {projects.length === 0 ? (
+                <option value="">Nenhuma atividade registrada ainda</option>
+              ) : (
+                projects.map((p) => (
+                  <option key={p.projectId} value={p.projectId}>
+                    {p.title} ({PROJECT_STATUS_FRIENDLY_LABELS[p.status]})
+                  </option>
+                ))
               )}
-            </div>
+            </select>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={Boolean(busyMessage) || !selectedProjectId || !canWrite}
-                onClick={() => handleRunNextBatch(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                disabled={!selectedProjectId || Boolean(busyMessage) || !canWrite}
+                onClick={() => void handleRunNextBatch()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-50 cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5" />
-                Executar próximo lote
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(busyMessage) || !selectedProjectId || !canWrite}
-                onClick={() => handleRunNextBatch(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-700 text-white text-xs font-medium hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Executar pendentes
+                Avançar etapas
               </button>
               <button
                 type="button"
                 disabled={Boolean(busyMessage) || !canWrite}
-                onClick={handleRecoverLeases}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-amber-300 bg-amber-50 text-amber-900 text-xs font-medium hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                onClick={() => void handleRecoverTasks()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-medium text-ink-secondary hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Recuperar leases
+                Retomar pendentes
               </button>
             </div>
           </div>
 
-          {/* KPI Summary */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-            <div className="p-2.5 bg-white border border-slate-200 rounded-lg">
-              <div className="text-slate-500 text-[11px]">Total</div>
-              <div className="text-lg font-semibold text-slate-900">{activeTasksCounts.total}</div>
-            </div>
-            <div className="p-2.5 bg-white border border-slate-200 rounded-lg">
-              <div className="text-slate-500 text-[11px]">Concluídas</div>
-              <div className="text-lg font-semibold text-emerald-700">{activeTasksCounts.completed}</div>
-            </div>
-            <div className="p-2.5 bg-white border border-slate-200 rounded-lg">
-              <div className="text-slate-500 text-[11px]">Em execução / fila</div>
-              <div className="text-lg font-semibold text-blue-700">{activeTasksCounts.running + activeTasksCounts.queued}</div>
-            </div>
-            <div className="p-2.5 bg-white border border-slate-200 rounded-lg">
-              <div className="text-slate-500 text-[11px]">Aprovação humana</div>
-              <div className="text-lg font-semibold text-amber-700">{activeTasksCounts.waitingApproval}</div>
-            </div>
-            <div className="p-2.5 bg-white border border-slate-200 rounded-lg">
-              <div className="text-slate-500 text-[11px]">Falhas</div>
-              <div className="text-lg font-semibold text-rose-700">{activeTasksCounts.failed}</div>
-            </div>
-          </div>
-
-          {/* Tasks list */}
-          <div className="space-y-2">
-            {tasks.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-lg p-8 text-center text-xs text-slate-500">
-                Nenhuma tarefa persistida ainda. Inicie um fluxo na aba &ldquo;Chief of Staff&rdquo;.
-              </div>
-            ) : (
-              tasks.map((t) => {
-                const ag = agentsById.get(t.agentId);
-                return (
-                  <div key={t.taskId} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{t.title}</span>
-                          <span className={`text-[10px] font-medium px-2 py-0.5 rounded border ${TASK_STATUS_STYLE[t.status]}`}>
-                            {AGENT_TASK_STATUS_LABELS[t.status]}
-                          </span>
-                          <span className="text-[10px] text-slate-500 uppercase">{t.priority}</span>
-                        </div>
-                        <div className="text-xs text-slate-600 mt-0.5">
-                          Agente: <strong>{ag?.name || t.agentId}</strong> • Tentativas: {t.attempts}/{t.maxAttempts}
-                          {t.dependencies.length > 0 && ` • Depende de ${t.dependencies.length} etapa(s)`}
-                        </div>
-                      </div>
-
-                      {canWrite && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {(t.status === 'failed' || t.status === 'retrying') && (
-                            <button
-                              type="button"
-                              onClick={() => retryAgentTask(org.id, t)}
-                              className="text-[11px] font-medium px-2 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
-                            >
-                              Reprocessar
-                            </button>
-                          )}
-                          {['queued', 'assigned', 'waiting_dependency', 'retrying'].includes(t.status) && (
-                            <button
-                              type="button"
-                              onClick={() => cancelAgentTask(org.id, t)}
-                              className="text-[11px] font-medium px-2 py-1 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <p className="text-[11px] text-slate-600">{t.description}</p>
-
-                    {typeof t.output?.summary === 'string' && (
-                      <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-800 whitespace-pre-wrap">
-                        {t.output.summary}
-                      </div>
-                    )}
-
-                    {t.error?.message && (
-                      <div className="p-2 rounded bg-rose-50 border border-rose-200 text-[11px] text-rose-800 flex items-start gap-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                        <span>{t.error.message}</span>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500">
-                      <span>Idempotência: {t.idempotencyKey}</span>
-                      {t.toolsUsed && t.toolsUsed.length > 0 && <span>Ferramentas: {t.toolsUsed.join(', ')}</span>}
-                      {t.modelVersion && <span>Modelo: {t.modelVersion}</span>}
-                      {t.leaseOwner && <span>Lease: {t.leaseOwner}</span>}
-                      {t.auditVerifiedByAgentId && <span>Auditado por: {t.auditVerifiedByAgentId}</span>}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: APROVAÇÕES HUMANAS */}
-      {tab === 'approvals' && (
-        <div className="space-y-3">
-          {!canApproveOrHire && (
-            <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span>Apenas usuários com papel <strong>Admin</strong> ou <strong>Revisor</strong> podem aprovar ou rejeitar portões críticos.</span>
-            </div>
-          )}
-
-          {approvals.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-8 text-center text-xs text-slate-500">
-              Nenhuma aprovação humana pendente ou registrada.
+          {tasks.length === 0 ? (
+            <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
+              Quando você pedir para distribuir tarefas na aba Conversas, as etapas aparecerão aqui em tempo real.
             </div>
           ) : (
-            approvals.map((apr) => (
-              <div key={apr.approvalId} className="bg-white border border-slate-200 rounded-lg p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-slate-900">{apr.title}</span>
-                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded border ${
-                        apr.status === 'pending'
-                          ? 'bg-amber-50 text-amber-800 border-amber-200'
-                          : apr.status === 'approved'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200'
-                      }`}>
-                        {apr.status === 'pending' ? 'Pendente' : apr.status === 'approved' ? 'Aprovado' : 'Rejeitado'}
-                      </span>
+            <div className="space-y-2.5">
+              {tasks.map((task) => {
+                const owner = getAgentIdentity(task.agentId);
+                return (
+                  <div
+                    key={task.taskId}
+                    className="rounded-xl border border-line bg-surface p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <AgentAvatar agentId={task.agentId} size="sm" />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-semibold text-ink">{task.title}</h3>
+                          <span
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${TASK_STATUS_STYLE[task.status]}`}
+                          >
+                            {AGENT_TASK_STATUS_LABELS[task.status]}
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          Responsável: <strong className="text-ink-secondary">{owner.name}</strong> ({owner.roleTitle})
+                        </p>
+                        <p className="text-xs text-ink-secondary leading-relaxed">{task.description}</p>
+                        {task.error?.message && (
+                          <p className="text-xs text-[var(--status-error-fg)]">
+                            {toUserFriendlyError(task.error.message)}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      Tipo: {APPROVAL_ACTION_LABELS[apr.actionType]} • Solicitado por: {apr.requestedByAgentId}
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-slate-400 shrink-0">{formatDateTime(apr.createdAt)}</span>
-                </div>
 
-                <p className="text-xs text-slate-700 whitespace-pre-wrap">{apr.description}</p>
-
-                {apr.recommendation && (
-                  <div className="text-[11px] p-2 rounded bg-slate-50 border border-slate-200 text-slate-600">
-                    <strong>Pontos de atenção:</strong> {apr.recommendation}
+                    {canWrite && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {task.status === 'failed' && (
+                          <button
+                            type="button"
+                            onClick={() => void retryAgentTask(org.id, task)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Tentar novamente
+                          </button>
+                        )}
+                        {['queued', 'waiting_dependency', 'retrying'].includes(task.status) && (
+                          <button
+                            type="button"
+                            onClick={() => void cancelAgentTask(org.id, task)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover cursor-pointer"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
-
-                {apr.status === 'pending' && canApproveOrHire && (
-                  <div className="space-y-2 pt-1">
-                    <input
-                      type="text"
-                      value={decisionNotes[apr.approvalId] || ''}
-                      onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [apr.approvalId]: e.target.value }))}
-                      placeholder="Justificativa técnica opcional para trilha de auditoria..."
-                      className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={Boolean(busyMessage)}
-                        onClick={() => handleApprovalDecision(apr, 'approved')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800 cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Aprovar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(busyMessage)}
-                        onClick={() => handleApprovalDecision(apr, 'rejected')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-rose-300 bg-rose-50 text-rose-800 text-xs font-medium hover:bg-rose-100 cursor-pointer"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        Rejeitar
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {apr.status !== 'pending' && (
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>
-                      Decidido por <strong>{apr.decidedByName || apr.decidedBy}</strong> em {formatDateTime(apr.decidedAtIso)}
-                      {apr.decisionNote ? ` — "${apr.decisionNote}"` : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
         </div>
       )}
 
-      {/* TAB 5: HISTÓRICO & MEMÓRIA */}
+      {/* TAB 4: APROVAÇÕES */}
+      {tab === 'approvals' && (
+        <div className="space-y-3">
+          {approvals.length === 0 ? (
+            <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
+              Não há aprovações pendentes no momento. Decisões sensíveis sempre passam por você antes de serem concluídas.
+            </div>
+          ) : (
+            approvals.map((apr) => {
+              const requester = getAgentIdentity(apr.requestedByAgentId);
+              return (
+                <article
+                  key={apr.approvalId}
+                  className="rounded-xl border border-line bg-surface p-4 space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <AgentAvatar agentId={apr.requestedByAgentId} size="md" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-[15px] font-semibold text-ink">{apr.title}</h3>
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                            apr.status === 'pending'
+                              ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]'
+                              : apr.status === 'approved'
+                                ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]'
+                                : 'bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border-[var(--status-error-border)]'
+                          }`}
+                        >
+                          {apr.status === 'pending'
+                            ? 'Aguardando decisão'
+                            : apr.status === 'approved'
+                              ? 'Aprovada'
+                              : 'Recusada'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        Solicitado por <strong className="text-ink-secondary">{requester.name}</strong> ·{' '}
+                        {APPROVAL_ACTION_LABELS[apr.actionType]}
+                      </p>
+                      <p className="text-sm text-ink-secondary leading-relaxed">{apr.description}</p>
+                    </div>
+                  </div>
+
+                  {apr.status === 'pending' && canApproveOrHire && (
+                    <div className="space-y-2 pt-2 border-t border-line">
+                      <input
+                        type="text"
+                        value={decisionNotes[apr.approvalId] || ''}
+                        onChange={(e) =>
+                          setDecisionNotes((prev) => ({ ...prev, [apr.approvalId]: e.target.value }))
+                        }
+                        placeholder="Observação opcional sobre sua decisão..."
+                        className="w-full rounded-lg border border-line bg-surface-subtle px-3 py-2 text-sm text-ink placeholder:text-[var(--text-placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={Boolean(busyMessage)}
+                          onClick={() => void handleApprovalDecision(apr, 'approved')}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-medium text-white hover:bg-brand-hover cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(busyMessage)}
+                          onClick={() => void handleApprovalDecision(apr, 'rejected')}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Recusar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: HISTÓRICO */}
       {tab === 'history' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-3">
+          <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Memória persistente (6 camadas)</h2>
+              <h2 className="text-sm font-semibold text-ink">Registros e aprendizados salvos</h2>
               <select
-                aria-label="Filtrar camada de memória"
+                aria-label="Filtrar categoria"
                 value={memoryLayerFilter}
                 onChange={(e) => setMemoryLayerFilter(e.target.value as AgentMemoryLayer | 'all')}
-                className="text-[11px] border border-slate-200 rounded px-2 py-1 bg-white"
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-ink"
               >
-                <option value="all">Todas camadas</option>
+                <option value="all">Todas categorias</option>
                 {(Object.keys(AGENT_MEMORY_LAYER_LABELS) as AgentMemoryLayer[]).map((layer) => (
-                  <option key={layer} value={layer}>{AGENT_MEMORY_LAYER_LABELS[layer]}</option>
+                  <option key={layer} value={layer}>
+                    {AGENT_MEMORY_LAYER_LABELS[layer]}
+                  </option>
                 ))}
               </select>
             </div>
-            <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
-              {filteredMemories.length === 0 ? (
-                <div className="text-xs text-slate-500 py-6 text-center">Nenhum registro de memória nesta camada.</div>
-              ) : (
-                filteredMemories.map((mem) => (
-                  <div key={mem.memoryId} className="p-2.5 rounded border border-slate-200 bg-slate-50 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                      <span className="font-semibold text-blue-700">{AGENT_MEMORY_LAYER_LABELS[mem.layer]}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
-                        {DATA_CLASSIFICATION_LABELS[mem.dataClassification]}
-                      </span>
-                    </div>
-                    <div className="text-xs font-medium text-slate-900">{mem.title}</div>
-                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap">{mem.content}</div>
-                    <div className="text-[10px] text-slate-500">{mem.provenance} • {formatDateTime(mem.createdAt)}</div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">Trilha imutável de eventos</h2>
-            <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
-              {events.length === 0 ? (
-                <div className="text-xs text-slate-500 py-6 text-center">Nenhum evento registrado ainda.</div>
-              ) : (
-                events.map((ev) => (
-                  <div key={ev.eventId} className="p-2.5 rounded border border-slate-200 bg-white space-y-1">
-                    <div className="flex items-center justify-between text-[10px] text-slate-500">
-                      <span className="font-semibold text-slate-700">{ev.eventType}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatDateTime(ev.createdAt)}
-                      </span>
+            {filteredMemories.length === 0 ? (
+              <p className="text-xs text-ink-muted py-6 text-center">
+                Nenhum registro salvo nesta categoria ainda.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-[500px] overflow-y-auto">
+                {filteredMemories.map((mem) => (
+                  <div key={mem.memoryId} className="rounded-lg border border-line bg-surface-subtle p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                      <span>{AGENT_MEMORY_LAYER_LABELS[mem.layer]}</span>
+                      <span>{DATA_CLASSIFICATION_LABELS[mem.dataClassification]}</span>
                     </div>
-                    <div className="text-xs text-slate-800">{ev.summary}</div>
-                    <div className="text-[10px] text-slate-400">Agente: {ev.agentId}</div>
+                    <p className="text-sm font-medium text-ink">{mem.title}</p>
+                    <p className="text-xs text-ink-secondary leading-relaxed">{mem.content}</p>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
+            <h2 className="text-sm font-semibold text-ink">Linha do tempo da equipe</h2>
+            {events.length === 0 ? (
+              <p className="text-xs text-ink-muted py-6 text-center">
+                Nenhuma atividade recente registrada.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-[500px] overflow-y-auto divide-y divide-line">
+                {events.slice(0, 40).map((ev) => {
+                  const actor = getAgentIdentity(ev.agentId);
+                  return (
+                    <div key={ev.eventId} className="pt-2.5 first:pt-0 flex items-start gap-2.5">
+                      <AgentAvatar agentId={ev.agentId} size="xs" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink truncate">{actor.name}</span>
+                          <span className="text-[11px] text-ink-muted tabular-nums shrink-0">
+                            {formatDateTime(ev.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
+                          {ev.summary}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
-      )}
-
-      {bootstrapping && (
-        <div className="text-[11px] text-slate-400">Inicializando estrutura organizacional no Firestore...</div>
       )}
     </div>
   );

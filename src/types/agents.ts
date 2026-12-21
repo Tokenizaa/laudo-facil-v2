@@ -91,6 +91,8 @@ export interface AgentDefinition {
   id: string;
   name: string;
   roleTitle: string;
+  shortBio?: string;
+  avatarUrl?: string;
   departmentId: AgentDepartmentId;
   reportsTo: string;
   mission: string;
@@ -111,6 +113,8 @@ export interface AgentRecord {
   id: string;
   name: string;
   roleTitle: string;
+  shortBio?: string;
+  avatarUrl?: string;
   departmentId: AgentDepartmentId;
   reportsTo: string;
   mission: string;
@@ -297,6 +301,55 @@ export interface AgentMessage {
   createdAt?: unknown;
 }
 
+export interface ConversationAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  storagePath?: string;
+  storageBackend: 'firebase_storage' | 'indexeddb_local' | 'metadata_only';
+  dataPreview?: string;
+}
+
+export interface AgentConversation {
+  conversationId: string;
+  organizationId: string;
+  title: string;
+  contextType: 'general' | 'property';
+  propertyId?: string;
+  propertyTitle?: string;
+  participantAgentIds: string[];
+  createdBy: string;
+  createdByName?: string;
+  lastMessagePreview?: string;
+  lastSenderName?: string;
+  lastMessageAtIso?: string;
+  unreadCount?: number;
+  archived: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AgentConversationMessage {
+  messageId: string;
+  conversationId: string;
+  organizationId: string;
+  propertyId?: string;
+  senderType: 'human' | 'agent' | 'system';
+  senderId: string;
+  senderName: string;
+  senderRole?: string;
+  content: string;
+  mentionedAgentIds?: string[];
+  attachments?: ConversationAttachment[];
+  linkedProjectId?: string;
+  status: 'sent' | 'processing' | 'error';
+  errorMessage?: string;
+  clientTempId?: string;
+  createdBy: string;
+  createdAt?: unknown;
+}
+
 export interface PlannedTaskSpec {
   localKey: string;
   title: string;
@@ -312,55 +365,55 @@ export interface PlannedTaskSpec {
 }
 
 export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
-  available: 'Disponível (Banco de Talentos)',
-  hired: 'Contratado e ativo',
-  disabled: 'Desativado',
+  available: 'Disponível para ativar',
+  hired: 'Na equipe',
+  disabled: 'Inativo',
 };
 
 export const AGENT_TASK_STATUS_LABELS: Record<AgentTaskStatus, string> = {
-  queued: 'Na fila',
+  queued: 'Aguardando início',
   assigned: 'Atribuída',
-  running: 'Em execução',
-  waiting_dependency: 'Aguardando dependência',
-  waiting_approval: 'Aguardando aprovação humana',
+  running: 'Em andamento',
+  waiting_dependency: 'Aguardando etapa anterior',
+  waiting_approval: 'Aguardando sua aprovação',
   completed: 'Concluída',
-  failed: 'Falhou',
+  failed: 'Requer atenção',
   cancelled: 'Cancelada',
-  retrying: 'Nova tentativa',
+  retrying: 'Tentando novamente',
 };
 
 export const AGENT_MEMORY_LAYER_LABELS: Record<AgentMemoryLayer, string> = {
-  organizacional: 'Memória organizacional',
-  projeto: 'Memória do projeto',
-  imovel: 'Memória do imóvel',
-  avaliacao: 'Memória da avaliação',
-  agente: 'Memória do agente',
-  tarefa: 'Memória da tarefa',
+  organizacional: 'Da organização',
+  projeto: 'Do trabalho',
+  imovel: 'Do imóvel',
+  avaliacao: 'Da avaliação',
+  agente: 'Do especialista',
+  tarefa: 'Da etapa',
 };
 
 export const DATA_CLASSIFICATION_LABELS: Record<DataClassification, string> = {
   dado_original: 'Dado original',
   dado_extraido: 'Dado extraído',
-  dado_normalizado: 'Dado normalizado',
+  dado_normalizado: 'Dado padronizado',
   resultado_calculado: 'Resultado calculado',
-  recomendacao_ia: 'Recomendação da IA',
-  decisao_humana: 'Decisão humana',
+  recomendacao_ia: 'Recomendação técnica',
+  decisao_humana: 'Decisão do responsável',
 };
 
 export const APPROVAL_ACTION_LABELS: Record<AgentApprovalActionType, string> = {
   official_premises: 'Alteração de premissas oficiais',
   final_calculation: 'Aprovação de cálculo definitivo',
-  data_deletion: 'Exclusão de dados',
+  data_deletion: 'Exclusão de registros',
   report_emission: 'Emissão de laudo técnico',
   signature: 'Assinatura profissional',
-  external_sharing: 'Publicação ou compartilhamento externo',
-  hire_agent: 'Contratação de especialista',
+  external_sharing: 'Publicação ou envio externo',
+  hire_agent: 'Ativação de especialista',
 };
 
 export const MARKET_PRICE_NATURE_LABELS: Record<MarketPriceNature, string> = {
   preco_anunciado: 'Preço anunciado',
-  valor_transacionado: 'Valor efetivamente transacionado',
+  valor_transacionado: 'Valor negociado',
   valor_fiscal_cadastral: 'Valor fiscal ou cadastral',
   estimativa: 'Estimativa',
-  informacao_usuario: 'Informação fornecida pelo usuário',
+  informacao_usuario: 'Informado por você',
 };

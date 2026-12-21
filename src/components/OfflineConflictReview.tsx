@@ -23,7 +23,10 @@ export function OfflineConflictReview({ items, onResolved }: OfflineConflictRevi
   const conflicts = items.filter((item) => item.status === 'conflito');
   if (conflicts.length === 0) return null;
 
-  const resolve = async (item: OfflineQueueItem, strategy: 'use_local' | 'keep_server' | 'merge_notes') => {
+  const resolve = async (
+    item: OfflineQueueItem,
+    strategy: 'use_local' | 'keep_server' | 'merge_notes',
+  ) => {
     setBusyId(item.id);
     try {
       if (item.entityType === 'finding') {
@@ -69,40 +72,62 @@ export function OfflineConflictReview({ items, onResolved }: OfflineConflictRevi
       }
       await onResolved();
     } catch (error) {
-      console.error('Falha ao resolver conflito offline:', error);
+      console.error('Erro ao resolver divergência de sincronização:', error);
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <section className="mx-4 mt-2 rounded-lg border border-amber-200 bg-amber-50/80 text-amber-950">
+    <section className="mx-4 mt-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-medium"
+        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-medium cursor-pointer"
       >
         <span className="inline-flex items-center gap-2">
-          <AlertTriangle className="h-3.5 w-3.5" />
-          {conflicts.length} conflito(s) de sincronização precisam de revisão
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          {conflicts.length} alteração(ões) salva(s) offline precisam da sua revisão
         </span>
-        {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        {open ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
       </button>
       {open && (
-        <div className="space-y-3 border-t border-amber-200 px-3 py-3">
-          <p className="text-xs text-amber-900">
-            Os registros locais foram preservados. Escolha como tratar cada divergência; nenhuma versão será descartada automaticamente.
+        <div className="space-y-3 border-t border-[var(--status-warning-border)] px-3 py-3">
+          <p className="text-xs leading-relaxed">
+            Suas anotações feitas sem conexão foram preservadas. Escolha qual versão deseja manter — nada será apagado automaticamente.
           </p>
           {conflicts.map((item) => (
-            <div key={item.id} className="rounded-md border border-amber-200 bg-white p-3">
-              <p className="text-xs font-semibold text-slate-900">
-                {item.entityType === 'inspection' ? 'Vistoria' : 'Constatação'} · {item.conflictMessage || item.entityId}
+            <div key={item.id} className="rounded-lg border border-line bg-surface p-3 text-ink">
+              <p className="text-xs font-semibold text-ink">
+                {item.entityType === 'inspection' ? 'Vistoria' : 'Constatação'} ·{' '}
+                {item.conflictMessage || 'Alteração encontrada em dois dispositivos'}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" disabled={busyId === item.id} onClick={() => void resolve(item, 'merge_notes')} className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">Mesclar</button>
-                <button type="button" disabled={busyId === item.id} onClick={() => void resolve(item, 'use_local')} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50">Priorizar local</button>
-                <button type="button" disabled={busyId === item.id} onClick={() => void resolve(item, 'keep_server')} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50">Manter servidor</button>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void resolve(item, 'merge_notes')}
+                  className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-50 cursor-pointer"
+                >
+                  Unir anotações
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void resolve(item, 'use_local')}
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                >
+                  Usar deste aparelho
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void resolve(item, 'keep_server')}
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                >
+                  Manter versão online
+                </button>
               </div>
             </div>
           ))}

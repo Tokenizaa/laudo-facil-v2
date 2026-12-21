@@ -6,6 +6,7 @@ import type {
   AgentStatus,
   AgentToolId,
 } from '../types/agents';
+import { AGENT_HUMAN_IDENTITIES } from './identities';
 
 export const GLOBAL_ORCHESTRATOR_SERVICE_ID = 'global_orchestrator';
 export const HUMAN_AUTHORITY_ID = 'human_responsible_technician';
@@ -791,8 +792,22 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
   },
 ];
 
+function applyHumanIdentity<T extends { id: string; name: string; roleTitle: string; shortBio?: string }>(
+  agent: T,
+): T {
+  const identity = AGENT_HUMAN_IDENTITIES[agent.id];
+  if (!identity) return agent;
+  return {
+    ...agent,
+    name: identity.name,
+    roleTitle: identity.roleTitle,
+    shortBio: identity.shortBio,
+  };
+}
+
 export function getAgentDefinition(agentId: string): AgentDefinition | undefined {
-  return AGENT_TALENT_CATALOG.find((a) => a.id === agentId);
+  const raw = AGENT_TALENT_CATALOG.find((a) => a.id === agentId);
+  return raw ? applyHumanIdentity(raw) : undefined;
 }
 
 export function getDepartmentDefinition(departmentId: AgentDepartmentId): AgentDepartmentRecord | undefined {
@@ -806,10 +821,11 @@ export function buildInitialOrgAgents(
   return AGENT_TALENT_CATALOG.map((def) => {
     const existing = existingMap.get(def.id);
     if (existing) return existing;
+    const identity = AGENT_HUMAN_IDENTITIES[def.id];
     return {
       id: def.id,
-      name: def.name,
-      roleTitle: def.roleTitle,
+      name: identity?.name ?? def.name,
+      roleTitle: identity?.roleTitle ?? def.roleTitle,
       departmentId: def.departmentId,
       reportsTo: def.reportsTo,
       mission: def.mission,

@@ -647,6 +647,55 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["messageId", "organizationId", "fromType", "fromId", "toId", "channel", "content", "createdBy", "createdAt"]
+    },
+    "AgentConversation": {
+      "title": "AgentConversation",
+      "description": "Conversa colaborativa independente entre usuários e equipe de especialistas na Central de Inteligência.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "contextType": { "type": "string", "enum": ["general", "property"] },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "propertyTitle": { "type": "string", "maxLength": 200 },
+        "participantAgentIds": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 140 },
+        "lastMessagePreview": { "type": "string", "maxLength": 400 },
+        "lastSenderName": { "type": "string", "maxLength": 140 },
+        "lastMessageAtIso": { "type": "string", "maxLength": 40 },
+        "unreadCount": { "type": "number" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "organizationId", "title", "contextType", "participantAgentIds", "createdBy", "archived", "createdAt", "updatedAt"]
+    },
+    "AgentConversationMessage": {
+      "title": "AgentConversationMessage",
+      "description": "Mensagem persistente e imutável dentro de uma conversa colaborativa da Central de Inteligência.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "senderType": { "type": "string", "enum": ["human", "agent", "system"] },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 140 },
+        "senderRole": { "type": "string", "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 8000 },
+        "mentionedAgentIds": { "type": "array" },
+        "attachments": { "type": "array" },
+        "linkedProjectId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["sent", "processing", "error"] },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "clientTempId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "conversationId", "organizationId", "senderType", "senderId", "senderName", "content", "status", "createdBy", "createdAt"]
     }
   },
   "firestore": {
@@ -793,6 +842,14 @@
     "/organizations/{orgId}/agentMessages/{messageId}": {
       "schema": { "$ref": "AgentMessage" },
       "description": "Comunicação persistente Chief of Staff e inter-agentes."
+    },
+    "/organizations/{orgId}/agentConversations/{conversationId}": {
+      "schema": { "$ref": "AgentConversation" },
+      "description": "Conversas colaborativas da Central de Inteligência isoladas por organização e contexto."
+    },
+    "/organizations/{orgId}/agentConversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "AgentConversationMessage" },
+      "description": "Mensagens imutáveis dentro de cada conversa colaborativa."
     }
   }
 }

@@ -1035,6 +1035,65 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAgentConversation(data) {
+      return data.keys().hasAll([
+          'conversationId', 'organizationId', 'title', 'contextType',
+          'participantAgentIds', 'createdBy', 'archived', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId', 'organizationId', 'title', 'contextType', 'propertyId',
+          'propertyTitle', 'participantAgentIds', 'createdBy', 'createdByName',
+          'lastMessagePreview', 'lastSenderName', 'lastMessageAtIso', 'unreadCount',
+          'archived', 'createdAt', 'updatedAt'
+        ])
+        && data.conversationId is string && isValidId(data.conversationId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.contextType in ['general', 'property']
+        && isOptStr(data, 'propertyId', 128)
+        && isOptStr(data, 'propertyTitle', 200)
+        && data.participantAgentIds is list && data.participantAgentIds.size() <= 40
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && isOptStr(data, 'createdByName', 140)
+        && isOptStr(data, 'lastMessagePreview', 400)
+        && isOptStr(data, 'lastSenderName', 140)
+        && isOptStr(data, 'lastMessageAtIso', 40)
+        && (!( 'unreadCount' in data ) || (data.unreadCount is number && data.unreadCount >= 0 && data.unreadCount <= 10000))
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentConversationMessage(data) {
+      return data.keys().hasAll([
+          'messageId', 'conversationId', 'organizationId', 'senderType',
+          'senderId', 'senderName', 'content', 'status', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'conversationId', 'organizationId', 'propertyId',
+          'senderType', 'senderId', 'senderName', 'senderRole', 'content',
+          'mentionedAgentIds', 'attachments', 'linkedProjectId', 'status',
+          'errorMessage', 'clientTempId', 'createdBy', 'createdAt'
+        ])
+        && data.messageId is string && isValidId(data.messageId)
+        && data.conversationId is string && isValidId(data.conversationId)
+        && data.organizationId is string && data.organizationId.size() <= 128
+        && isOptStr(data, 'propertyId', 128)
+        && data.senderType in ['human', 'agent', 'system']
+        && data.senderId is string && data.senderId.size() <= 128
+        && data.senderName is string && data.senderName.size() <= 140
+        && isOptStr(data, 'senderRole', 160)
+        && data.content is string && data.content.size() <= 8000
+        && (!( 'mentionedAgentIds' in data ) || (data.mentionedAgentIds is list && data.mentionedAgentIds.size() <= 20))
+        && (!( 'attachments' in data ) || (data.attachments is list && data.attachments.size() <= 10))
+        && isOptStr(data, 'linkedProjectId', 128)
+        && data.status in ['sent', 'processing', 'error']
+        && isOptStr(data, 'errorMessage', 400)
+        && isOptStr(data, 'clientTempId', 128)
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
     // --- /users/{userId} (Strict PII Isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -1575,6 +1634,50 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if false;
+      }
+
+      // Collaborative Intelligence Conversations (independent multi-thread chat with real-time sync)
+      match /agentConversations/{conversationId} {
+        allow get: if isValidId(orgId) && isValidId(conversationId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(conversationId)
+          && isValidAgentConversation(incoming())
+          && incoming().conversationId == conversationId
+          && incoming().organizationId == orgId
+          && incoming().createdBy == request.auth.uid
+          && isMember(orgId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(conversationId)
+          && isValidAgentConversation(incoming())
+          && isMember(orgId)
+          && incoming().conversationId == existing().conversationId
+          && incoming().organizationId == existing().organizationId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'participantAgentIds', 'lastMessagePreview', 'lastSenderName',
+            'lastMessageAtIso', 'unreadCount', 'archived', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(orgId) && isValidId(conversationId)
+          && (isOrgAdmin(orgId) || existing().createdBy == request.auth.uid);
+
+        // Messages subcollection (immutable audit-safe history)
+        match /messages/{messageId} {
+          allow get: if isValidId(orgId) && isValidId(conversationId) && isValidId(messageId) && isMember(orgId);
+          allow list: if isMember(orgId);
+          allow create: if isVerified() && isValidId(orgId) && isValidId(conversationId) && isValidId(messageId)
+            && isValidAgentConversationMessage(incoming())
+            && incoming().messageId == messageId
+            && incoming().conversationId == conversationId
+            && incoming().organizationId == orgId
+            && isMember(orgId)
+            && exists(/databases/$(database)/documents/organizations/$(orgId)/agentConversations/$(conversationId))
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if false;
+        }
       }
 
       // Technical Jobs & sub-resources

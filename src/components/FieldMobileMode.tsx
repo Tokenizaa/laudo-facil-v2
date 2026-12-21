@@ -1,6 +1,13 @@
 import { AlertTriangle, ArrowLeft, Camera, CheckSquare, RefreshCw, Save } from 'lucide-react';
 import { useState } from 'react';
-import { listFindings, listInspections, listPhotos, saveFinding, saveInspection, savePhoto } from '../lib/dataService';
+import {
+  listFindings,
+  listInspections,
+  listPhotos,
+  saveFinding,
+  saveInspection,
+  savePhoto,
+} from '../lib/dataService';
 import {
   compressImageFile,
   detectSyncConflict,
@@ -10,6 +17,7 @@ import {
   updateOfflineItem,
   type OfflineQueueItem,
 } from '../lib/offlineSync';
+import { toUserFriendlyError } from '../lib/userMessages';
 import { MODALITY_LABELS, type Property, type TechnicalJob } from '../types/domain';
 import { useOnlineStatus } from './PWAInstallButton';
 
@@ -51,7 +59,7 @@ export function FieldMobileMode({
     'Medições básicas conferidas',
     'Fachadas fotografadas',
     'Ambientes internos inspecionados',
-    'Anomalias identificadas e numeradas',
+    'Ocorrências identificadas e numeradas',
   ];
 
   const makeLocalId = (prefix: string) => {
@@ -68,7 +76,7 @@ export function FieldMobileMode({
     const payload = {
       number: Date.now() % 1000,
       room: room.trim() || 'Registro de campo',
-      element: 'Inspeção mobile',
+      element: 'Inspeção de campo',
       category: 'Constatação de campo',
       severity: 'media',
       statementType: 'constatacao',
@@ -99,15 +107,16 @@ export function FieldMobileMode({
         setNote('');
         setMeasurement('');
         setCheckedItems([]);
-      } catch (idbErr) {
+      } catch (err) {
+        console.error('Erro ao salvar anotação offline:', err);
         setFeedback(
-          `FALHA CRÍTICA: não foi possível gravar localmente (${idbErr instanceof Error ? idbErr.message : 'erro de IndexedDB'}). Mantenha esta tela aberta e copie sua anotação.`,
+          'Não foi possível guardar sua anotação neste aparelho. Mantenha esta tela aberta e tente novamente.',
         );
       }
     };
 
     if (!isOnline) {
-      await persistOffline('Sem conexão: registro salvo na fila offline segura (IndexedDB).');
+      await persistOffline('Sem internet: anotação guardada neste aparelho e será enviada quando a rede voltar.');
       return;
     }
 
@@ -119,14 +128,14 @@ export function FieldMobileMode({
         localEntityId,
         { idempotentCreate: true },
       );
-      setFeedback('Registro salvo diretamente na nuvem.');
+      setFeedback('Registro salvo com sucesso.');
       setRoom('');
       setNote('');
       setMeasurement('');
       setCheckedItems([]);
       await onRefreshJobs();
     } catch {
-      await persistOffline('Erro de rede: registro protegido na fila local (IndexedDB) para sincronização posterior.');
+      await persistOffline('Oscilação de rede: registro guardado neste aparelho para envio automático.');
     }
   };
 
@@ -139,7 +148,7 @@ export function FieldMobileMode({
       const payload = {
         number: Date.now() % 1000,
         room: room.trim() || 'Campo',
-        caption: note.trim() || `Registro mobile — ${new Date().toLocaleTimeString('pt-BR')}`,
+        caption: note.trim() || `Foto de campo — ${new Date().toLocaleTimeString('pt-BR')}`,
         takenDate: new Date().toISOString().slice(0, 10),
         dataUrl,
         mimeType: 'image/jpeg',
@@ -147,7 +156,7 @@ export function FieldMobileMode({
       if (isOnline) {
         try {
           await savePhoto(orgId, selectedJobId, payload, localPhotoId);
-          setFeedback('Foto capturada e enviada para o laudo.');
+          setFeedback('Foto enviada e anexada ao trabalho.');
         } catch {
           await enqueueOfflineItem({
             id: `field_${localPhotoId}`,
@@ -159,7 +168,7 @@ export function FieldMobileMode({
             baseSyncVersion: 0,
           });
           await onRefreshQueue();
-          setFeedback('Falha de rede: fotografia protegida na fila offline (IndexedDB).');
+          setFeedback('Oscilação de rede: foto guardada neste aparelho para envio posterior.');
         }
       } else {
         await enqueueOfflineItem({
@@ -172,13 +181,12 @@ export function FieldMobileMode({
           baseSyncVersion: 0,
         });
         await onRefreshQueue();
-        setFeedback('Offline: fotografia salva localmente (IndexedDB).');
+        setFeedback('Sem internet: foto guardada neste aparelho com segurança.');
       }
       e.target.value = '';
     } catch (err) {
-      setFeedback(
-        `Falha ao salvar fotografia: ${err instanceof Error ? err.message : 'erro inesperado ou IndexedDB indisponível'}.`,
-      );
+      console.error('Erro ao salvar foto:', err);
+      setFeedback(toUserFriendlyError(err, 'Não foi possível salvar esta fotografia.'));
     }
   };
 
@@ -204,7 +212,7 @@ export function FieldMobileMode({
               ...item,
               status: 'conflito',
               conflictServerVersion: serverMatch.syncVersion,
-              conflictMessage: 'Vistoria alterada por outro dispositivo antes da sincronização.',
+              conflictMessage: 'Esta vistoria também foi alterada em outro aparelho.',
             });
             conflicts++;
             continue;
@@ -224,7 +232,7 @@ export function FieldMobileMode({
               ...item,
               status: 'conflito',
               conflictServerVersion: serverVer,
-              conflictMessage: `Achado ${item.entityId} já existe no servidor (v${serverVer}). Escolha manter servidor, sobrescrever ou mesclar.`,
+              conflictMessage: 'Esta constatação também foi atualizada online. Escolha como manter os dados.',
             });
             conflicts++;
             continue;
@@ -240,7 +248,6 @@ export function FieldMobileMode({
           const serverList = await listPhotos(item.orgId, item.jobId);
           const serverMatch = serverList.find((s) => s.id === item.entityId);
           if (serverMatch) {
-            // Idempotent: foto já presente no servidor com o mesmo ID local
             await removeOfflineItem(item.id);
             synced++;
             continue;
@@ -256,7 +263,7 @@ export function FieldMobileMode({
         synced++;
       } catch (err) {
         errors++;
-        console.error('Sync item error:', err);
+        console.error('Erro ao sincronizar item:', err);
       }
     }
 
@@ -264,9 +271,9 @@ export function FieldMobileMode({
     await onRefreshJobs();
     setSyncing(false);
     setFeedback(
-      `${synced} item(ns) sincronizado(s)` +
-        (conflicts ? ` · ${conflicts} conflito(s) aguardando decisão manual` : '') +
-        (errors ? ` · ${errors} erro(s) mantido(s) na fila` : '') +
+      `${synced} item(ns) enviado(s)` +
+        (conflicts ? ` · ${conflicts} aguardando sua escolha` : '') +
+        (errors ? ` · ${errors} mantido(s) neste aparelho` : '') +
         '.',
     );
   };
@@ -318,60 +325,82 @@ export function FieldMobileMode({
         }
       }
       await onRefreshQueue();
-      setFeedback('Conflito resolvido sem perda silenciosa de dados.');
+      setFeedback('Divergência resolvida mantendo suas anotações seguras.');
     } catch (err) {
-      setFeedback(`Falha ao resolver conflito: ${err instanceof Error ? err.message : 'erro inesperado'}.`);
+      console.error('Erro ao resolver conflito:', err);
+      setFeedback(toUserFriendlyError(err, 'Não foi possível concluir a revisão agora.'));
     }
   };
 
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
-      <div className="border-b border-slate-200 pb-4 flex items-center justify-between gap-4">
+      <div className="border-b border-line pb-4 flex items-center justify-between gap-4">
         <div>
-          {onBack && <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"><ArrowLeft className="h-3.5 w-3.5" />Voltar ao trabalho</button>}
-          <h1 className="font-display text-2xl font-semibold text-slate-900">Captura de campo</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Registre fotos, medições e constatações no local. Sem conexão, os dados ficam na fila segura e sincronizam quando a rede voltar.
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Voltar ao trabalho
+            </button>
+          )}
+          <h1 className="font-display text-2xl font-semibold text-ink">Captura de campo</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Registre fotos, medições e observações no local. Mesmo sem internet, tudo fica salvo com segurança.
           </p>
         </div>
         <button
           type="button"
           disabled={!isOnline || syncing || queue.length === 0}
-          onClick={handleSyncQueue}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 min-h-[44px] text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+          onClick={() => void handleSyncQueue()}
+          className="bt-btn bt-btn-secondary text-xs shrink-0"
         >
           <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
-          Sincronizar ({queue.length})
+          Enviar ({queue.length})
         </button>
       </div>
 
       {feedback && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-900">
+        <div className="rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-4 py-3 text-xs font-medium text-[var(--status-info-fg)]">
           {feedback}
         </div>
       )}
 
       {/* Conflict Resolution Panel */}
       {queue.filter((i) => i.status === 'conflito').length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
-          <p className="inline-flex items-center gap-2 text-sm font-semibold text-amber-900">
+        <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-3">
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--status-warning-fg)]">
             <AlertTriangle className="h-4 w-4" />
-            Conflitos detectados na sincronização
+            Registros que precisam da sua revisão
           </p>
           {queue
             .filter((i) => i.status === 'conflito')
             .map((item) => (
-              <div key={item.id} className="rounded-lg bg-white border border-amber-200 p-3 space-y-2 text-xs">
-                <p className="font-medium text-slate-900">{item.conflictMessage}</p>
+              <div key={item.id} className="rounded-lg bg-surface border border-line p-3 space-y-2 text-xs">
+                <p className="font-medium text-ink">{item.conflictMessage}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => handleResolveConflict(item, 'merge_notes')} className="rounded-lg bg-blue-700 px-3 py-2 text-white font-medium min-h-[40px] cursor-pointer">
-                    Mesclar anotações
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveConflict(item, 'merge_notes')}
+                    className="rounded-lg bg-brand px-3 py-2 text-white font-medium min-h-[40px] cursor-pointer"
+                  >
+                    Unir anotações
                   </button>
-                  <button type="button" onClick={() => handleResolveConflict(item, 'use_local')} className="rounded-lg border border-slate-300 px-3 py-2 text-slate-800 font-medium min-h-[40px] cursor-pointer">
-                    Priorizar celular
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveConflict(item, 'use_local')}
+                    className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink font-medium min-h-[40px] cursor-pointer"
+                  >
+                    Usar deste aparelho
                   </button>
-                  <button type="button" onClick={() => handleResolveConflict(item, 'keep_server')} className="rounded-lg border border-slate-300 px-3 py-2 text-slate-800 font-medium min-h-[40px] cursor-pointer">
-                    Manter servidor
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveConflict(item, 'keep_server')}
+                    className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink font-medium min-h-[40px] cursor-pointer"
+                  >
+                    Manter versão online
                   </button>
                 </div>
               </div>
@@ -380,13 +409,15 @@ export function FieldMobileMode({
       )}
 
       {/* Field Capture Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+      <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">Trabalho ativo</label>
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Trabalho ativo
+          </label>
           <select
             value={selectedJobId}
             onChange={(e) => setSelectedJobId(e.target.value)}
-            className="w-full min-h-[46px] rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
+            className="bt-input min-h-[46px]"
           >
             <option value="">Selecione um trabalho</option>
             {jobs.map((j) => (
@@ -396,7 +427,7 @@ export function FieldMobileMode({
             ))}
           </select>
           {selectedJob && (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-ink-muted">
               {MODALITY_LABELS[selectedJob.modality]}
               {selectedProp ? ` · ${selectedProp.address || selectedProp.city}` : ''}
             </p>
@@ -404,38 +435,44 @@ export function FieldMobileMode({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">Ambiente / Setor</label>
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Ambiente ou setor
+          </label>
           <input
             value={room}
             onChange={(e) => setRoom(e.target.value)}
             placeholder="Ex.: Sala, Fachada Sul, Cobertura..."
-            className="w-full min-h-[46px] rounded-lg border border-slate-300 px-3 text-sm"
+            className="bt-input min-h-[46px]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">Anotação técnica / Constatação</label>
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Anotação técnica
+          </label>
           <textarea
             rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Descreva objetivamente o que foi observado em campo..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+            placeholder="Descreva objetivamente o que foi observado no local..."
+            className="bt-input"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">Medições</label>
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Medições
+          </label>
           <input
             value={measurement}
             onChange={(e) => setMeasurement(e.target.value)}
             placeholder="Ex.: Abertura 0,3 mm · Comprimento 1,2 m"
-            className="w-full min-h-[46px] rounded-lg border border-slate-300 px-3 text-sm font-mono"
+            className="bt-input min-h-[46px] font-mono"
           />
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
+          <p className="text-xs font-medium text-ink-secondary inline-flex items-center gap-1.5">
             <CheckSquare className="h-3.5 w-3.5" /> Checklist rápido
           </p>
           {quickChecklist.map((label) => {
@@ -443,8 +480,10 @@ export function FieldMobileMode({
             return (
               <label
                 key={label}
-                className={`flex items-center gap-3 rounded-lg border px-3.5 min-h-[46px] text-sm cursor-pointer ${
-                  active ? 'border-blue-700 bg-blue-50/60 text-slate-900' : 'border-slate-200 text-slate-700'
+                className={`flex items-center gap-3 rounded-lg border px-3.5 min-h-[46px] text-sm cursor-pointer transition-colors ${
+                  active
+                    ? 'border-brand bg-brand-soft text-ink'
+                    : 'border-line bg-surface text-ink-secondary hover:bg-surface-hover'
                 }`}
               >
                 <input
@@ -455,7 +494,7 @@ export function FieldMobileMode({
                       prev.includes(label) ? prev.filter((i) => i !== label) : [...prev, label],
                     )
                   }
-                  className="h-4 w-4 accent-blue-700"
+                  className="h-4 w-4 accent-[var(--accent-primary)]"
                 />
                 {label}
               </label>
@@ -464,16 +503,22 @@ export function FieldMobileMode({
         </div>
 
         <div className="grid grid-cols-2 gap-3 pt-2">
-          <label className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 min-h-[48px] text-sm font-medium text-slate-900 cursor-pointer hover:bg-slate-50">
+          <label className="bt-btn bt-btn-secondary min-h-[48px] text-sm cursor-pointer">
             <Camera className="h-4 w-4" />
             Fotografar
-            <input type="file" accept="image/*" capture="environment" onChange={handleQuickPhoto} className="hidden" />
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => void handleQuickPhoto(e)}
+              className="hidden"
+            />
           </label>
           <button
             type="button"
             disabled={!selectedJobId}
-            onClick={handleQuickSaveNote}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 min-h-[48px] text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+            onClick={() => void handleQuickSaveNote()}
+            className="bt-btn bt-btn-primary min-h-[48px] text-sm"
           >
             <Save className="h-4 w-4" />
             {isOnline ? 'Salvar' : 'Salvar offline'}
@@ -483,12 +528,26 @@ export function FieldMobileMode({
 
       {/* Local Queue */}
       {queue.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-          <p className="text-xs font-semibold text-slate-900">Fila offline pendente ({queue.length})</p>
+        <div className="rounded-xl border border-line bg-surface p-4 space-y-2">
+          <p className="text-xs font-semibold text-ink">
+            Aguardando envio ({queue.length})
+          </p>
           {queue.map((item) => (
-            <div key={item.id} className="flex items-center justify-between text-xs py-2 border-t border-slate-100">
-              <span>{item.entityType} · {item.status}</span>
-              <span className="font-mono text-slate-500">{item.createdAtIso.slice(11, 19)}</span>
+            <div
+              key={item.id}
+              className="flex items-center justify-between text-xs py-2 border-t border-line text-ink-secondary"
+            >
+              <span>
+                {item.entityType === 'photo'
+                  ? 'Fotografia'
+                  : item.entityType === 'inspection'
+                    ? 'Vistoria'
+                    : 'Anotação'}{' '}
+                · {item.status === 'conflito' ? 'Precisa de revisão' : 'Aguardando rede'}
+              </span>
+              <span className="font-mono text-ink-muted tabular-nums">
+                {item.createdAtIso.slice(11, 19)}
+              </span>
             </div>
           ))}
         </div>

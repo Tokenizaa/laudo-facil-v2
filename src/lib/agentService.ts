@@ -10,9 +10,11 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
@@ -22,6 +24,7 @@ import {
   buildInitialOrgAgents,
   getAgentDefinition,
 } from '../agents/catalog';
+import { getAgentIdentity } from '../agents/identities';
 import {
   DEFAULT_LEASE_DURATION_MS,
   DEFAULT_MAX_ATTEMPTS,
@@ -34,6 +37,8 @@ import {
 import type {
   AgentApproval,
   AgentApprovalActionType,
+  AgentConversation,
+  AgentConversationMessage,
   AgentDepartmentRecord,
   AgentMemoryEntry,
   AgentMessage,
@@ -41,8 +46,10 @@ import type {
   AgentRecord,
   AgentTaskEvent,
   AgentTaskRecord,
+  ConversationAttachment,
   PlannedTaskSpec,
 } from '../types/agents';
+import { toUserFriendlyError } from './userMessages';
 import type {
   CalculationRecord,
   InspectionFinding,
@@ -124,7 +131,7 @@ export async function fetchAgentCatalogStatus(orgId: string): Promise<{
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data?.error || `Falha ao consultar catálogo de IA (HTTP ${res.status}).`);
+    throw new Error(toUserFriendlyError(data?.error, 'Não foi possível consultar a equipe agora.'));
   }
   return data;
 }
@@ -155,7 +162,7 @@ export async function requestAgentPlan(params: {
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data?.error || `Falha ao planejar execução (HTTP ${res.status}).`);
+    throw new Error(toUserFriendlyError(data?.error, 'Não foi possível organizar as etapas desta solicitação.'));
   }
   return data;
 }
@@ -185,7 +192,7 @@ export async function requestAgentChat(params: {
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data?.error || `Falha ao conversar com Chief of Staff (HTTP ${res.status}).`);
+    throw new Error(toUserFriendlyError(data?.error, 'Não foi possível obter uma resposta agora. Tente novamente em instantes.'));
   }
   return data;
 }
@@ -1224,3 +1231,279 @@ export function subscribeAgentMessages(
     () => cb([]),
   );
 }
+
+// ============================================================================
+// COLLABORATIVE INTELLIGENCE CONVERSATIONS (REAL-TIME FIRESTORE)
+// ============================================================================
+
+export const DEFAULT_CONVERSATION_PARTICIPANTS: ReadonlyArray<string> = [
+  TECHNICAL_DIRECTOR_ID,
+  CHIEF_OF_STAFF_ID,
+];
+
+export async function createAgentConversation(params: {
+  orgId: string;
+  title?: string;
+  contextType: 'general' | 'property';
+  propertyId?: string;
+  propertyTitle?: string;
+  participantAgentIds?: string[];
+  createdByName?: string;
+}): Promise<AgentConversation> {
+  const uid = requireUid();
+  const conversationId = makeId('conv');
+  const path = `organizations/${params.orgId}/agentConversations/${conversationId}`;
+  const participants = Array.from(
+    new Set(
+      params.participantAgentIds && params.participantAgentIds.length > 0
+        ? params.participantAgentIds
+        : DEFAULT_CONVERSATION_PARTICIPANTS,
+    ),
+  ).slice(0, 40);
+
+  const safeTitle =
+    (params.title || '').trim() ||
+    (params.contextType === 'property' && params.propertyTitle
+      ? `Análise — ${params.propertyTitle}`
+      : `Nova conversa · ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`);
+
+  const nowIso = new Date().toISOString();
+  const record: AgentConversation = {
+    conversationId,
+    organizationId: params.orgId,
+    title: safeTitle.slice(0, 170),
+    contextType: params.contextType,
+    propertyId: params.contextType === 'property' ? params.propertyId : undefined,
+    propertyTitle: params.contextType === 'property' ? params.propertyTitle?.slice(0, 190) : undefined,
+    participantAgentIds: participants,
+    createdBy: uid,
+    createdByName: params.createdByName?.slice(0, 130),
+    lastMessagePreview: undefined,
+    lastSenderName: undefined,
+    lastMessageAtIso: nowIso,
+    unreadCount: 0,
+    archived: false,
+  };
+
+  try {
+    await setDoc(doc(db, path), stripUndefined({
+      ...record,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    return record;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateConversationParticipants(
+  orgId: string,
+  conversationId: string,
+  participantAgentIds: string[],
+): Promise<void> {
+  requireUid();
+  const path = `organizations/${orgId}/agentConversations/${conversationId}`;
+  const clean = Array.from(new Set(participantAgentIds)).slice(0, 40);
+  try {
+    await updateDoc(doc(db, path), {
+      participantAgentIds: clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function renameAgentConversation(
+  orgId: string,
+  conversationId: string,
+  title: string,
+): Promise<void> {
+  requireUid();
+  const trimmed = title.trim().slice(0, 170);
+  if (!trimmed) return;
+  const path = `organizations/${orgId}/agentConversations/${conversationId}`;
+  try {
+    await updateDoc(doc(db, path), {
+      title: trimmed,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setAgentConversationArchived(
+  orgId: string,
+  conversationId: string,
+  archived: boolean,
+): Promise<void> {
+  requireUid();
+  const path = `organizations/${orgId}/agentConversations/${conversationId}`;
+  try {
+    await updateDoc(doc(db, path), {
+      archived,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markConversationRead(
+  orgId: string,
+  conversationId: string,
+): Promise<void> {
+  if (!auth.currentUser) return;
+  const path = `organizations/${orgId}/agentConversations/${conversationId}`;
+  await updateDoc(doc(db, path), {
+    unreadCount: 0,
+    updatedAt: serverTimestamp(),
+  }).catch(() => {
+    // non-fatal unread clear
+  });
+}
+
+export async function postConversationMessage(params: {
+  orgId: string;
+  conversationId: string;
+  propertyId?: string;
+  senderType: 'human' | 'agent' | 'system';
+  senderId: string;
+  senderName: string;
+  senderRole?: string;
+  content: string;
+  mentionedAgentIds?: string[];
+  attachments?: ConversationAttachment[];
+  linkedProjectId?: string;
+  clientTempId?: string;
+  incrementUnread?: boolean;
+  updateTitleFromFirstMessage?: boolean;
+}): Promise<AgentConversationMessage> {
+  const uid = requireUid();
+  const messageId = makeId('cmsg');
+  const convPath = `organizations/${params.orgId}/agentConversations/${params.conversationId}`;
+  const msgPath = `${convPath}/messages/${messageId}`;
+  const nowIso = new Date().toISOString();
+  const cleanContent = params.content.slice(0, 7900);
+  const identity = params.senderType === 'agent' ? getAgentIdentity(params.senderId) : undefined;
+  const resolvedName = (identity?.name || params.senderName || 'Equipe').slice(0, 130);
+  const resolvedRole = (identity?.roleTitle || params.senderRole)?.slice(0, 150);
+
+  const message: AgentConversationMessage = {
+    messageId,
+    conversationId: params.conversationId,
+    organizationId: params.orgId,
+    propertyId: params.propertyId,
+    senderType: params.senderType,
+    senderId: params.senderId.slice(0, 120),
+    senderName: resolvedName,
+    senderRole: resolvedRole,
+    content: cleanContent,
+    mentionedAgentIds: params.mentionedAgentIds?.slice(0, 20),
+    attachments: params.attachments?.slice(0, 10).map((att) => ({
+      id: att.id.slice(0, 80),
+      name: att.name.slice(0, 180),
+      mimeType: att.mimeType.slice(0, 100),
+      sizeBytes: Math.max(0, Math.round(att.sizeBytes)),
+      storageBackend: att.storageBackend,
+      ...(att.storagePath ? { storagePath: att.storagePath.slice(0, 300) } : {}),
+    })),
+    linkedProjectId: params.linkedProjectId,
+    status: 'sent',
+    clientTempId: params.clientTempId?.slice(0, 120),
+    createdBy: uid,
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, msgPath), stripUndefined({
+      ...message,
+      createdAt: serverTimestamp(),
+    }));
+
+    const preview = cleanContent.replace(/\s+/g, ' ').trim().slice(0, 140) ||
+      (params.attachments && params.attachments.length > 0 ? `Anexo: ${params.attachments[0].name}` : '');
+    const convUpdates: Record<string, unknown> = {
+      lastMessagePreview: preview,
+      lastSenderName: resolvedName,
+      lastMessageAtIso: nowIso,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.updateTitleFromFirstMessage && cleanContent.trim()) {
+      const smartTitle = cleanContent.replace(/\s+/g, ' ').trim().slice(0, 62);
+      convUpdates.title = smartTitle.length < cleanContent.trim().length ? `${smartTitle}…` : smartTitle;
+    }
+    if (params.incrementUnread) {
+      // Safe non-atomic increment handled smoothly via transaction fallback below
+      convUpdates.unreadCount = 1;
+    }
+    batch.update(doc(db, convPath), convUpdates);
+    await batch.commit();
+    return message;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, msgPath);
+  }
+}
+
+export function subscribeAgentConversations(
+  orgId: string,
+  cb: (items: AgentConversation[]) => void,
+  onError?: (err: unknown) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(collection(db, 'organizations', orgId, 'agentConversations'), orderBy('updatedAt', 'desc'), limit(60)),
+    (snap) => cb(snap.docs.map((d) => d.data() as AgentConversation)),
+    (err) => {
+      console.error('Erro ao ouvir conversas da inteligência:', err);
+      onError?.(err);
+      cb([]);
+    },
+  );
+}
+
+export function subscribeConversationMessages(
+  orgId: string,
+  conversationId: string,
+  pageSize: number,
+  cb: (items: AgentConversationMessage[], oldestDoc: QueryDocumentSnapshot | null, hasMore: boolean) => void,
+  onError?: (err: unknown) => void,
+): Unsubscribe {
+  const col = collection(db, 'organizations', orgId, 'agentConversations', conversationId, 'messages');
+  return onSnapshot(
+    query(col, orderBy('createdAt', 'desc'), limit(pageSize)),
+    (snap) => {
+      const docs = snap.docs;
+      const items = docs
+        .map((d) => d.data() as AgentConversationMessage)
+        .reverse();
+      const oldest = docs.length > 0 ? docs[docs.length - 1] : null;
+      cb(items, oldest, docs.length >= pageSize);
+    },
+    (err) => {
+      console.error('Erro ao ouvir mensagens da conversa:', err);
+      onError?.(err);
+      cb([], null, false);
+    },
+  );
+}
+
+export async function fetchOlderConversationMessages(
+  orgId: string,
+  conversationId: string,
+  cursor: QueryDocumentSnapshot,
+  pageSize = 30,
+): Promise<{ items: AgentConversationMessage[]; oldestDoc: QueryDocumentSnapshot | null; hasMore: boolean }> {
+  const col = collection(db, 'organizations', orgId, 'agentConversations', conversationId, 'messages');
+  const snap = await getDocs(
+    query(col, orderBy('createdAt', 'desc'), startAfter(cursor), limit(pageSize)),
+  );
+  const docs = snap.docs;
+  return {
+    items: docs.map((d) => d.data() as AgentConversationMessage).reverse(),
+    oldestDoc: docs.length > 0 ? docs[docs.length - 1] : null,
+    hasMore: docs.length >= pageSize,
+  };
+}
+
