@@ -372,8 +372,12 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
         resources = [pageUrl.toString()];
       } else {
         const html = await fetchText(pageUrl, 1_500_000);
-        const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-        pageTitle = decodeHtml(safeText(title?.[1] || pageUrl.hostname, 180));
+        const lowerHtml = html.toLowerCase();
+        const titleStart = lowerHtml.indexOf('<title');
+        const titleTagEnd = titleStart >= 0 ? html.indexOf('>', titleStart) : -1;
+        const titleEnd = titleTagEnd >= 0 ? lowerHtml.indexOf('</title>', titleTagEnd + 1) : -1;
+        const titleText = titleEnd >= 0 ? html.slice(titleTagEnd + 1, titleEnd) : '';
+        pageTitle = decodeHtml(safeText(titleText || pageUrl.hostname, 180));
         resources = [...html.matchAll(/href=["']([^"']+\.(?:csv|json|geojson)(?:\?[^"']*)?)["']/gi)]
           .map(match => {
             try { return new URL(decodeHtml(match[1]), pageUrl).toString(); } catch { return ''; }
