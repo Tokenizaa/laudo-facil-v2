@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -15,26 +15,12 @@ export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Resolve a pending redirect before subscribing to auth state. Popup is the
-// primary Chrome flow; redirect is only a fallback when the browser blocks it.
-export let authRedirectError: { code: string; message: string } | null = null;
-
-export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) => {
-  const authError = error as { code?: string; message?: string };
-  authRedirectError = {
-    code: typeof authError?.code === 'string' ? authError.code : 'auth/redirect-result-failed',
-    message: typeof authError?.message === 'string' ? authError.message : String(error),
-  };
-  console.error('[Google Authentication] Redirect result failed:', authRedirectError);
-  return null;
-});
-
+// Keep the original, proven Google popup flow. No redirect callback is
+// required for this application: the Firebase auth observer handles the session.
 export type GoogleSignInResult = { requiresStandalone: true } | { requiresStandalone: false };
 
 const PRODUCTION_APP_URL = 'https://laudo-facil-v2.vercel.app/';
 
-// AI Studio embeds the preview in a cross-origin frame. OAuth must run on the
-// deployed origin, never inside the embedded preview.
 export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
   if (window.self !== window.top) {
     try {
@@ -45,33 +31,18 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
     } catch (navigationError) {
       console.warn('[Google Authentication] Top-level navigation was blocked:', navigationError);
     }
-
     const opened = window.open(PRODUCTION_APP_URL, '_blank');
     if (opened) {
       try { opened.opener = null; } catch { /* no-op */ }
       return { requiresStandalone: true };
     }
-
-    const error = new Error('Não foi possível abrir a versão publicada. Acesse https://laudo-facil-v2.vercel.app/ em uma nova aba.');
+    const error = new Error('Abra a versão publicada em uma nova aba para entrar.');
     Object.assign(error, { code: 'auth/standalone-required' });
     throw error;
   }
 
-  try {
-    // Start the popup directly in the click gesture. Awaiting another operation
-    // first can make Chrome treat the popup as unsolicited and block it.
-    await signInWithPopup(auth, googleProvider);
-    return { requiresStandalone: false };
-  } catch (error) {
-    const code = (error as { code?: string } | null)?.code;
-    if (code !== 'auth/popup-blocked') throw error;
-
-    // Full-page redirect is the fallback only when Chrome explicitly blocks
-    // the popup; it is not the default path because third-party storage
-    // partitioning can interrupt Firebase's cross-domain redirect helper.
-    await signInWithRedirect(auth, googleProvider);
-    return { requiresStandalone: false };
-  }
+  await signInWithPopup(auth, googleProvider);
+  return { requiresStandalone: false };
 };
 export const logOutUser = () => signOut(auth);
 
