@@ -368,13 +368,13 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
     try {
       let resources: string[] = [];
       let pageTitle = pageUrl.hostname;
-      if (/\\.(csv|json|geojson)(\\?|$)/i.test(pageUrl.pathname + pageUrl.search)) {
+      if (/\.(csv|json|geojson)(\?|$)/i.test(pageUrl.pathname + pageUrl.search)) {
         resources = [pageUrl.toString()];
       } else {
         const html = await fetchText(pageUrl, 1_500_000);
-        const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+        const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
         pageTitle = decodeHtml(safeText(title?.[1] || pageUrl.hostname, 180));
-        resources = [...html.matchAll(/href=["']([^"']+\\.(?:csv|json|geojson)(?:\\?[^"']*)?)["']/gi)]
+        resources = [...html.matchAll(/href=["']([^"']+\.(?:csv|json|geojson)(?:\?[^"']*)?)["']/gi)]
           .map(match => {
             try { return new URL(decodeHtml(match[1]), pageUrl).toString(); } catch { return ''; }
           }).filter(Boolean);
@@ -388,12 +388,12 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
           const text = await fetchText(resourceUrl);
           const dataset = { title: pageTitle, organization: { title: pageUrl.hostname }, license_title: 'Consultar licença da fonte municipal original.' };
           const resource = { url: resourceUrl.toString() };
-          if (/json|geojson/i.test(resourceUrl.pathname) || /^[\\s]*[\\[{]/.test(text)) {
+          if (/json|geojson/i.test(resourceUrl.pathname) || /^[\s]*[\[{]/.test(text)) {
             listings.push(...recordsToListings(extractRows(JSON.parse(text)), criteria, dataset, resource));
           } else {
             const rows = parseCsv(text);
             if (rows.length < 2) continue;
-            const headers = rows[0].map(v => v.replace(/^\\uFEFF/, '').trim());
+            const headers = rows[0].map(v => v.replace(/^\uFEFF/, '').trim());
             for (const row of rows.slice(1, MAX_ROWS_PER_RESOURCE + 1)) {
               const item = rowToItbiListing(headers, row, criteria, dataset, resource);
               if (item) listings.push(item);
