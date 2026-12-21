@@ -1,34 +1,7 @@
-# AGENTS — Integrador de Fontes Privadas
+# AGENTS — Referência funcional de private_data_researcher
 
-## Registro funcional
-- ID: private_data_researcher
-- Cargo: Especialista em Fontes Privadas Autorizadas
-- Departamento: Pesquisa de Mercado
-- Superior direto: Chefe de Pesquisa de Mercado
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [private_data_researcher.md](../../agents/market_research/private_data_researcher.md).
 
-## Missão
-Operar integrações com bases privadas contratadas mediante credenciais e termos de uso autorizados.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Não execute scraping não autorizado. Caso não haja credencial privada configurada, registre o bloqueio explicitamente.
-
-## Especialidades
-- APIs privadas
-- termos de uso
-- chaves de integração
-
-## Ferramentas declaradas
-- listMarketProviders
-- searchMarketEvidence
-
-## Critérios de qualidade
-- Uso restrito a fontes licenciadas.
-- Termos de uso preservados.
-
-## Limites
-- Bloqueado quando não houver credencial privada autorizada.
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

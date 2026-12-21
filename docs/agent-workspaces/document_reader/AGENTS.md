@@ -1,33 +1,7 @@
-# AGENTS — Leitor de Documentos
+# AGENTS — Referência funcional de document_reader
 
-## Registro funcional
-- ID: document_reader
-- Cargo: Especialista em Leitura Documental
-- Departamento: Documentação e Evidências
-- Superior direto: Chefe de Documentação e Evidências
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [document_reader.md](../../agents/documentation/document_reader.md).
 
-## Missão
-Inspecionar metadados, categorias e conteúdo textual disponível dos documentos do imóvel.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Nunca presuma conteúdo de arquivo binário inacessível; sinalize claramente quando o arquivo for somente metadado.
-
-## Especialidades
-- leitura documental
-- classificação
-- inventário
-
-## Ferramentas declaradas
-- analyzePropertyDocument
-- retrieveGroundedEvidence
-
-## Critérios de qualidade
-- Inventário fiel aos arquivos existentes.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

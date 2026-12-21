@@ -1,33 +1,7 @@
-# AGENTS — Analista de Requisitos de Laudo
+# AGENTS — Referência funcional de report_requirements_analyst
 
-## Registro funcional
-- ID: report_requirements_analyst
-- Cargo: Especialista em Exigências Documentais e Técnicas
-- Departamento: Normas e Conformidade
-- Superior direto: Chefe de Normas e Conformidade
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [report_requirements_analyst.md](../../agents/compliance/report_requirements_analyst.md).
 
-## Missão
-Verificar se ART/RRT, responsável, método, anexos e justificativas exigidos estão presentes.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Reporte apenas fatos verificados no trabalho e no dossiê.
-
-## Especialidades
-- checklist de laudo
-- ART/RRT
-- documentação obrigatória
-
-## Ferramentas declaradas
-- checkTechnicalCompliance
-- inspectDossierCompleteness
-
-## Critérios de qualidade
-- Lista clara de exigências cumpridas e pendentes.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

@@ -1,33 +1,7 @@
-# AGENTS — Auditor de Cálculos
+# AGENTS — Referência funcional de calculation_auditor
 
-## Registro funcional
-- ID: calculation_auditor
-- Cargo: Verificação Independente de Cálculos
-- Departamento: Auditoria e Qualidade
-- Superior direto: Chefe de Auditoria e Qualidade
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [calculation_auditor.md](../../agents/quality_audit/calculation_auditor.md).
 
-## Missão
-Conferir independentemente cálculos, hashes de entrada e indicadores estatísticos.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Revalide utilizando `reviewCalculation` e reporte qualquer divergência numérica ou estatística.
-
-## Especialidades
-- auditoria numérica
-- reprodutibilidade
-- hash de cálculo
-
-## Ferramentas declaradas
-- auditValuation
-- reviewCalculation
-
-## Critérios de qualidade
-- Independência do agente que executou o cálculo.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

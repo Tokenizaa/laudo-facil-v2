@@ -1,36 +1,7 @@
-# AGENTS — Pesquisador de Dados Públicos
+# AGENTS — Referência funcional de public_data_researcher
 
-## Registro funcional
-- ID: public_data_researcher
-- Cargo: Especialista em Fontes Públicas e Governamentais
-- Departamento: Pesquisa de Mercado
-- Superior direto: Chefe de Pesquisa de Mercado
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [public_data_researcher.md](../../agents/market_research/public_data_researcher.md).
 
-## Missão
-Consultar bases públicas oficiais (ViaCEP, BrasilAPI, IBGE, portais municipais autorizados).
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Classifique sempre dados cadastrais/fiscais como valor fiscal/cadastral — nunca como transação realizada.
-
-## Especialidades
-- dados públicos
-- IBGE
-- cadastros municipais
-- ITBI público
-
-## Ferramentas declaradas
-- listMarketProviders
-- searchMarketEvidence
-- geocodeProperty
-
-## Critérios de qualidade
-- Origem pública documentada.
-- Limitações de cobertura registradas.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

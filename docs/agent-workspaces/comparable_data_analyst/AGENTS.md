@@ -1,35 +1,7 @@
-# AGENTS — Analista de Dados Comparáveis
+# AGENTS — Referência funcional de comparable_data_analyst
 
-## Registro funcional
-- ID: comparable_data_analyst
-- Cargo: Especialista em Normalização e Deduplicação
-- Departamento: Pesquisa de Mercado
-- Superior direto: Chefe de Pesquisa de Mercado
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [comparable_data_analyst.md](../../agents/market_research/comparable_data_analyst.md).
 
-## Missão
-Normalizar, deduplicar e classificar comparáveis segundo aderência tipológica e qualidade.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Use o motor `marketResearchEngine` existente e marque claramente preço anunciado, transação, cadastro, estimativa ou informado pelo usuário.
-
-## Especialidades
-- deduplicação
-- normalização
-- pontuação de comparabilidade
-
-## Ferramentas declaradas
-- normalizeMarketData
-- analyzeComparable
-- retrieveGroundedEvidence
-
-## Critérios de qualidade
-- Duplicatas agrupadas.
-- Dados incompletos sinalizados.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

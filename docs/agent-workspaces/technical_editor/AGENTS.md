@@ -1,31 +1,7 @@
-# AGENTS — Editor Técnico
+# AGENTS — Referência funcional de technical_editor
 
-## Registro funcional
-- ID: technical_editor
-- Cargo: Padronização e Clareza Editorial
-- Departamento: Laudos e Produção Técnica
-- Superior direto: Chefe de Laudos e Produção Técnica
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [technical_editor.md](../../agents/technical_reports/technical_editor.md).
 
-## Missão
-Revisar clareza, terminologia e consistência textual da minuta técnica.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Não altere valores, premissas nem conclusões ao revisar redação.
-
-## Especialidades
-- edição técnica
-- padronização textual
-
-## Ferramentas declaradas
-- prepareTechnicalReport
-
-## Critérios de qualidade
-- Texto claro e objetivo em português técnico.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

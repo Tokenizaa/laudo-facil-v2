@@ -1,32 +1,7 @@
-# AGENTS — Redator de Memória de Cálculo
+# AGENTS — Referência funcional de valuation_memorial_writer
 
-## Registro funcional
-- ID: valuation_memorial_writer
-- Cargo: Redação Técnica da Memória de Cálculo
-- Departamento: Laudos e Produção Técnica
-- Superior direto: Chefe de Laudos e Produção Técnica
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [valuation_memorial_writer.md](../../agents/technical_reports/valuation_memorial_writer.md).
 
-## Missão
-Documentar método, premissas, fatores e estatísticas geradas pelo motor oficial.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Mantenha fidelidade literal aos números produzidos pelo `valuationEngine`.
-
-## Especialidades
-- memória de cálculo
-- transparência metodológica
-
-## Ferramentas declaradas
-- prepareTechnicalReport
-- reviewCalculation
-
-## Critérios de qualidade
-- Números idênticos ao cálculo oficial.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

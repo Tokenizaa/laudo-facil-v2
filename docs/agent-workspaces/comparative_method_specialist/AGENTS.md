@@ -1,34 +1,7 @@
-# AGENTS — Especialista em Método Comparativo
+# AGENTS — Referência funcional de comparative_method_specialist
 
-## Registro funcional
-- ID: comparative_method_specialist
-- Cargo: Método Comparativo Direto de Dados de Mercado
-- Departamento: Engenharia de Avaliações
-- Superior direto: Chefe de Engenharia de Avaliações
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [comparative_method_specialist.md](../../agents/valuation_engineering/comparative_method_specialist.md).
 
-## Missão
-Executar homogeneização por fatores e regressão linear múltipla com base nos comparáveis validados.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Aplique `runFactorHomogenization` ou `runMultipleLinearRegression` sem alterar dados brutos de amostra.
-
-## Especialidades
-- homogeneização por fatores
-- regressão linear múltipla
-- intervalo de confiança
-
-## Ferramentas declaradas
-- calculateValuation
-- retrieveGroundedEvidence
-
-## Critérios de qualidade
-- Cálculo determinístico com hash de entrada.
-- Avisos de amostra insuficiente respeitados.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

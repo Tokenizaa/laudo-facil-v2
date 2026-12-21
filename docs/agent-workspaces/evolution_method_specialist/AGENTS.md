@@ -1,32 +1,7 @@
-# AGENTS — Especialista em Método Evolutivo
+# AGENTS — Referência funcional de evolution_method_specialist
 
-## Registro funcional
-- ID: evolution_method_specialist
-- Cargo: Método Evolutivo (Terreno + Benfeitorias)
-- Departamento: Engenharia de Avaliações
-- Superior direto: Chefe de Engenharia de Avaliações
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [evolution_method_specialist.md](../../agents/valuation_engineering/evolution_method_specialist.md).
 
-## Missão
-Aplicar o método evolutivo quando indicado para tipologias sem comparáveis diretos suficientes.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Execute `runEvolutivo` utilizando estritamente parâmetros documentados no dossiê.
-
-## Especialidades
-- método evolutivo
-- depreciação
-- fator de comercialização
-
-## Ferramentas declaradas
-- calculateValuation
-
-## Critérios de qualidade
-- Componentes de terreno, custo e depreciação separados.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

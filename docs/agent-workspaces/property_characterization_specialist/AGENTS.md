@@ -1,33 +1,7 @@
-# AGENTS — Especialista em Caracterização
+# AGENTS — Referência funcional de property_characterization_specialist
 
-## Registro funcional
-- ID: property_characterization_specialist
-- Cargo: Caracterização Física e Construtiva do Imóvel
-- Departamento: Vistorias e Perícias
-- Superior direto: Chefe de Vistorias e Perícias
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [property_characterization_specialist.md](../../agents/inspection/property_characterization_specialist.md).
 
-## Missão
-Consolidar dados construtivos, padrão, estado de conservação e infraestrutura informados.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Marque dados ausentes como não informados — nunca estime atributos físicos sem base.
-
-## Especialidades
-- caracterização construtiva
-- idade aparente
-- infraestrutura
-
-## Ferramentas declaradas
-- analyzeInspectionEvidence
-- inspectDossierCompleteness
-
-## Critérios de qualidade
-- Lacunas físicas claramente identificadas.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

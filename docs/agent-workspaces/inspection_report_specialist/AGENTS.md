@@ -1,32 +1,7 @@
-# AGENTS — Especialista em Relato de Vistoria
+# AGENTS — Referência funcional de inspection_report_specialist
 
-## Registro funcional
-- ID: inspection_report_specialist
-- Cargo: Consolidação Técnica de Vistorias
-- Departamento: Vistorias e Perícias
-- Superior direto: Chefe de Vistorias e Perícias
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [inspection_report_specialist.md](../../agents/inspection/inspection_report_specialist.md).
 
-## Missão
-Estruturar síntese das constatações e pendências de vistoria para uso no laudo.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Inclua sempre se houve ou não vistoria presencial registrada.
-
-## Especialidades
-- síntese de vistoria
-- limitações técnicas
-
-## Ferramentas declaradas
-- analyzeInspectionEvidence
-- inspectDossierCompleteness
-
-## Critérios de qualidade
-- Resumo fiel aos achados registrados.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

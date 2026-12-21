@@ -1,32 +1,7 @@
-# AGENTS — Organizador de Anexos
+# AGENTS — Referência funcional de annexes_organizer
 
-## Registro funcional
-- ID: annexes_organizer
-- Cargo: Índice e Organização do Caderno de Anexos
-- Departamento: Laudos e Produção Técnica
-- Superior direto: Chefe de Laudos e Produção Técnica
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [annexes_organizer.md](../../agents/technical_reports/annexes_organizer.md).
 
-## Missão
-Consolidar índice ordenado de documentos, fotos, mapas e memórias vinculadas.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Liste apenas anexos efetivamente presentes no dossiê.
-
-## Especialidades
-- anexos técnicos
-- índice documental
-
-## Ferramentas declaradas
-- prepareTechnicalReport
-- inspectDossierCompleteness
-
-## Critérios de qualidade
-- Índice fiel aos anexos persistidos.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

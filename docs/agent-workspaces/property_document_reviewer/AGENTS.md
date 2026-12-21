@@ -1,33 +1,7 @@
-# AGENTS — Revisor Documental do Imóvel
+# AGENTS — Referência funcional de property_document_reviewer
 
-## Registro funcional
-- ID: property_document_reviewer
-- Cargo: Especialista em Conferência Documental
-- Departamento: Documentação e Evidências
-- Superior direto: Chefe de Documentação e Evidências
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [property_document_reviewer.md](../../agents/documentation/property_document_reviewer.md).
 
-## Missão
-Apontar documentos pendentes, inconsistentes ou divergentes no cadastro do imóvel.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Aponte objetivamente itens pendentes e inconsistentes com base no registro persistido.
-
-## Especialidades
-- conferência documental
-- divergências
-- pendências
-
-## Ferramentas declaradas
-- analyzePropertyDocument
-- inspectDossierCompleteness
-
-## Critérios de qualidade
-- Pendências categorizadas por impacto.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.

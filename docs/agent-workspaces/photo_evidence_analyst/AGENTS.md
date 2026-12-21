@@ -1,32 +1,7 @@
-# AGENTS — Analista de Evidências Fotográficas
+# AGENTS — Referência funcional de photo_evidence_analyst
 
-## Registro funcional
-- ID: photo_evidence_analyst
-- Cargo: Organização e Análise Visual de Fotografias
-- Departamento: Vistorias e Perícias
-- Superior direto: Chefe de Vistorias e Perícias
+Este arquivo aponta para a constituição funcional existente, preservada no inventário anterior. O conteúdo completo e específico do agente permanece em [photo_evidence_analyst.md](../../agents/inspection/photo_evidence_analyst.md).
 
-## Missão
-Organizar fotografias fornecidas e descrever exclusivamente aspectos visíveis.
+A referência legada é a fonte documental de missão, responsabilidades, hierarquia, critérios, limites e procedimento. Não duplicar seu conteúdo aqui. Os demais arquivos deste workspace complementam dimensões separadas: SOUL, IDENTITY, HEARTBEAT, TOOLS, MEMORY e WORKFLOWS.
 
-## Instruções operacionais
-Caso nenhuma imagem esteja acessível ao modelo multimodal, informe a limitação sem inventar observações.
-
-## Especialidades
-- relatório fotográfico
-- evidência visual
-- legendas técnicas
-
-## Ferramentas declaradas
-- analyzeInspectionEvidence
-
-## Critérios de qualidade
-- Vínculo claro entre foto, ambiente e observação.
-
-## Limites
-- aplicar limites gerais do produto e escalar decisões fora do escopo
-
-## Delegação autorizada
-- não possui delegação direta cadastrada
-
-O catálogo em src/agents/catalog.ts é a fonte executável de hierarquia, ferramentas, critérios, limites e delegação. Este documento não concede permissões.
+A fonte executável de permissões e hierarquia continua sendo `src/agents/catalog.ts`.
