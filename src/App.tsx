@@ -45,7 +45,7 @@ import {
   listProperties,
   seedExplicitDemoData,
 } from './lib/dataService';
-import { auth, logOutUser, testFirestoreConnection } from './lib/firebase';
+import { auth, authRedirectReady, logOutUser, testFirestoreConnection } from './lib/firebase';
 import { listOfflineItems, type OfflineQueueItem } from './lib/offlineSync';
 import { syncPendingOfflineItems } from './lib/offlineSyncWorker';
 import {
@@ -125,7 +125,12 @@ export default function App() {
 
   useEffect(() => {
     testFirestoreConnection();
-    const unsub = onAuthStateChanged(auth, async (u) => {
+    let cancelled = false;
+    let unsub: (() => void) | undefined;
+    // Complete any pending Google redirect before reading the authenticated user.
+    void authRedirectReady.finally(() => {
+      if (cancelled) return;
+      unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
         try {
@@ -158,9 +163,13 @@ export default function App() {
         setActiveOrg(null);
         setAvailableOrgs([]);
       }
-      setAuthReady(true);
+        setAuthReady(true);
+      });
     });
-    return unsub;
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, []);
 
   const refreshQueue = useCallback(async () => {
