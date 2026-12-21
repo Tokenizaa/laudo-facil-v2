@@ -14,12 +14,13 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
   const collectedCandidates = collected.listings.map((raw: RawMarketListing) =>
     normalizeAndScoreCandidate(raw, base.criteriaUsed, base.searchId, base.executedAtIso),
   );
-  const candidates = deduplicateCandidates([...base.candidates, ...collectedCandidates]);
+  const catalogCount = base.candidates.filter(c => c.transactionType === 'referencia' || c.dataNature === 'outra_referencia').length;
+  const existingComparables = base.candidates.filter(c => c.transactionType !== 'referencia' && c.dataNature !== 'outra_referencia');
+  const candidates = deduplicateCandidates([...existingComparables, ...collectedCandidates]);
   const counts = summarizeCandidatesCounts(candidates);
   const providersQueried = [...base.providersQueried, ...collected.providers];
   const transactionCount = candidates.filter(c => c.dataNature === 'transacao' && c.totalPrice && c.area).length;
   const listingCount = candidates.filter(c => c.dataNature === 'anuncio' && c.totalPrice && c.area).length;
-  const catalogCount = candidates.filter(c => c.transactionType === 'referencia').length;
   const errors = providersQueried.filter(p => p.status === 'erro').length;
   const hasEvidence = transactionCount + listingCount > 0;
   const lifecycleStatus = !hasEvidence && errors === providersQueried.length
@@ -27,7 +28,7 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
     : !hasEvidence ? 'sem_referencias'
     : errors > 0 ? 'parcial'
     : 'concluida';
-  const warnings = [...base.warnings.filter(w => !w.startsWith('Pesquisa executada exclusivamente')), ...collected.warnings];
+  const warnings = [...base.warnings.filter(w => !w.startsWith('Pesquisa executada exclusivamente') && !w.startsWith('Nenhuma transação/anúncio individual gratuito foi obtido')), ...collected.warnings];
   warnings.push('A coleta usa somente páginas e arquivos públicos acessíveis, sem autenticação ou contorno de bloqueios; a licença e os termos de cada fonte ainda devem ser observados. Preço anunciado nunca é tratado como transação realizada.');
   if (transactionCount === 0) warnings.push('ITBI: nenhum registro individual com preço de transação e área foi validado nesta execução. Não foram tratados valor venal ou base de cálculo como preço de venda.');
   if (listingCount === 0) warnings.push('Internet: nenhum anúncio com preço e área estruturados foi validado nesta execução.');
