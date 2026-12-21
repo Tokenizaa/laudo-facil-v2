@@ -5,8 +5,8 @@ import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 const UA = 'LaudoFacilMarketResearch/2.0 (+pesquisa-publica; contato: suporte)';
 const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS_PER_RESOURCE = 2500;
-const MAX_ITBI_DATASETS = 6;
-const MAX_LISTING_PAGES = 4;
+const MAX_ITBI_DATASETS = 4;
+const MAX_LISTING_PAGES = 3;
 const requestCache = new Map<string, { at: number; value: string }>();
 const robotsCache = new Map<string, { at: number; rules: string[] }>();
 
@@ -107,7 +107,7 @@ async function fetchText(url: URL, maxBytes = MAX_RESOURCE_BYTES): Promise<strin
   const cached = requestCache.get(url.toString());
   if (cached && Date.now() - cached.at < 30 * 60_000) return cached.value;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const response = await fetch(url.toString(), {
       headers: { 'User-Agent': UA, Accept: 'text/html,application/json,text/csv,*/*' },
@@ -159,7 +159,7 @@ async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listin
   for (const dataset of relevant) {
     const resources = Array.isArray(dataset.resources) ? dataset.resources : [];
     for (const resource of resources.slice(0, 3)) {
-      if (inspected >= 6 || listings.length >= 1200) break;
+      if (inspected >= 4 || listings.length >= 1200) break;
       const rawUrl = safeText(resource.url, 1200);
       const resourceUrl = validateSafeOutboundHttpsUrl(rawUrl);
       if (!resourceUrl) continue;
@@ -251,9 +251,13 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = decodeHtml(safeText(titleMatch?.[1] || candidate?.name || 'Imóvel anunciado', 220));
   const description = decodeHtml(safeText(candidate?.description || '', 500));
-  const city = safeText(addressObj.addressLocality, 100) || criteria.city;
-  const state = safeText(addressObj.addressRegion, 8).toUpperCase() || criteria.state;
-  if (normalizeText(city) !== normalizeText(criteria.city) || state !== criteria.state.toUpperCase()) return null;
+  const city = safeText(addressObj.addressLocality, 100);
+  const rawState = safeText(addressObj.addressRegion, 80);
+  const stateMap: Record<string, string> = { 'rio grande do sul': 'RS', 'sao paulo': 'SP', 'rio de janeiro': 'RJ', 'minas gerais': 'MG', 'parana': 'PR', 'santa catarina': 'SC', 'bahia': 'BA', 'pernambuco': 'PE', 'ceara': 'CE', 'goias': 'GO', 'distrito federal': 'DF', 'espirito santo': 'ES', 'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'para': 'PA', 'paraiba': 'PB', 'rio grande do norte': 'RN', 'maranhao': 'MA', 'piaui': 'PI', 'amazonas': 'AM', 'rondonia': 'RO', 'roraima': 'RR', 'acre': 'AC', 'amapa': 'AP', 'alagoas': 'AL', 'sergipe': 'SE', 'tocantins': 'TO' };
+  const state = stateMap[normalizeText(rawState)] || rawState.toUpperCase();
+  if (!city || !rawState || normalizeText(city) !== normalizeText(criteria.city) || state !== criteria.state.toUpperCase()) return null;
+  const currency = safeText(offers?.priceCurrency || candidate?.priceCurrency, 8).toUpperCase();
+  if (currency && currency !== 'BRL') return null;
   const geo = candidate?.geo || {};
   const latitude = parseNumber(geo.latitude);
   const longitude = parseNumber(geo.longitude);
@@ -339,7 +343,7 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
   for (const item of queryResults) if (item.status === 'fulfilled') item.value.forEach(url => discovered.add(url));
   const listings: RawMarketListing[] = [];
   let resourcesRead = 0;
-  for (const raw of Array.from(discovered).slice(0, 5)) {
+  for (const raw of Array.from(discovered).slice(0, 3)) {
     const pageUrl = validateSafeOutboundHttpsUrl(raw);
     if (!pageUrl || !await robotsAllows(pageUrl)) continue;
     try {
@@ -356,8 +360,8 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
             try { return new URL(decodeHtml(match[1]), pageUrl).toString(); } catch { return ''; }
           }).filter(Boolean);
       }
-      for (const resourceRaw of resources.slice(0, 2)) {
-        if (resourcesRead >= 6 || listings.length >= 1000) break;
+      for (const resourceRaw of resources.slice(0, 1)) {
+        if (resourcesRead >= 3 || listings.length >= 1000) break;
         const resourceUrl = validateSafeOutboundHttpsUrl(resourceRaw);
         if (!resourceUrl || !await robotsAllows(resourceUrl)) continue;
         resourcesRead++;
