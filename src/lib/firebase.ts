@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithRedirect, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -13,8 +13,10 @@ export const db = initializeFirestore(
 );
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Resolve a pending Google redirect before the app subscribes to the auth state.
+// Resolve a pending redirect before subscribing to auth state. Popup is the
+// primary Chrome flow; redirect is only a fallback when the browser blocks it.
 export let authRedirectError: { code: string; message: string } | null = null;
 
 export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) => {
@@ -31,8 +33,8 @@ export type GoogleSignInResult = { requiresStandalone: true } | { requiresStanda
 
 const PRODUCTION_APP_URL = 'https://laudo-facil-v2.vercel.app/';
 
-// The AI Studio preview is embedded in a cross-origin frame. Do not start
-// Firebase OAuth there: move the top-level browser window to the deployed app.
+// AI Studio embeds the preview in a cross-origin frame. OAuth must run on the
+// deployed origin, never inside the embedded preview.
 export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
   if (window.self !== window.top) {
     try {
@@ -55,10 +57,21 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
     throw error;
   }
 
-  // Use the full-page redirect flow instead of popups. This avoids browsers
-  // silently suppressing the OAuth window and leaving the button pending.
-  await signInWithRedirect(auth, googleProvider);
-  return { requiresStandalone: false };
+  try {
+    // Start the popup directly in the click gesture. Awaiting another operation
+    // first can make Chrome treat the popup as unsolicited and block it.
+    await signInWithPopup(auth, googleProvider);
+    return { requiresStandalone: false };
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code !== 'auth/popup-blocked') throw error;
+
+    // Full-page redirect is the fallback only when Chrome explicitly blocks
+    // the popup; it is not the default path because third-party storage
+    // partitioning can interrupt Firebase's cross-domain redirect helper.
+    await signInWithRedirect(auth, googleProvider);
+    return { requiresStandalone: false };
+  }
 };
 export const logOutUser = () => signOut(auth);
 
