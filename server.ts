@@ -44,6 +44,11 @@ import type {
   MarketSearchCriteria,
   ReferenceDataNature,
 } from './src/types/domain';
+import {
+  integrationsHealth,
+  livenessHealth,
+  readinessHealth,
+} from './src/lib/healthChecks';
 
 dotenv.config();
 
@@ -340,14 +345,41 @@ export async function createApp(options: CreateAppOptions = {}) {
     lookupMember: options.lookupMember,
   });
 
-  // Health endpoint (public liveness check)
+  // Health endpoints (public liveness/readiness). Registrados ANTES de qualquer
+  // outra rota para que respondam mesmo se parte da inicializacao falhar.
+  // Nao dependem de Firebase nem NVIDIA e nao expõem credenciais.
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({
-      status: 'ok',
-      service: 'basetecnica',
-      runtime: process.env.VERCEL === '1' ? 'vercel_serverless' : 'node_express',
-      timestamp: new Date().toISOString(),
-    });
+    res.json(livenessHealth());
+  });
+
+  app.get('/api/health/ready', async (_req: Request, res: Response) => {
+    try {
+      const ready = await readinessHealth();
+      res.status(ready.status === 'ok' ? 200 : 503).json(ready);
+    } catch (error: unknown) {
+      res.status(503).json({
+        status: 'degraded',
+        code: 'READINESS_CHECK_FAILED',
+        dependencies: [],
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
+  app.get('/api/health/integrations', async (_req: Request, res: Response) => {
+    try {
+      const integrations = await integrationsHealth();
+      res.json({
+        firebase: integrations.firebase,
+        nvidia: integrations.nvidia,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: unknown) {
+      res.status(503).json({
+        code: 'INTEGRATIONS_CHECK_FAILED',
+        timestamp: new Date().toISOString(),
+      });
+    }
   });
 
   // AI provider status (authenticated, sanitized — never exposes API keys)
