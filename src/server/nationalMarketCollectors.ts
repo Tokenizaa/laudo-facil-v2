@@ -27,12 +27,14 @@ function parseNumber(value: unknown): number | undefined {
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
+  const firstLine = text.split(/\r?\n/, 1)[0] || '';
+  const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
   let row: string[] = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++; }
     else if (c === '"') quoted = !quoted;
-    else if (c === ',' && !quoted) { row.push(cell); cell = ''; }
+    else if (c === delimiter && !quoted) { row.push(cell); cell = ''; }
     else if ((c === '\n' || c === '\r') && !quoted) {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell); cell = '';
@@ -49,8 +51,8 @@ function headerIndex(headers: string[], patterns: RegExp[]): number {
   return headers.findIndex(h => patterns.some(p => p.test(normalizeText(h).replace(/[^a-z0-9]/g, ''))));
 }
 
-const PRICE_HEADERS = [/^(valortransacao|valortransacaodeclarado|valortransmitido|valoroperacao|precotransacao|valorvenda|valornegocio|valordeclarado|valordeclaradotransacao|precovenda|valorimovel|valortransferencia)$/];
-const AREA_HEADERS = [/^(areatotal|areaprivativa|areaconstruida|areaimovel|areaunidade|area(m2)?|metragem|areaterreno)$/];
+const PRICE_HEADERS = [/^(valortransacao|valortransacaodeclarado|valortransmitido|valortransmissao|valoroperacao|precotransacao|valorvenda|valornegocio|valordeclarado|valordeclaradotransacao|precovenda|valortransferencia)$/];
+const AREA_HEADERS = [/^(areaprivativa|areautil|areaconstruida|areaunidade|areaimovel|areatotal|area(m2)?|metragem)$/];
 const ADDRESS_HEADERS = [/^(endereco|logradouro|enderecocompleto|rua|localizacao|imovelendereco)$/];
 const CITY_HEADERS = [/^(municipio|cidade|nomemunicipio)$/];
 const UF_HEADERS = [/^(uf|estado|siglauf)$/];
@@ -63,7 +65,8 @@ function isExcludedPriceHeader(header: string): boolean {
 
 function rowToItbiListing(headers: string[], values: string[], criteria: MarketSearchCriteria, dataset: any, resource: any): RawMarketListing | null {
   const priceIdx = headerIndex(headers, PRICE_HEADERS);
-  const areaIdx = headerIndex(headers, AREA_HEADERS);
+  const areaPatterns = /terreno|lote|gleba/i.test(criteria.propertyType) ? [/^areaterreno$/, ...AREA_HEADERS] : AREA_HEADERS;
+  const areaIdx = headerIndex(headers, areaPatterns);
   if (priceIdx < 0 || areaIdx < 0 || isExcludedPriceHeader(headers[priceIdx])) return null;
   const price = parseNumber(values[priceIdx]);
   const area = parseNumber(values[areaIdx]);
@@ -326,7 +329,7 @@ async function searchDuckDuckGo(query: string): Promise<string[]> {
       try {
         const parsed = new URL(raw, 'https://html.duckduckgo.com');
         const target = parsed.searchParams.get('uddg');
-        return target ? decodeURIComponent(target) : parsed.toString();
+        return target || parsed.toString();
       } catch { return ''; }
     })
     .filter(Boolean);
