@@ -24,9 +24,9 @@ import {
 } from './src/server/aiSecurity.ts';
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
 import {
-  executeMarketSearch,
-  listMarketProviderStatuses,
-} from './src/server/marketResearch.ts';
+  executeNationalMarketSearch as executeMarketSearch,
+  listNationalMarketProviderStatuses as listMarketProviderStatuses,
+} from './src/server/nationalMarketResearch.ts';
 import {
   retrieveGroundedEvidence,
   type RagInputRecord,
