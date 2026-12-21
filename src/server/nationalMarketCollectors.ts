@@ -295,24 +295,37 @@ async function robotsAllows(url: URL): Promise<boolean> {
   const base = url.origin;
   let rules = robotsCache.get(base);
   if (!rules || Date.now() - rules.at > 6 * 60 * 60_000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
     try {
-      const robotsUrl = new URL('/robots.txt', base);
-      const text = await fetchText(robotsUrl, 256 * 1024);
-      const lines = text.split(/\r?\n/);
-      let applies = false;
-      const blocked: string[] = [];
-      for (const line of lines) {
-        const [key, ...rest] = line.split(':');
-        const k = (key || '').trim().toLowerCase();
-        const v = rest.join(':').trim();
-        if (k === 'user-agent') applies = v === '*' || /laudofacil/i.test(v);
-        else if (applies && k === 'disallow' && v) blocked.push(v);
+      const response = await fetch(new URL('/robots.txt', base), {
+        headers: { 'User-Agent': UA, Accept: 'text/plain' },
+        redirect: 'error',
+        signal: controller.signal,
+      });
+      if (response.status === 404 || response.status === 410) {
+        rules = { at: Date.now(), rules: [] };
+      } else if (!response.ok) {
+        return false;
+      } else {
+        const text = await response.text();
+        const lines = text.slice(0, 256 * 1024).split(/\r?\n/);
+        let applies = false;
+        const blocked: string[] = [];
+        for (const line of lines) {
+          const [key, ...rest] = line.split(':');
+          const k = (key || '').trim().toLowerCase();
+          const v = rest.join(':').trim();
+          if (k === 'user-agent') applies = v === '*' || /laudofacil/i.test(v);
+          else if (applies && k === 'disallow' && v) blocked.push(v);
+        }
+        rules = { at: Date.now(), rules: blocked };
       }
-      rules = { at: Date.now(), rules: blocked };
       robotsCache.set(base, rules);
     } catch {
-      // Fail closed when robots policy cannot be checked.
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
   return !rules.rules.some(rule => url.pathname.startsWith(rule));
