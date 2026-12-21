@@ -4,6 +4,7 @@ import {
   PERMANENT_DEPARTMENTS,
   getAgentDefinition,
 } from '../agents/catalog';
+import { buildAgentSystemInstruction } from '../agents/agentConstitution';
 import {
   buildWorkflowPlan,
   detectWorkflowTypeFromPrompt,
@@ -27,7 +28,7 @@ import {
   type AgentToolExecutionResult,
 } from './agentTools';
 
-export const AGENT_SYSTEM_PROMPT_VERSION = 'multiagent-ptbr-v1.0.0';
+export const AGENT_SYSTEM_PROMPT_VERSION = 'multiagent-ptbr-v2.0.0';
 
 const BASE_GUARDRAILS = [
   'Você integra o sistema operacional multiagente do Laudo Fácil V2 (BaseTécnica), especializado em engenharia de avaliações (ABNT NBR 14653) e vistorias/perícias (ABNT NBR 13752).',
@@ -142,7 +143,7 @@ export async function handleAgentsPlan(body: Record<string, unknown>): Promise<{
 
   if (provider.configured) {
     const aiRes = await callNvidiaAgentModel({
-      systemInstruction: `${BASE_GUARDRAILS}\nVocê atua como o Chief of Staff planejando a delegação de tarefas ao Diretor Técnico e aos 7 departamentos.`,
+      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(getAgentDefinition(CHIEF_OF_STAFF_ID)!)}\nVocê está planejando a delegação. Explique a ordem de trabalho em linguagem simples e não afirme que as etapas foram executadas.`,
       userPrompt: JSON.stringify({
         solicitacao: prompt,
         imovel: propertyTitle || propertyId || 'não especificado',
@@ -224,7 +225,7 @@ function buildAgentRecordForAuth(rawAgent: unknown, fallbackAgentId: string): Ag
     if (!def && typeof rawAgent.name !== 'string') return undefined;
     return {
       id: rawAgent.id,
-      name: sanitizeString(rawAgent.name, 140) || def?.name || rawAgent.id,
+      name: def?.name || sanitizeString(rawAgent.name, 140) || rawAgent.id,
       roleTitle: sanitizeString(rawAgent.roleTitle, 180) || def?.roleTitle || 'Agente',
       departmentId: (def?.departmentId ?? 'executive'),
       reportsTo: sanitizeString(rawAgent.reportsTo, 128) || def?.reportsTo || CHIEF_OF_STAFF_ID,
@@ -238,6 +239,7 @@ function buildAgentRecordForAuth(rawAgent: unknown, fallbackAgentId: string): Ag
       version: def?.version ?? '1.0.0',
       status,
       isCore: def?.isCore ?? false,
+      canDelegateTo: def?.canDelegateTo,
       canAudit: def?.canAudit,
       tasksCompleted: 0,
       tasksFailed: 0,
@@ -387,7 +389,7 @@ export async function handleAgentsExecuteTask(body: Record<string, unknown>): Pr
       sources: r.sources.slice(0, 6),
     }));
     const aiRes = await callNvidiaAgentModel({
-      systemInstruction: `${BASE_GUARDRAILS}\nVocê atua como: ${agent.name} (${agent.roleTitle}).\nMissão: ${agent.mission}\nInstruções: ${agent.instructions}`,
+      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(agent)}`,
       userPrompt: JSON.stringify({
         tarefa: taskTitle,
         descricao: taskDescription,
@@ -488,7 +490,7 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
 }> {
   const message = sanitizeString(body.message, 3000);
   if (!message) {
-    return { status: 400, payload: { error: 'Digite uma mensagem para o Chief of Staff.' } };
+    return { status: 400, payload: { error: 'Escreva o que você precisa organizar, conferir ou analisar.' } };
   }
 
   const suggestedWorkflowType = detectWorkflowTypeFromPrompt(message);
@@ -500,7 +502,7 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
   const provider = getNvidiaProviderInfo();
   if (provider.configured) {
     const aiRes = await callNvidiaAgentModel({
-      systemInstruction: `${BASE_GUARDRAILS}\nVocê é o Chief of Staff (orquestrador executivo do Laudo Fácil V2). Interprete solicitações, informe pendências reais e indique o fluxo adequado sem afirmar que tarefas foram concluídas antes da execução persistida.`,
+      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(getAgentDefinition(CHIEF_OF_STAFF_ID)!)}\nConverse com a pessoa, entenda o objetivo, identifique o fluxo adequado e indique uma continuidade útil. Não afirme que tarefas foram executadas antes da confirmação persistida.`,
       userPrompt: JSON.stringify({
         mensagemUsuario: message,
         imovelContexto: propertyTitle || 'organização (geral)',
@@ -530,9 +532,9 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
       payload: {
         reply: [
           `Recebi sua solicitação${propertyTitle ? ` para "${propertyTitle}"` : ''}.`,
-          `Fluxo identificado pelo Orquestrador Global: ${suggestedWorkflowType}.`,
+          `Identifiquei o caminho de trabalho mais adequado: ${suggestedWorkflowType.replace(/_/g, ' ')}.`,
           `Aprovações humanas pendentes registradas: ${pendingApprovals.length}.`,
-          'Nota: o gateway NVIDIA NIM não respondeu agora, então mantive apenas o diagnóstico determinístico sem inventar resultados. Você pode iniciar e executar o plano estruturado abaixo.',
+          'Ainda não iniciei nenhuma tarefa. O plano pode ser conferido e iniciado pelo comando de execução disponível nesta tela.',
         ].join('\n\n'),
         modelVersion: 'deterministic-chief-of-staff-v1',
         suggestedWorkflowType,
@@ -546,13 +548,13 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
     status: 200,
     payload: {
       reply: [
-        `Chief of Staff (modo determinístico — NVIDIA_API_KEY ausente no servidor).`,
+        'Sou o Coordenador Executivo. Neste momento, a análise avançada está indisponível, mas posso organizar sua solicitação em etapas claras.',
         `Imóvel em foco: ${propertyTitle || 'Visão geral da organização'}.`,
-        `Fluxo recomendado para sua solicitação: "${suggestedWorkflowType}".`,
+        `O caminho recomendado é: "${suggestedWorkflowType.replace(/_/g, ' ')}".`,
         pendingApprovals.length > 0
           ? `Aprovações humanas aguardando decisão (${pendingApprovals.length}): ${pendingApprovals.join('; ')}.`
           : 'Não há aprovações humanas pendentes registradas neste contexto.',
-        'Clique em "Criar e executar plano" para gravar as tarefas no Firestore e executá-las com os motores oficiais (pesquisa, dossiê, cálculo e auditoria).',
+        'Se quiser avançar, use "Criar e executar plano" para conferir as etapas e iniciar o trabalho. Nenhuma tarefa foi executada ainda.',
       ].join('\n\n'),
       modelVersion: 'deterministic-chief-of-staff-v1',
       suggestedWorkflowType,

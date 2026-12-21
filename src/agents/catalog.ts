@@ -135,7 +135,7 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
   // Nível 3 — Chefia operacional (Chief of Staff)
   {
     id: CHIEF_OF_STAFF_ID,
-    name: 'Chief of Staff',
+    name: 'Coordenador Executivo',
     roleTitle: 'Coordenador Executivo Operacional',
     departmentId: 'executive',
     reportsTo: HUMAN_AUTHORITY_ID,
