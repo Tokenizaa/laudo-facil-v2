@@ -10,6 +10,14 @@ import {
   handleAgentsPlan,
 } from './src/server/agentApiHandlers.ts';
 import {
+  handleListAgentDocuments,
+  handleGetAgentDocument,
+  handleListDocumentVersions,
+  handleSaveDocumentVersion,
+  handleRestoreDocumentVersion,
+  handleDocumentAdminStatus,
+} from './src/server/agentDocumentHandlers.ts';
+import {
   listAiProviderStatuses,
   runAiModelRouter,
   type AiRouterConfig,
@@ -52,8 +60,81 @@ const LEGACY_AI_PROVIDER_ORDER: AiProviderId[] = [
   'custom_openai_compatible',
 ];
 
+// Loja em memória de execuções de pesquisa automática (request-scoped no Vercel).
+// Mantém o último resultado por runId para que o endpoint /api/market/auto-search/status
+// possa ser consultado pelo cliente. Não é fonte de verdade persistente: o frontend
+// grava o resultado definitivo no Firestore.
+const autoSearchRunStore = new Map<string, { runId: string; status: string; startedAtIso: string; finishedAtIso?: string; result?: unknown; errorMessage?: string }>();
+const MAX_STORED_RUNS = 200;
+function storeAutoSearchRun(entry: { runId: string; status: string; startedAtIso: string; finishedAtIso?: string; result?: unknown; errorMessage?: string }): void {
+  if (autoSearchRunStore.size >= MAX_STORED_RUNS) {
+    const firstKey = autoSearchRunStore.keys().next().value;
+    if (firstKey !== undefined) autoSearchRunStore.delete(firstKey);
+  }
+  autoSearchRunStore.set(entry.runId, entry);
+}
+function getAutoSearchRun(runId: string): { runId: string; status: string; startedAtIso: string; finishedAtIso?: string; result?: unknown; errorMessage?: string } | undefined {
+  return autoSearchRunStore.get(runId);
+}
+
+const NVIDIA_CHAT_COMPLETIONS_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_PRIMARY_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+
+async function callNvidiaChatCompletion(params: {
+  systemInstruction: string;
+  input: string;
+  jsonMode?: boolean;
+}): Promise<string> {
+  const apiKey = process.env.NVIDIA_API_KEY;
+  if (!apiKey) throw new Error('NVIDIA_API_KEY não configurada no ambiente do servidor.');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55_000);
+  try {
+    const response = await fetch(NVIDIA_CHAT_COMPLETIONS_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        model: NVIDIA_PRIMARY_MODEL,
+        messages: [
+          { role: 'system', content: params.systemInstruction },
+          { role: 'user', content: params.input },
+        ],
+        temperature: 0.2,
+        top_p: 0.95,
+        max_tokens: 8192,
+        stream: false,
+        ...(params.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+        chat_template_kwargs: { enable_thinking: false },
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1000);
+      throw new Error(`NVIDIA NIM HTTP ${response.status}: ${detail}`);
+    }
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    const output = typeof content === 'string'
+      ? content.trim()
+      : Array.isArray(content)
+        ? content.map((part) => part.text || '').join('').trim()
+        : '';
+    if (!output) throw new Error('NVIDIA NIM retornou resposta vazia.');
+    return output;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 const ENGINEERING_SYSTEM_INSTRUCTION = `
 Você é o Assistente Técnico da plataforma BaseTécnica, especializado em apoio à organização documental e redação técnica para engenharia de avaliações (ABNT NBR 14653-1, 14653-2, 14653-3) e vistorias/perícias de engenharia (ABNT NBR 13752).
+
 
 REGRAS INEGOCIÁVEIS:
 1. Trabalhe EXCLUSIVAMENTE com os dados fornecidos pelo usuário nesta requisição.
@@ -219,6 +300,11 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/agents/plan': ['POST'],
   '/api/agents/execute-task': ['POST'],
   '/api/agents/chat': ['POST'],
+  '/api/agent-documents': ['GET', 'POST'],
+  '/api/agent-documents/:documentId': ['GET'],
+  '/api/agent-documents/:documentId/versions': ['GET'],
+  '/api/agent-documents/:documentId/restore': ['POST'],
+  '/api/agent-documents/admin/status': ['GET'],
 };
 
 export async function createApp(options: CreateAppOptions = {}) {
@@ -585,42 +671,59 @@ export async function createApp(options: CreateAppOptions = {}) {
       const startedAtIso = new Date().toISOString();
       const result = await executeMarketSearch(criteria);
       const finishedAtIso = new Date().toISOString();
-      res.status(200).json({
+      const runRecord = {
         runId: `prun_${result.searchId}`,
         propertyId,
         status: result.lifecycleStatus,
         startedAtIso,
         finishedAtIso,
         result,
-      });
+      };
+      storeAutoSearchRun(runRecord);
+      res.status(200).json(runRecord);
     } catch (error: unknown) {
       console.error('Erro em /api/market/auto-search:', error);
       res.status(500).json({ error: 'Falha ao executar pesquisa automática de mercado.' });
     }
   });
 
-  // Legacy polling compatibility endpoint called by autoResearchClient.pollPropertyAutoResearch.
-  // Because /api/market/auto-search executes synchronously (no volatile in-memory job table),
-  // any polled runId is honestly reported as not found (HTTP 404 JSON) so the client marks it recoverable.
-  app.post('/api/market/auto-search/status', marketSearchAuth, (req: Request, res: Response) => {
-    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    const runId = typeof body.runId === 'string' ? body.runId.trim().slice(0, 128) : '';
-    if (!runId) {
-      res.status(400).json({ error: 'runId é obrigatório para consultar o status da pesquisa.' });
-      return;
+  // Status da execução de pesquisa automática (polling do cliente).
+  // A pesquisa roda síncrona dentro da requisição, então o run costuma já estar concluído;
+  // o endpoint existe para evitar 404 no polling e permitir retomada após reinicialização.
+  app.post('/api/market/auto-search/status', marketSearchAuth, async (req: Request, res: Response) => {
+    try {
+      const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
+      if (!authCtx) {
+        res.status(401).json({ error: 'Contexto de autenticação ausente.' });
+        return;
+      }
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const runId = typeof body.runId === 'string' ? body.runId.trim().slice(0, 128) : '';
+      if (!runId) {
+        res.status(400).json({ error: 'runId é obrigatório.' });
+        return;
+      }
+      const run = getAutoSearchRun(runId);
+      if (!run) {
+        res.status(404).json({
+          code: 'AUTO_SEARCH_RUN_NOT_FOUND',
+          status: 'falha_temporaria',
+          runId,
+        });
+        return;
+      }
+      res.json(run);
+    } catch (error: unknown) {
+      console.error('Erro em /api/market/auto-search/status:', error);
+      res.status(500).json({ error: 'Não foi possível consultar o status da pesquisa.' });
     }
-    res.status(404).json({
-      error: 'Execução em segundo plano não encontrada ou expirada. Execute ou retome a pesquisa.',
-      code: 'AUTO_SEARCH_RUN_NOT_FOUND',
-      status: 'falha_temporaria',
-      runId,
-    });
   });
 
   // Multi-Agent OS endpoints (NVIDIA NIM/Nemotron only — zero Gemini fallback, zero in-memory queues)
   app.get('/api/agents/catalog', agentApiAuth, async (_req: Request, res: Response) => {
     try {
-      const payload = await handleAgentsCatalog();
+      const authCtx = res.locals.aiAuth as { orgId?: string; uid?: string; role?: string } | undefined;
+      const payload = await handleAgentsCatalog(authCtx?.orgId || '');
       res.json(payload);
     } catch (error: unknown) {
       console.error('Erro em /api/agents/catalog:', error);
@@ -642,7 +745,12 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.post('/api/agents/execute-task', agentApiAuth, async (req: Request, res: Response) => {
     try {
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const result = await handleAgentsExecuteTask(body);
+      const authCtx = res.locals.aiAuth as { orgId?: string; uid?: string; role?: string } | undefined;
+      const result = await handleAgentsExecuteTask(body, {
+        orgId: authCtx?.orgId || '',
+        uid: authCtx?.uid || '',
+        role: authCtx?.role || '',
+      });
       res.status(result.status).json(result.payload);
     } catch (error: unknown) {
       console.error('Erro em /api/agents/execute-task:', error);
@@ -659,6 +767,27 @@ export async function createApp(options: CreateAppOptions = {}) {
       console.error('Erro em /api/agents/chat:', error);
       res.status(500).json({ error: 'Falha ao consultar Chief of Staff.' });
     }
+  });
+
+  // Administração documental dos agentes (apenas administradores da organização).
+  // Leitura é aberta a membros da organização; gravação/restauração exigem role admin.
+  app.get('/api/agent-documents', agentApiAuth, async (req: Request, res: Response) => {
+    await handleListAgentDocuments(req, res);
+  });
+  app.get('/api/agent-documents/:documentId', agentApiAuth, async (req: Request, res: Response) => {
+    await handleGetAgentDocument(req, res);
+  });
+  app.get('/api/agent-documents/:documentId/versions', agentApiAuth, async (req: Request, res: Response) => {
+    await handleListDocumentVersions(req, res);
+  });
+  app.post('/api/agent-documents', agentApiAuth, async (req: Request, res: Response) => {
+    await handleSaveDocumentVersion(req, res);
+  });
+  app.post('/api/agent-documents/:documentId/restore', agentApiAuth, async (req: Request, res: Response) => {
+    await handleRestoreDocumentVersion(req, res);
+  });
+  app.get('/api/agent-documents/admin/status', agentApiAuth, async (_req: Request, res: Response) => {
+    await handleDocumentAdminStatus(_req, res);
   });
 
   // Structured 405 (wrong HTTP method on known route) & 404 (unknown route) for all /api/* requests

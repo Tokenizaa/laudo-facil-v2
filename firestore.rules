@@ -1094,6 +1094,56 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+
+    function isValidAgentWorkspaceDocument(data) {
+      return data.keys().hasAll([
+        'documentId', 'organizationId', 'scope', 'fileName', 'content',
+        'version', 'sha256', 'isLegacy', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'documentId', 'organizationId', 'agentId', 'scope', 'fileName',
+          'content', 'originalPath', 'version', 'sha256', 'isLegacy',
+          'migratedAt', 'updatedAt', 'updatedBy', 'changeNote'
+        ])
+        && data.documentId is string && isValidId(data.documentId)
+        && data.organizationId is string && isValidId(data.organizationId)
+        && (!( 'agentId' in data ) || (data.agentId is string && data.agentId.size() <= 128))
+        && data.scope in ['individual', 'shared', 'legacy']
+        && data.fileName is string && data.fileName.size() <= 120
+        && data.content is string && data.content.size() <= 200000
+        && data.originalPath is string && data.originalPath.size() <= 400
+        && data.version is number && data.version >= 1 && data.version <= 1000
+        && data.sha256 is string && data.sha256.size() == 64
+        && data.isLegacy is bool
+        && isOptStr(data, 'migratedAt', 40)
+        && isOptStr(data, 'updatedAt', 40)
+        && isOptStr(data, 'updatedBy', 128)
+        && isOptStr(data, 'changeNote', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentDocumentVersion(data) {
+      return data.keys().hasAll([
+        'versionId', 'documentId', 'organizationId', 'version', 'content',
+        'sha256', 'updatedBy', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'versionId', 'documentId', 'organizationId', 'version', 'content',
+          'sha256', 'updatedBy', 'changeNote', 'createdAt', 'updatedAt'
+        ])
+        && data.versionId is string && isValidId(data.versionId)
+        && data.documentId is string && isValidId(data.documentId)
+        && data.organizationId is string && isValidId(data.organizationId)
+        && data.version is number && data.version >= 1 && data.version <= 1000
+        && data.content is string && data.content.size() <= 200000
+        && data.sha256 is string && data.sha256.size() == 64
+        && data.updatedBy is string && data.updatedBy.size() <= 128
+        && isOptStr(data, 'changeNote', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- /users/{userId} (Strict PII Isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -1631,6 +1681,45 @@ service cloud.firestore {
           && incoming().messageId == messageId
           && incoming().organizationId == orgId
           && isMember(orgId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+
+      // Multi-Agent Documentos de workspace (compartilhados, individuais e legacy)
+      match /agentWorkspaceDocuments/{documentId} {
+        allow get: if isValidId(orgId) && isValidId(documentId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(documentId)
+          && isValidAgentWorkspaceDocument(incoming())
+          && incoming().documentId == documentId
+          && incoming().organizationId == orgId
+          && isOrgAdmin(orgId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(orgId) && isValidId(documentId)
+          && isValidAgentWorkspaceDocument(incoming())
+          && incoming().documentId == existing().documentId
+          && incoming().organizationId == existing().organizationId
+          && isOrgAdmin(orgId)
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'content', 'version', 'sha256', 'updatedAt', 'updatedBy', 'changeNote'
+          ]);
+        allow delete: if false;
+      }
+
+      // Multi-Agent Versoes de documentos (apenas acrescentar, sem sobrescrever historico)
+      match /agentDocumentVersions/{versionId} {
+        allow get: if isValidId(orgId) && isValidId(versionId) && isMember(orgId);
+        allow list: if isMember(orgId);
+        allow create: if isVerified() && isValidId(orgId) && isValidId(versionId)
+          && isValidAgentDocumentVersion(incoming())
+          && incoming().versionId == versionId
+          && incoming().organizationId == orgId
+          && isOrgAdmin(orgId)
           && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if false;

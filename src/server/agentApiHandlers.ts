@@ -1,8 +1,13 @@
 import {
   AGENT_TALENT_CATALOG,
   CHIEF_OF_STAFF_ID,
+  HUMAN_AUTHORITY_ID,
   PERMANENT_DEPARTMENTS,
+  TECHNICAL_DIRECTOR_ID,
+  buildInitialOrgAgents,
+  canAgentUseTool,
   getAgentDefinition,
+  validateIndependentAudit,
 } from '../agents/catalog';
 import { buildAgentSystemInstruction } from '../agents/agentConstitution';
 import {
@@ -10,14 +15,15 @@ import {
   detectWorkflowTypeFromPrompt,
   verifyAgentTaskAuthorization,
 } from '../agents/orchestratorEngine';
-import type {
-  AgentMemoryLayer,
-  AgentProject,
-  AgentRecord,
-  AgentToolId,
-  DataClassification,
-  PlannedTaskSpec,
-} from '../types/agents';
+import {
+  getAgentDocument,
+  getAgentDocumentByAgentAndFile,
+  getAgentDepartment,
+  getAgentRecord,
+  listAgentDepartments,
+  listAgentDocuments,
+  listAgentRecords,
+} from './agentDocumentStore';
 import {
   callNvidiaAgentModel,
   getNvidiaProviderInfo,
@@ -27,11 +33,33 @@ import {
   type AgentToolContextSnapshot,
   type AgentToolExecutionResult,
 } from './agentTools';
+import type {
+  AgentDepartmentRecord,
+  AgentMemoryLayer,
+  AgentProject,
+  AgentRecord,
+  AgentToolId,
+  DataClassification,
+  PlannedTaskSpec,
+} from '../types/agents';
+import {
+  AgentDocumentCache,
+  composeAgentInstructions,
+  GLOBAL_GUARDRAILS,
+  loadDocumentsWithCache,
+} from '../lib/agentDocuments';
+import {
+  AGENT_DOCUMENT_FILE_NAMES,
+  SHARED_DOCUMENT_FILE_NAMES,
+} from '../types/agents';
 
 export const AGENT_SYSTEM_PROMPT_VERSION = 'multiagent-ptbr-v2.0.0';
 
+// Cache controlado de documentos operacionais (invalidacao por versao/hash e TTL).
+const agentDocumentCache = new AgentDocumentCache(5 * 60 * 1000);
+
 const BASE_GUARDRAILS = [
-  'Você integra o sistema operacional multiagente do Laudo Fácil V2 (BaseTécnica), especializado em engenharia de avaliações (ABNT NBR 14653) e vistorias/perícias (ABNT NBR 13752).',
+  'Você integra o sistema operacional multiagente do Laudo Fácil V2 (BaseTécnica), especializado em engenharia de avaliações (ABNT NBR 14653) e vistorias/perícias de engenharia (ABNT NBR 13752).',
   'REGRAS INEGOCIÁVEIS:',
   '1. Utilize EXCLUSIVAMENTE os dados, resultados de ferramentas e evidências fornecidos nesta requisição.',
   '2. NUNCA invente imóveis, preços, anúncios, áreas, coordenadas, matrículas, vistorias, datas, estatísticas ou textos literais de normas ABNT.',
@@ -89,17 +117,49 @@ export interface AgentPlanResponse {
   tasks: PlannedTaskSpec[];
 }
 
-export async function handleAgentsCatalog(): Promise<{
+export async function handleAgentsCatalog(orgId: string): Promise<{
   constitutionVersion: string;
-  departments: typeof PERMANENT_DEPARTMENTS;
-  catalog: typeof AGENT_TALENT_CATALOG;
+  departments: AgentDepartmentRecord[];
+  catalog: Array<AgentRecord & { source?: 'firestore' | 'catalog' }>;
   provider: ReturnType<typeof getNvidiaProviderInfo>;
+  source: 'firestore' | 'catalog';
 }> {
+  let departments: AgentDepartmentRecord[] = [];
+  let agents: AgentRecord[] = [];
+  let source: 'firestore' | 'catalog' = 'catalog';
+
+  try {
+    [departments, agents] = await Promise.all([
+      listAgentDepartments(orgId),
+      listAgentRecords(orgId),
+    ]);
+    if (departments.length > 0 && agents.length > 0) {
+      source = 'firestore';
+    }
+  } catch {
+    // Falha ao consultar o cadastro operacional: uso do catalogo estatico como
+    // referencia de apresentacao (nao substitui o estado persistido na execucao).
+    departments = [...PERMANENT_DEPARTMENTS];
+    agents = buildInitialOrgAgents([]);
+  }
+
+  if (source === 'catalog') {
+    departments = [...PERMANENT_DEPARTMENTS];
+    agents = buildInitialOrgAgents([]);
+  }
+
+  // Marca a origem de cada agente para transparencia de auditoria.
+  const catalog = agents.map((agent) => ({
+    ...agent,
+    source: source === 'firestore' ? ('firestore' as const) : ('catalog' as const),
+  }));
+
   return {
     constitutionVersion: '1.0.0',
-    departments: PERMANENT_DEPARTMENTS,
-    catalog: AGENT_TALENT_CATALOG,
+    departments,
+    catalog,
     provider: getNvidiaProviderInfo(),
+    source,
   };
 }
 
@@ -143,7 +203,7 @@ export async function handleAgentsPlan(body: Record<string, unknown>): Promise<{
 
   if (provider.configured) {
     const aiRes = await callNvidiaAgentModel({
-      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(getAgentDefinition(CHIEF_OF_STAFF_ID)!)}\nVocê está planejando a delegação. Explique a ordem de trabalho em linguagem simples e não afirme que as etapas foram executadas.`,
+      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(getAgentDefinition(CHIEF_OF_STAFF_ID)!)}\\nVocê está planejando a delegação. Explique a ordem de trabalho em linguagem simples e não afirme que as etapas foram executadas.`,
       userPrompt: JSON.stringify({
         solicitacao: prompt,
         imovel: propertyTitle || propertyId || 'não especificado',
@@ -186,6 +246,81 @@ export async function handleAgentsPlan(body: Record<string, unknown>): Promise<{
   };
 }
 
+/**
+ * Carrega o conjunto de documentos operacionais (compartilhados + individuais)
+ * de um agente para composicao de instrucao de execucao.
+ */
+async function loadAgentDocumentSet(
+  orgId: string,
+  agentId: string,
+): Promise<{
+  shared: Array<{ fileName: string; content: string; version?: number; sha256?: string }>;
+  individual: Array<{ fileName: string; content: string; version?: number; sha256?: string }>;
+}> {
+  const sharedDocs: Array<{ fileName: string; content: string; version?: number; sha256?: string }> = [];
+  const individualDocs: Array<{ fileName: string; content: string; version?: number; sha256?: string }> = [];
+
+  // Documentos compartilhados (escopo da organizacao)
+  for (const fileName of SHARED_DOCUMENT_FILE_NAMES) {
+    const documentId = `awd_${orgId}_shared_shared_${fileName.replace(/\.[^/.]+$/, '')}`.replace(
+      /[^a-zA-Z0-9_\-]/g,
+      '_',
+    );
+    try {
+      const doc = await getAgentDocument(orgId, documentId);
+      if (doc) {
+        sharedDocs.push({ fileName, content: doc.content, version: doc.version, sha256: doc.sha256 });
+      }
+    } catch {
+      // documento compartilhado ausente: continua sem ele
+    }
+  }
+
+  // Documentos individuais do agente
+  for (const fileName of AGENT_DOCUMENT_FILE_NAMES) {
+    try {
+      const doc = await getAgentDocumentByAgentAndFile(orgId, 'individual', agentId, fileName);
+      if (doc) {
+        individualDocs.push({ fileName, content: doc.content, version: doc.version, sha256: doc.sha256 });
+      }
+    } catch {
+      // documento individual ausente: continua sem ele
+    }
+  }
+
+  return { shared: sharedDocs, individual: individualDocs };
+}
+
+/**
+ * Monta a instrucao de sistema do agente a partir dos documentos persistidos,
+ * com precedencia: guardrails globais < compartilhados < individuais < definicao oficial < contexto da tarefa.
+ */
+async function buildAgentExecutionInstruction(
+  orgId: string,
+  agent: AgentRecord,
+  taskContext?: string,
+): Promise<string> {
+  const docs = await loadAgentDocumentSet(orgId, agent.id);
+  const composition = composeAgentInstructions({
+    agentId: agent.id,
+    organizationId: orgId,
+    sharedDocuments: docs.shared,
+    individualDocuments: docs.individual,
+    officialDefinition: {
+      name: agent.name,
+      roleTitle: agent.roleTitle,
+      department: agent.departmentId,
+      mission: agent.mission,
+      authorizedTools: agent.authorizedTools,
+      instructions: agent.instructions,
+      version: agent.version,
+      status: agent.status,
+    },
+    taskContext,
+  });
+  return composition.composedInstruction;
+}
+
 export interface AgentExecuteTaskResponse {
   ok: boolean;
   summary: string;
@@ -213,50 +348,50 @@ export interface AgentExecuteTaskResponse {
   };
 }
 
+export interface AgentExecutionAuthContext {
+  orgId: string;
+  uid: string;
+  role: string;
+}
 /**
- * Builds the execution identity exclusively from the trusted server-side catalog.
- *
- * SECURITY: the browser may send a display snapshot for UI purposes, but it must
- * never grant an agent a hired status or additional tools. Until the organization
- * agent registry is resolved from Firestore on the server, the catalog is the
- * only authority used by this execution endpoint.
+ * Bloqueio de seguranca seguro: usado quando o cadastro operacional nao pode
+ * ser consultado. Nunca autoriza por fallback.
  */
-function buildAgentRecordForAuth(_rawAgent: unknown, agentId: string): AgentRecord | undefined {
-  const def = getAgentDefinition(agentId);
-  if (!def) return undefined;
-
+function secureBlock(message: string, code: string, retryable: boolean): AgentExecuteTaskResponse {
   return {
-    id: def.id,
-    name: def.name,
-    roleTitle: def.roleTitle,
-    shortBio: def.shortBio,
-    avatarUrl: def.avatarUrl,
-    departmentId: def.departmentId,
-    reportsTo: def.reportsTo,
-    mission: def.mission,
-    specialties: def.specialties,
-    instructions: def.instructions,
-    authorizedTools: [...def.authorizedTools],
-    accessLevel: def.accessLevel,
-    successCriteria: def.successCriteria,
-    limitations: def.limitations,
-    version: def.version,
-    status: def.defaultStatus,
-    isCore: def.isCore,
-    canDelegateTo: def.canDelegateTo,
-    canAudit: def.canAudit,
-    tasksCompleted: 0,
-    tasksFailed: 0,
+    ok: false,
+    summary: 'Execucao bloqueada por seguranca: ' + message,
+    output: { authorized: false },
+    toolsUsed: [],
+    sources: [],
+    limitations: [message],
+    modelVersion: 'policy-guard-v1',
+    promptVersion: AGENT_SYSTEM_PROMPT_VERSION,
+    dataClassification: 'recomendacao_ia',
+    needsHumanApproval: false,
+    memoryDrafts: [],
+    error: { code, message, retryable },
   };
 }
 
-export async function handleAgentsExecuteTask(body: Record<string, unknown>): Promise<{
+export async function handleAgentsExecuteTask(
+  body: Record<string, unknown>,
+  authCtx?: AgentExecutionAuthContext,
+): Promise<{
   status: number;
   payload: AgentExecuteTaskResponse | { error: string };
 }> {
+  const orgId = authCtx?.orgId;
+  if (!orgId) {
+    return {
+      status: 400,
+      payload: { error: 'Organizacao nao informada.' },
+    };
+  }
+
   const taskRaw = isPlainObject(body.task) ? body.task : null;
   if (!taskRaw) {
-    return { status: 400, payload: { error: 'Objeto task é obrigatório.' } };
+    return { status: 400, payload: { error: 'Objeto task e obrigatorio.' } };
   }
 
   const agentId = sanitizeString(taskRaw.agentId, 128);
@@ -269,11 +404,132 @@ export async function handleAgentsExecuteTask(body: Record<string, unknown>): Pr
     sanitizeString(input.producedBy, 128) ||
     undefined;
 
-  const agent = buildAgentRecordForAuth(body.agent, agentId);
+  // ------------------------------------------------------------------
+  // 1. Carrega o registro OFICIAL do agente no Firestore (organizacao autenticada).
+  //    Nao confia em body.agent / status / authorizedTools / departmentId /
+  //    canAudit / canDelegateTo enviados pelo navegador.
+  //    Qualquer falha na consulta ao Firestore resulta em bloqueio seguro.
+  // ------------------------------------------------------------------
+  let agent: AgentRecord | null | undefined = undefined;
+  try {
+    const record = await getAgentRecord(orgId, agentId);
+    agent = record;
+  } catch (err) {
+    return {
+      status: 200,
+      payload: secureBlock(
+        'Nao foi possivel consultar o cadastro operacional do agente.',
+        'FIRESTORE_UNAVAILABLE',
+        true,
+      ),
+    };
+  }
+
+  if (!agent) {
+    return {
+      status: 200,
+      payload: secureBlock(
+        `Agente "${agentId}" nao encontrado na organizacao "${orgId}".`,
+        'AGENT_NOT_FOUND',
+        false,
+      ),
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // 2. Agente contratado e nao desativado. Qualquer outro status bloqueia.
+  // ------------------------------------------------------------------
+  if (agent.status !== 'hired') {
+    return {
+      status: 200,
+      payload: secureBlock(
+        `Agente "${agent.name}" nao esta ativo (estado atual: ${agent.status}).`,
+        'AGENT_NOT_HIRED',
+        false,
+      ),
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // 3. Ferramentas obtidas exclusivamente do registro oficial.
+  // ------------------------------------------------------------------
+  const authorizedTools = [...agent.authorizedTools];
+
+  // ------------------------------------------------------------------
+  // 4. Ferramentas solicitadas devem pertencer à lista autorizada.
+  // ------------------------------------------------------------------
+  for (const toolId of toolsPlanned) {
+    if (!authorizedTools.includes(toolId)) {
+      return {
+        status: 200,
+        payload: secureBlock(
+          `Agente "${agent.name}" nao possui permissao para executar a ferramenta "${toolId}".`,
+          'UNAUTHORIZED_AGENT_OR_TOOL',
+          false,
+        ),
+      };
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 5. Hierarquia e autorizacao de delegacao.
+  //    Se a tarefa foi produzida/delegada por outro agente, esse agente deve
+  //    estar autorizado a delegar para este (canDelegateTo).
+  // ------------------------------------------------------------------
+  if (producedByAgentId) {
+    let producer: AgentRecord | null | undefined = undefined;
+    try {
+      const rec = await getAgentRecord(orgId, producedByAgentId);
+      producer = rec;
+    } catch {
+      return {
+        status: 200,
+        payload: secureBlock(
+          'Nao foi possivel verificar o agente produtor da tarefa.',
+          'FIRESTORE_UNAVAILABLE',
+          true,
+        ),
+      };
+    }
+    if (!producer) {
+      return {
+        status: 200,
+        payload: secureBlock(
+          `Agente produtor "${producedByAgentId}" nao encontrado na organizacao.`,
+          'PRODUCER_AGENT_NOT_FOUND',
+          false,
+        ),
+      };
+    }
+    if (producer.status !== 'hired') {
+      return {
+        status: 200,
+        payload: secureBlock(
+          `Agente produtor "${producer.name}" nao esta ativo (estado: ${producer.status}).`,
+          'PRODUCER_AGENT_NOT_HIRED',
+          false,
+        ),
+      };
+    }
+    if (!producer.canDelegateTo || !producer.canDelegateTo.includes(agentId)) {
+      return {
+        status: 200,
+        payload: secureBlock(
+          `Agente "${producer.name}" nao esta autorizado a delegar tarefas para "${agent.name}".`,
+          'DELEGATION_NOT_AUTHORIZED',
+          false,
+        ),
+      };
+    }
+  }
+
   const isAuditTask =
-    agent?.departmentId === 'quality_audit' ||
+    agent.departmentId === 'quality_audit' ||
     toolsPlanned.includes('auditValuation');
 
+  // ------------------------------------------------------------------
+  // 6. Autorizacao de execucao (ferramentas + independencia de auditoria).
+  // ------------------------------------------------------------------
   const authCheck = verifyAgentTaskAuthorization({
     agent,
     toolsToUse: toolsPlanned,
@@ -286,11 +542,11 @@ export async function handleAgentsExecuteTask(body: Record<string, unknown>): Pr
       status: 200,
       payload: {
         ok: false,
-        summary: authCheck.deniedReason || 'Execução negada pela política de autorização.',
+        summary: authCheck.deniedReason || 'Execucao negada pela politica de autorizacao.',
         output: { authorized: false },
         toolsUsed: [],
         sources: [],
-        limitations: [authCheck.deniedReason || 'Agente não autorizado.'],
+        limitations: [authCheck.deniedReason || 'Agente nao autorizado.'],
         modelVersion: 'policy-guard-v1',
         promptVersion: AGENT_SYSTEM_PROMPT_VERSION,
         dataClassification: 'recomendacao_ia',
@@ -298,11 +554,23 @@ export async function handleAgentsExecuteTask(body: Record<string, unknown>): Pr
         memoryDrafts: [],
         error: {
           code: 'UNAUTHORIZED_AGENT_OR_TOOL',
-          message: authCheck.deniedReason || 'Autorização negada.',
+          message: authCheck.deniedReason || 'Autorizacao negada.',
           retryable: false,
         },
       },
     };
+  }
+
+  // ------------------------------------------------------------------
+  // 7. Composicao de instrucao de execucao a partir dos documentos persistidos.
+  // ------------------------------------------------------------------
+  let agentInstruction: string;
+  try {
+    agentInstruction = await buildAgentExecutionInstruction(orgId, agent, taskDescription);
+  } catch {
+    // Falha ao carregar documentos: nao bloqueia a execucao, mas usa a
+    // definicao oficial como fallback de apresentacao e registra a limitacao.
+    agentInstruction = buildAgentSystemInstruction(agent);
   }
 
   const ctxRaw = isPlainObject(body.context) ? body.context : {};
@@ -369,7 +637,7 @@ export async function handleAgentsExecuteTask(body: Record<string, unknown>): Pr
       sources: r.sources.slice(0, 6),
     }));
     const aiRes = await callNvidiaAgentModel({
-      systemInstruction: `${BASE_GUARDRAILS}\n${buildAgentSystemInstruction(agent)}`,
+      systemInstruction: `${BASE_GUARDRAILS}\n${agentInstruction}`,
       userPrompt: JSON.stringify({
         tarefa: taskTitle,
         descricao: taskDescription,
@@ -511,7 +779,7 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
       status: 200,
       payload: {
         reply: [
-          `Recebi sua solicitação${propertyTitle ? ` para "${propertyTitle}"` : ''}.`,
+          `Recebi sua solicitação${propertyTitle ? ` para \"${propertyTitle}\"` : ''}.`,
           `Identifiquei o caminho de trabalho mais adequado: ${suggestedWorkflowType.replace(/_/g, ' ')}.`,
           `Aprovações humanas pendentes registradas: ${pendingApprovals.length}.`,
           'Ainda não iniciei nenhuma tarefa. O plano pode ser conferido e iniciado pelo comando de execução disponível nesta tela.',

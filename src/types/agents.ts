@@ -417,3 +417,85 @@ export const MARKET_PRICE_NATURE_LABELS: Record<MarketPriceNature, string> = {
   estimativa: 'Estimativa',
   informacao_usuario: 'Informado por você',
 };
+
+// ============================================================================
+// Documentos operacionais do agente (workspaces individuais + compartilhados)
+// ============================================================================
+
+export type AgentDocumentScope = 'individual' | 'shared' | 'legacy';
+
+export interface AgentWorkspaceDocument {
+  documentId: string;
+  organizationId: string;
+  agentId: string | null;           // null para documentos compartilhados/legados sem agente
+  scope: AgentDocumentScope;
+  fileName: string;                 // ex: 'AGENTS.md', 'SOUL.md', 'GUARDRAILS.md'
+  content: string;
+  originalPath: string;             // caminho no repositorio, ex: docs/agent-workspaces/chief_of_staff/AGENTS.md
+  version: number;
+  sha256: string;                   // SHA-256 do conteudo no momento da gravacao
+  isLegacy: boolean;                // true para documentos legacy preservados (nao usados na composicao operacional)
+  migratedAt?: unknown;
+  updatedAt?: unknown;
+  updatedBy?: string;               // uid do administrador que editou por ultimo
+  changeNote?: string;
+}
+
+export interface AgentDocumentVersion {
+  versionId: string;
+  documentId: string;
+  organizationId: string;
+  version: number;
+  content: string;
+  sha256: string;
+  updatedBy: string;
+  updatedAt: unknown;
+  changeNote?: string;
+}
+
+export interface AgentDocumentEditInput {
+  documentId: string;
+  content: string;
+  updatedBy: string;
+  changeNote?: string;
+}
+
+export interface AgentDocumentComposition {
+  agentId: string;
+  organizationId: string;
+  parts: Array<{
+    source: 'global_guardrails' | 'shared' | 'individual' | 'official_definition' | 'task_context';
+    fileName?: string;
+    content: string;
+    version?: number;
+    sha256?: string;
+    precedence: number;             // menor = aplicado primeiro (sobreposto por maior)
+  }>;
+  composedInstruction: string;
+  generatedAt: string;
+  documentVersions: Record<string, { version: number; sha256: string }>;
+}
+
+export const AGENT_DOCUMENT_SCOPE_LABELS: Record<AgentDocumentScope, string> = {
+  individual: 'Documento individual do agente',
+  shared: 'Documento compartilhado (toda a organizacao)',
+  legacy: 'Documento legacy preservado (referencia)',
+};
+
+export const AGENT_DOCUMENT_FILE_NAMES: ReadonlyArray<string> = [
+  'AGENTS.md',
+  'SOUL.md',
+  'IDENTITY.md',
+  'HEARTBEAT.md',
+  'TOOLS.md',
+  'MEMORY.md',
+  'WORKFLOWS.md',
+];
+
+export const SHARED_DOCUMENT_FILE_NAMES: ReadonlyArray<string> = [
+  'USER.md',
+  'PROTOCOLS.md',
+  'DECISION_POLICY.md',
+  'MEMORY_MODEL.md',
+  'GUARDRAILS.md',
+];

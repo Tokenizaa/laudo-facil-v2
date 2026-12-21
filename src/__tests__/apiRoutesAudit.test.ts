@@ -1,5 +1,5 @@
 import type { Server } from 'http';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server';
 import {
   DEFAULT_NVIDIA_FAST_MODEL,
@@ -7,6 +7,67 @@ import {
   type AiRouterConfig,
 } from '../server/aiRouter';
 import type { MemberRole } from '../types/domain';
+
+// Mock do cadastro operacional para os testes de rotas HTTP (sem Firestore ao vivo).
+// O endpoint /api/agents/execute-task carrega o agente do Firestore; aqui simulamos
+// o agente valuation_engineering_lead contratado com a ferramenta authorizeada.
+vi.mock('../server/agentDocumentStore', () => ({
+  getAgentRecord: vi.fn(async (_orgId: string, agentId: string) => {
+    if (agentId === 'valuation_engineering_lead') {
+      return {
+        id: 'valuation_engineering_lead',
+        name: 'Chefe de Engenharia de Avaliacoes',
+        roleTitle: 'Lider do Depto. 02 - Engenharia de Avaliacoes',
+        departmentId: 'valuation_engineering',
+        reportsTo: 'technical_director',
+        mission: 'avaliacoes',
+        specialties: [],
+        instructions: 'instr',
+        authorizedTools: ['calculateValuation', 'reviewCalculation', 'retrieveGroundedEvidence'],
+        accessLevel: 'lead',
+        successCriteria: [],
+        limitations: [],
+        version: '1.0.0',
+        status: 'hired',
+        isCore: true,
+        tasksCompleted: 0,
+        tasksFailed: 0,
+      };
+    }
+    if (agentId === 'property_market_researcher') {
+      return {
+        id: 'property_market_researcher',
+        name: 'Pesquisador de Comparaveis',
+        roleTitle: 'Especialista em Comparaveis',
+        departmentId: 'market_research',
+        reportsTo: 'market_research_lead',
+        mission: 'pesquisa',
+        specialties: [],
+        instructions: 'instr',
+        authorizedTools: ['searchMarketEvidence', 'listMarketProviders', 'retrieveGroundedEvidence'],
+        accessLevel: 'specialist',
+        successCriteria: [],
+        limitations: [],
+        version: '1.0.0',
+        status: 'hired',
+        isCore: true,
+        tasksCompleted: 0,
+        tasksFailed: 0,
+      };
+    }
+    return null;
+  }),
+  listAgentRecords: vi.fn(async () => []),
+  listAgentDepartments: vi.fn(async () => []),
+  getAgentDocument: vi.fn(async () => null),
+  getAgentDocumentByAgentAndFile: vi.fn(async () => null),
+  createDocumentVersion: vi.fn(async () => ({})),
+  restoreDocumentVersion: vi.fn(async () => ({})),
+  listDocumentVersions: vi.fn(async () => []),
+  hireTalentAgent: vi.fn(async () => undefined),
+  disableTalentAgent: vi.fn(async () => undefined),
+  isAdminFirestoreAvailable: vi.fn(() => false),
+}));
 
 const TEST_TOKENS: Record<string, { uid: string; email: string; role: MemberRole; orgId: string }> = {
   tok_admin: { uid: 'uid_admin', email: 'admin@test.local', role: 'admin', orgId: 'org_1' },

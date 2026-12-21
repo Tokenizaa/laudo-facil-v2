@@ -378,6 +378,7 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
         const titleEnd = titleTagEnd >= 0 ? lowerHtml.indexOf('</title>', titleTagEnd + 1) : -1;
         const titleText = titleEnd >= 0 ? html.slice(titleTagEnd + 1, titleEnd) : '';
         pageTitle = decodeHtml(safeText(titleText || pageUrl.hostname, 180));
+
         resources = [...html.matchAll(/href=["']([^"']+\.(?:csv|json|geojson)(?:\?[^"']*)?)["']/gi)]
           .map(match => {
             try { return new URL(decodeHtml(match[1]), pageUrl).toString(); } catch { return ''; }
