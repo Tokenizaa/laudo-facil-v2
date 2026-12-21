@@ -1,7 +1,7 @@
 import { Building2, LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { createOrganization } from '../lib/dataService';
-import { signInWithGoogle } from '../lib/firebase';
+import { authRedirectError, signInWithGoogle } from '../lib/firebase';
 import type { Organization } from '../types/domain';
 import { PWAInstallButton } from './PWAInstallButton';
 import { AlertBanner, Button, Field, Input, ThemeSwitcher } from './ui/DesignSystem';
@@ -15,7 +15,7 @@ interface AuthGateProps {
 
 export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: AuthGateProps) {
   const [signingIn, setSigningIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => authRedirectError ? `O Google não concluiu o retorno da autenticação (${authRedirectError.code}): ${authRedirectError.message}` : null);
   const [orgName, setOrgName] = useState('');
   const [cnpj, setCnpj] = useState('');
   const [city, setCity] = useState('São Paulo');
