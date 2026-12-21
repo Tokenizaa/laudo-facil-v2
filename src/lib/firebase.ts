@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -14,7 +14,26 @@ export const db = initializeFirestore(
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
+// Resolve a pending Google redirect before the app subscribes to the auth state.
+export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) => {
+  console.warn('[Google Authentication] Redirect result could not be resolved:', error);
+  return null;
+});
+
+// Keep the existing popup experience. If the browser blocks it, transparently
+// continue with the full-page redirect flow instead of exposing popup-blocked.
+export const signInWithGoogle = async () => {
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'auth/popup-blocked') {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw error;
+  }
+};
 export const logOutUser = () => signOut(auth);
 
 export enum OperationType {
