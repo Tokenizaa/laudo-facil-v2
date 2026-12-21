@@ -22,17 +22,29 @@ export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) 
 
 export type GoogleSignInResult = { requiresStandalone: true } | { requiresStandalone: false };
 
-// AI Studio runs the preview inside a cross-origin iframe. Firebase popup/redirect
-// flows are unreliable there, so move the user-initiated action to the same app
-// origin in a top-level tab before starting OAuth.
+const PRODUCTION_APP_URL = 'https://laudo-facil-v2.vercel.app/';
+
+// The AI Studio preview is embedded in a cross-origin frame. Do not start
+// Firebase OAuth there: move the top-level browser window to the deployed app.
 export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
   if (window.self !== window.top) {
-    const standalone = window.open(window.location.href, '_blank');
-    if (standalone) {
-      standalone.opener = null;
+    try {
+      if (window.top) {
+        window.top.location.assign(PRODUCTION_APP_URL);
+        return { requiresStandalone: true };
+      }
+    } catch (navigationError) {
+      console.warn('[Google Authentication] Top-level navigation was blocked:', navigationError);
+    }
+
+    // Fallback for browsers that prohibit top-level navigation from this frame.
+    const opened = window.open(PRODUCTION_APP_URL, '_blank');
+    if (opened) {
+      try { opened.opener = null; } catch { /* no-op */ }
       return { requiresStandalone: true };
     }
-    const error = new Error('A autenticação precisa ser aberta fora da prévia incorporada.');
+
+    const error = new Error('Não foi possível abrir a versão publicada. Acesse https://laudo-facil-v2.vercel.app/ em uma nova aba.');
     Object.assign(error, { code: 'auth/standalone-required' });
     throw error;
   }
