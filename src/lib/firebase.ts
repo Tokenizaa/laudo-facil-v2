@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, getRedirectResult, signInWithRedirect, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -15,8 +15,15 @@ export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
 // Resolve a pending Google redirect before the app subscribes to the auth state.
+export let authRedirectError: { code: string; message: string } | null = null;
+
 export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) => {
-  console.warn('[Google Authentication] Redirect result could not be resolved:', error);
+  const authError = error as { code?: string; message?: string };
+  authRedirectError = {
+    code: typeof authError?.code === 'string' ? authError.code : 'auth/redirect-result-failed',
+    message: typeof authError?.message === 'string' ? authError.message : String(error),
+  };
+  console.error('[Google Authentication] Redirect result failed:', authRedirectError);
   return null;
 });
 
@@ -37,7 +44,6 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
       console.warn('[Google Authentication] Top-level navigation was blocked:', navigationError);
     }
 
-    // Fallback for browsers that prohibit top-level navigation from this frame.
     const opened = window.open(PRODUCTION_APP_URL, '_blank');
     if (opened) {
       try { opened.opener = null; } catch { /* no-op */ }
@@ -49,17 +55,10 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
     throw error;
   }
 
-  try {
-    await signInWithPopup(auth, googleProvider);
-    return { requiresStandalone: false };
-  } catch (error) {
-    const code = (error as { code?: string } | null)?.code;
-    if (code === 'auth/popup-blocked') {
-      await signInWithRedirect(auth, googleProvider);
-      return { requiresStandalone: false };
-    }
-    throw error;
-  }
+  // Use the full-page redirect flow instead of popups. This avoids browsers
+  // silently suppressing the OAuth window and leaving the button pending.
+  await signInWithRedirect(auth, googleProvider);
+  return { requiresStandalone: false };
 };
 export const logOutUser = () => signOut(auth);
 
