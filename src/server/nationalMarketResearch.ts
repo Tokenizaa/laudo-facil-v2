@@ -27,7 +27,8 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
     : !hasEvidence ? 'sem_referencias'
     : errors > 0 ? 'parcial'
     : 'concluida';
-  const warnings = [...base.warnings, ...collected.warnings];
+  const warnings = [...base.warnings.filter(w => !w.startsWith('Pesquisa executada exclusivamente')), ...collected.warnings];
+  warnings.push('A coleta usa somente páginas e arquivos públicos acessíveis, sem autenticação ou contorno de bloqueios; a licença e os termos de cada fonte ainda devem ser observados. Preço anunciado nunca é tratado como transação realizada.');
   if (transactionCount === 0) warnings.push('ITBI: nenhum registro individual com preço de transação e área foi validado nesta execução. Não foram tratados valor venal ou base de cálculo como preço de venda.');
   if (listingCount === 0) warnings.push('Internet: nenhum anúncio com preço e área estruturados foi validado nesta execução.');
   const coverageNote = [
