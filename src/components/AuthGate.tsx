@@ -41,7 +41,7 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
         'auth/network-request-failed': 'Falha de rede ao comunicar com o Google/Firebase.',
         'auth/invalid-oauth-client-id': 'O Client ID OAuth configurado é inválido.',
       };
-      setError((friendlyErrors[code] || 'Falha na autenticação Google.') + ' (' + code + ') ' + detail);
+      setError(friendlyErrors[code] || 'Não foi possível concluir a autenticação. Verifique sua conexão e tente novamente.');
     } finally {
       setSigningIn(false);
     }
