@@ -150,15 +150,17 @@ function recordsToListings(records: Record<string, unknown>[], criteria: MarketS
 
 async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
-  const url = validateSafeOutboundHttpsUrl('https://dados.gov.br/api/3/action/package_search', ['dados.gov.br']);
+  const listings: RawMarketListing[] = [];
+  let relevant: any[] = [];
+  let inspected = 0;
+  try {
+    const url = validateSafeOutboundHttpsUrl('https://dados.gov.br/api/3/action/package_search', ['dados.gov.br']);
   if (!url) throw new Error('Catálogo nacional de dados abertos indisponível.');
   url.searchParams.set('q', 'ITBI OR "transmissão de bens imóveis" OR "transações imobiliárias"');
   url.searchParams.set('rows', '50');
   const payload = JSON.parse(await fetchText(url, 2 * 1024 * 1024));
   const datasets = Array.isArray(payload?.result?.results) ? payload.result.results : [];
-  const relevant = datasets.filter((d: any) => /itbi|transmiss[aã]o.*im[oó]ve|transa[cç][aã]o.*imob/i.test(`${d.title || ''} ${d.notes || ''}`)).slice(0, MAX_ITBI_DATASETS);
-  const listings: RawMarketListing[] = [];
-  let inspected = 0;
+  relevant = datasets.filter((d: any) => /itbi|transmiss[aã]o.*im[oó]ve|transa[cç][aã]o.*imob/i.test(`${d.title || ''} ${d.notes || ''}`)).slice(0, MAX_ITBI_DATASETS);
   for (const dataset of relevant) {
     const resources = Array.isArray(dataset.resources) ? dataset.resources : [];
     for (const resource of resources.slice(0, 3)) {
@@ -188,6 +190,7 @@ async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listin
       }
     }
   }
+  } catch { /* catalog failure must not disable direct public-web ITBI discovery */ }
   try {
     const discoveredListings = await collectItbiFromWebDiscovery(criteria);
     listings.push(...discoveredListings);
