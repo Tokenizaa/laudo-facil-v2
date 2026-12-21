@@ -1,4 +1,5 @@
 import type {
+  MarketImage,
   MarketListingCandidate,
   MarketSample,
   MarketSearchCriteria,
@@ -36,6 +37,7 @@ export interface RawMarketListing {
   conservation?: string;
   publishedAt?: string;
   isDemo?: boolean;
+  images?: MarketImage[];
 }
 
 export interface SearchCriteriaBuildResult {
@@ -372,6 +374,7 @@ export function normalizeAndScoreCandidate(
     conservation: raw.conservation,
     publishedAt: raw.publishedAt,
     collectedAt: collectedAtIso,
+    images: raw.images,
     comparabilityScore: score,
     validationIssues: issues,
     reviewStatus,

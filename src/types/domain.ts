@@ -173,6 +173,25 @@ export type ReferenceDataNature =
   | 'estatistica_agregada'
   | 'outra_referencia';
 
+/** Imagem de um anúncio imobiliário, capturada da galeria pública do portal de origem. */
+export interface MarketImage {
+  url: string;
+  highResUrl?: string;
+  thumbnailUrl?: string;
+  position: number;
+  isMain: boolean;
+  room?: string;
+  width?: number;
+  height?: number;
+  format?: string;
+  sizeBytes?: number;
+  alt?: string;
+  caption?: string;
+  portal: string;
+  listingUrl: string;
+  collectedAtIso: string;
+}
+
 export type MarketResearchLifecycleStatus =
   | 'aguardando_pesquisa'
   | 'pesquisando'
@@ -511,6 +530,7 @@ export interface MarketListingCandidate {
   conservation?: string;
   publishedAt?: string;
   collectedAt?: string;
+  images?: MarketImage[];
   comparabilityScore?: number;
   validationIssues?: string[];
   duplicateGroupId?: string;

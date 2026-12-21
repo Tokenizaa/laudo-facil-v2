@@ -1,6 +1,7 @@
 import type { MarketProviderExecutionResult, MarketSearchCriteria } from '../types/domain';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
+import { collectNationalPortalListings } from './portalCollectors.ts';
 
 const UA = 'LaudoFacilMarketResearch/2.0 (+pesquisa-publica; contato: suporte)';
 const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
@@ -453,18 +454,26 @@ export async function collectNationalMarketEvidence(criteria: MarketSearchCriter
   warnings: string[];
 }> {
   const warnings: string[] = [];
-  const results = await Promise.allSettled([collectCkanItbi(criteria), collectInternetListings(criteria)]);
+  const results = await Promise.allSettled([
+    collectCkanItbi(criteria),
+    collectInternetListings(criteria),
+    collectNationalPortalListings(criteria),
+  ]);
   const listings: RawMarketListing[] = [];
   const providers: MarketProviderExecutionResult[] = [];
-  results.forEach((result, index) => {
+  results.forEach((result) => {
     if (result.status === 'fulfilled') {
-      listings.push(...result.value.listings);
-      providers.push(result.value.result);
+      const value = result.value;
+      if ('providers' in value) {
+        // collectNationalPortalListings retorna { listings, providers[] }
+        listings.push(...value.listings);
+        providers.push(...value.providers);
+      } else {
+        listings.push(...value.listings);
+        providers.push(value.result);
+      }
     } else {
-      const providerId = index === 0 ? 'itbi_nacional_aberto' : 'internet_anuncios';
-      const name = index === 0 ? 'ITBI — dados abertos' : 'Pesquisa na internet';
-      providers.push({ providerId, name, kind: 'dados_abertos_publicos', status: 'erro', returnedCount: 0, message: result.reason instanceof Error ? result.reason.message : 'Fonte temporariamente indisponível.' });
-      warnings.push(`${name}: coleta indisponível nesta execução.`);
+      warnings.push('Uma fonte de coleta falhou temporariamente.');
     }
   });
   if (!providers.some(p => p.returnedCount > 0)) warnings.push('Nenhuma fonte retornou comparáveis individualizados com preço e área nesta execução. Isso não significa ausência de mercado; as fontes podem não publicar dados estruturados ou estar indisponíveis.');
