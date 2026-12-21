@@ -213,50 +213,30 @@ export interface AgentExecuteTaskResponse {
   };
 }
 
-function buildAgentRecordForAuth(rawAgent: unknown, fallbackAgentId: string): AgentRecord | undefined {
-  if (isPlainObject(rawAgent) && typeof rawAgent.id === 'string') {
-    const def = getAgentDefinition(rawAgent.id);
-    const status = rawAgent.status === 'hired' || rawAgent.status === 'disabled' || rawAgent.status === 'available'
-      ? rawAgent.status
-      : def?.defaultStatus ?? 'available';
-    const authorizedTools = Array.isArray(rawAgent.authorizedTools)
-      ? sanitizeToolList(rawAgent.authorizedTools)
-      : def?.authorizedTools ?? [];
-    if (!def && typeof rawAgent.name !== 'string') return undefined;
-    return {
-      id: rawAgent.id,
-      name: def?.name || sanitizeString(rawAgent.name, 140) || rawAgent.id,
-      roleTitle: sanitizeString(rawAgent.roleTitle, 180) || def?.roleTitle || 'Agente',
-      departmentId: (def?.departmentId ?? 'executive'),
-      reportsTo: sanitizeString(rawAgent.reportsTo, 128) || def?.reportsTo || CHIEF_OF_STAFF_ID,
-      mission: def?.mission ?? '',
-      specialties: def?.specialties ?? [],
-      instructions: def?.instructions ?? '',
-      authorizedTools,
-      accessLevel: def?.accessLevel ?? 'specialist',
-      successCriteria: def?.successCriteria ?? [],
-      limitations: def?.limitations ?? [],
-      version: def?.version ?? '1.0.0',
-      status,
-      isCore: def?.isCore ?? false,
-      canDelegateTo: def?.canDelegateTo,
-      canAudit: def?.canAudit,
-      tasksCompleted: 0,
-      tasksFailed: 0,
-    };
-  }
-  const def = getAgentDefinition(fallbackAgentId);
+/**
+ * Builds the execution identity exclusively from the trusted server-side catalog.
+ *
+ * SECURITY: the browser may send a display snapshot for UI purposes, but it must
+ * never grant an agent a hired status or additional tools. Until the organization
+ * agent registry is resolved from Firestore on the server, the catalog is the
+ * only authority used by this execution endpoint.
+ */
+function buildAgentRecordForAuth(_rawAgent: unknown, agentId: string): AgentRecord | undefined {
+  const def = getAgentDefinition(agentId);
   if (!def) return undefined;
+
   return {
     id: def.id,
     name: def.name,
     roleTitle: def.roleTitle,
+    shortBio: def.shortBio,
+    avatarUrl: def.avatarUrl,
     departmentId: def.departmentId,
     reportsTo: def.reportsTo,
     mission: def.mission,
     specialties: def.specialties,
     instructions: def.instructions,
-    authorizedTools: def.authorizedTools,
+    authorizedTools: [...def.authorizedTools],
     accessLevel: def.accessLevel,
     successCriteria: def.successCriteria,
     limitations: def.limitations,
