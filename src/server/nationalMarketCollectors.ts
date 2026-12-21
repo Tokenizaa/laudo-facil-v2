@@ -5,8 +5,8 @@ import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 const UA = 'LaudoFacilMarketResearch/2.0 (+pesquisa-publica; contato: suporte)';
 const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS_PER_RESOURCE = 2500;
-const MAX_ITBI_DATASETS = 8;
-const MAX_LISTING_PAGES = 6;
+const MAX_ITBI_DATASETS = 6;
+const MAX_LISTING_PAGES = 4;
 const requestCache = new Map<string, { at: number; value: string }>();
 const robotsCache = new Map<string, { at: number; rules: string[] }>();
 
@@ -49,7 +49,7 @@ function headerIndex(headers: string[], patterns: RegExp[]): number {
   return headers.findIndex(h => patterns.some(p => p.test(normalizeText(h).replace(/[^a-z0-9]/g, ''))));
 }
 
-const PRICE_HEADERS = [/^(valortransacao|valoroperacao|precotransacao|valorvenda|valornegocio|valordeclarado|precovenda|valorimovel)$/];
+const PRICE_HEADERS = [/^(valortransacao|valortransacaodeclarado|valortransmitido|valoroperacao|precotransacao|valorvenda|valornegocio|valordeclarado|valordeclaradotransacao|precovenda|valorimovel|valortransferencia)$/];
 const AREA_HEADERS = [/^(areatotal|areaprivativa|areaconstruida|areaimovel|areaunidade|area(m2)?|metragem|areaterreno)$/];
 const ADDRESS_HEADERS = [/^(endereco|logradouro|enderecocompleto|rua|localizacao|imovelendereco)$/];
 const CITY_HEADERS = [/^(municipio|cidade|nomemunicipio)$/];
@@ -107,7 +107,7 @@ async function fetchText(url: URL, maxBytes = MAX_RESOURCE_BYTES): Promise<strin
   const cached = requestCache.get(url.toString());
   if (cached && Date.now() - cached.at < 30 * 60_000) return cached.value;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8500);
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const response = await fetch(url.toString(), {
       headers: { 'User-Agent': UA, Accept: 'text/html,application/json,text/csv,*/*' },
@@ -159,7 +159,7 @@ async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listin
   for (const dataset of relevant) {
     const resources = Array.isArray(dataset.resources) ? dataset.resources : [];
     for (const resource of resources.slice(0, 3)) {
-      if (inspected >= 12 || listings.length >= 1200) break;
+      if (inspected >= 6 || listings.length >= 1200) break;
       const rawUrl = safeText(resource.url, 1200);
       const resourceUrl = validateSafeOutboundHttpsUrl(rawUrl);
       if (!resourceUrl) continue;
@@ -185,6 +185,10 @@ async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listin
       }
     }
   }
+  try {
+    const discoveredListings = await collectItbiFromWebDiscovery(criteria);
+    listings.push(...discoveredListings);
+  } catch { /* web discovery supplements CKAN and is non-fatal */ }
   return {
     listings,
     result: {
@@ -325,6 +329,60 @@ async function searchDuckDuckGo(query: string): Promise<string[]> {
   return Array.from(new Set(links)).slice(0, MAX_LISTING_PAGES);
 }
 
+async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Promise<RawMarketListing[]> {
+  const queries = [
+    `ITBI dados abertos CSV ${criteria.city} ${criteria.state}`,
+    `base ITBI transações imobiliárias download ${criteria.city} ${criteria.state}`,
+  ];
+  const discovered = new Set<string>();
+  const queryResults = await Promise.allSettled(queries.map(searchDuckDuckGo));
+  for (const item of queryResults) if (item.status === 'fulfilled') item.value.forEach(url => discovered.add(url));
+  const listings: RawMarketListing[] = [];
+  let resourcesRead = 0;
+  for (const raw of Array.from(discovered).slice(0, 5)) {
+    const pageUrl = validateSafeOutboundHttpsUrl(raw);
+    if (!pageUrl || !await robotsAllows(pageUrl)) continue;
+    try {
+      let resources: string[] = [];
+      let pageTitle = pageUrl.hostname;
+      if (/\\.(csv|json|geojson)(\\?|$)/i.test(pageUrl.pathname + pageUrl.search)) {
+        resources = [pageUrl.toString()];
+      } else {
+        const html = await fetchText(pageUrl, 1_500_000);
+        const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+        pageTitle = decodeHtml(safeText(title?.[1] || pageUrl.hostname, 180));
+        resources = [...html.matchAll(/href=["']([^"']+\\.(?:csv|json|geojson)(?:\\?[^"']*)?)["']/gi)]
+          .map(match => {
+            try { return new URL(decodeHtml(match[1]), pageUrl).toString(); } catch { return ''; }
+          }).filter(Boolean);
+      }
+      for (const resourceRaw of resources.slice(0, 2)) {
+        if (resourcesRead >= 6 || listings.length >= 1000) break;
+        const resourceUrl = validateSafeOutboundHttpsUrl(resourceRaw);
+        if (!resourceUrl || !await robotsAllows(resourceUrl)) continue;
+        resourcesRead++;
+        try {
+          const text = await fetchText(resourceUrl);
+          const dataset = { title: pageTitle, organization: { title: pageUrl.hostname }, license_title: 'Consultar licença da fonte municipal original.' };
+          const resource = { url: resourceUrl.toString() };
+          if (/json|geojson/i.test(resourceUrl.pathname) || /^[\\s]*[\\[{]/.test(text)) {
+            listings.push(...recordsToListings(extractRows(JSON.parse(text)), criteria, dataset, resource));
+          } else {
+            const rows = parseCsv(text);
+            if (rows.length < 2) continue;
+            const headers = rows[0].map(v => v.replace(/^\\uFEFF/, '').trim());
+            for (const row of rows.slice(1, MAX_ROWS_PER_RESOURCE + 1)) {
+              const item = rowToItbiListing(headers, row, criteria, dataset, resource);
+              if (item) listings.push(item);
+            }
+          }
+        } catch { /* ignore unsupported, restricted or malformed resource */ }
+      }
+    } catch { /* one portal never interrupts national discovery */ }
+  }
+  return listings;
+}
+
 async function collectInternetListings(criteria: MarketSearchCriteria): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
   const location = [criteria.neighborhood, criteria.city, criteria.state, 'Brasil'].filter(Boolean).join(' ');
@@ -334,10 +392,8 @@ async function collectInternetListings(criteria: MarketSearchCriteria): Promise<
     `${type} venda ${location} preço m²`,
   ];
   const urls = new Set<string>();
-  for (const query of queries) {
-    try { (await searchDuckDuckGo(query)).forEach(value => urls.add(value)); } catch { /* keep other query results */ }
-    if (urls.size >= MAX_LISTING_PAGES) break;
-  }
+  const queryResults = await Promise.allSettled(queries.map(searchDuckDuckGo));
+  for (const item of queryResults) if (item.status === 'fulfilled') item.value.forEach(value => urls.add(value));
   const listings: RawMarketListing[] = [];
   for (const raw of Array.from(urls).slice(0, MAX_LISTING_PAGES)) {
     const url = validateSafeOutboundHttpsUrl(raw);
