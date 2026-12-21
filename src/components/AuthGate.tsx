@@ -26,16 +26,20 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
     setError(null);
     setSigningIn(true);
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
+      if (result.requiresStandalone) {
+        setError('A prévia do AI Studio não permite concluir o login incorporado. Uma nova aba foi aberta: conclua o acesso nela.');
+      }
     } catch (err) {
       const authError = err as { code?: string; message?: string };
       const code = typeof authError?.code === 'string' ? authError.code : 'auth/unknown';
       const detail = typeof authError?.message === 'string' ? authError.message : 'Erro sem mensagem retornada pelo Firebase.';
-      console.error('[Google Authentication] Falha no signInWithPopup:', { code, message: detail, origin: window.location.origin });
+      console.error('[Google Authentication] Falha no login Google:', { code, message: detail, origin: window.location.origin });
       const friendlyErrors: Record<string, string> = {
         'auth/operation-not-allowed': 'O provedor Google não está habilitado no Firebase Authentication.',
         'auth/unauthorized-domain': 'O domínio atual não está autorizado no Firebase Authentication.',
-        'auth/popup-blocked': 'O navegador bloqueou a janela de autenticação. Permita pop-ups para este site.',
+        'auth/popup-blocked': 'O navegador bloqueou a janela de autenticação. Abra o sistema em uma aba independente e tente novamente.',
+        'auth/standalone-required': 'O navegador bloqueou a nova aba. Abra o endereço publicado do sistema em uma aba independente e entre com Google.',
         'auth/popup-closed-by-user': 'A janela de autenticação foi fechada antes da conclusão.',
         'auth/cancelled-popup-request': 'Outra janela de autenticação foi iniciada. Tente novamente.',
         'auth/network-request-failed': 'Falha de rede ao comunicar com o Google/Firebase.',
