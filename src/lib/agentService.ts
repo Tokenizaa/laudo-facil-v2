@@ -20,6 +20,7 @@ import {
   PERMANENT_DEPARTMENTS,
   TECHNICAL_DIRECTOR_ID,
   buildInitialOrgAgents,
+  getAgentDefinition,
 } from '../agents/catalog';
 import {
   DEFAULT_LEASE_DURATION_MS,
@@ -275,6 +276,24 @@ export async function bootstrapAgentOrganization(orgId: string): Promise<{
   const batch = writeBatch(db);
   let createdDepartments = 0;
   let createdAgents = 0;
+  let migratedAgentNames = 0;
+
+  // Migração pontual e segura: atualiza somente o nome legado conhecido,
+  // sem sobrescrever nomes personalizados, status, permissões ou histórico.
+  const coordinatorDefinition = getAgentDefinition(CHIEF_OF_STAFF_ID);
+  const coordinatorSnapshot = agentSnap.docs.find((item) => item.id === CHIEF_OF_STAFF_ID);
+  if (
+    coordinatorDefinition &&
+    coordinatorSnapshot?.data().name === 'Chief of Staff' &&
+    coordinatorDefinition.name === 'Coordenador Executivo'
+  ) {
+    batch.update(coordinatorSnapshot.ref, {
+      name: coordinatorDefinition.name,
+      roleTitle: coordinatorDefinition.roleTitle,
+      updatedAt: serverTimestamp(),
+    });
+    migratedAgentNames++;
+  }
 
   for (const dept of PERMANENT_DEPARTMENTS) {
     if (!existingDepts.has(dept.id)) {
@@ -300,7 +319,7 @@ export async function bootstrapAgentOrganization(orgId: string): Promise<{
     }
   }
 
-  if (createdDepartments > 0 || createdAgents > 0) {
+  if (createdDepartments > 0 || createdAgents > 0 || migratedAgentNames > 0) {
     try {
       await batch.commit();
     } catch (error) {
