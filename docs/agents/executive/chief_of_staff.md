@@ -1,4 +1,4 @@
-# Chief of Staff
+# Coordenador Executivo
 
 **Cargo:** Coordenador Executivo Operacional  
 **Departamento:** Direção Técnica e Coordenação  
