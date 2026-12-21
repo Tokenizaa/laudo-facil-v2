@@ -738,9 +738,11 @@ if (isDirectExecution && process.env.VERCEL !== '1') {
           },
           appType: 'spa',
         });
-        // Vite 8 still calls transport.connect() inside /@vite/client even when hmr/ws are false,
-        // trying to open a dead WebSocket on port 24678. Keep all client exports intact (styles,
-        // createHotContext, ErrorOverlay) and only suppress the initial WebSocket connect call.
+        // Vite 8 still instantiates a WebSocket transport and calls transport.connect() inside
+        // /@vite/client even when hmr/ws are false, trying to open a dead WebSocket on port 24678.
+        // Swap only the transport implementation for a safe no-op so all client exports (styles,
+        // createHotContext, ErrorOverlay) and import.meta.hot.send() callers (such as
+        // vite-plugin-pwa registerDevSW) work without WebSocket or SendBeforeConnectError errors.
         app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
           try {
             const result = await vite.transformRequest('/@vite/client');
@@ -748,10 +750,20 @@ if (isDirectExecution && process.env.VERCEL !== '1') {
               next();
               return;
             }
-            const code = result.code.replace(
-              'transport.connect(createHMRHandler(handleMessage));',
-              '/* HMR WebSocket disabled in Express middleware mode */'
-            );
+            const transportStart = result.code.indexOf('const transport = normalizeModuleRunnerTransport(');
+            const transportEnd = transportStart >= 0 ? result.code.indexOf('let willUnload = false;', transportStart) : -1;
+            const noopTransport =
+              'const transport = { async connect() {}, async disconnect() {}, async send() {}, async invoke() { return undefined; } };\n';
+            const code =
+              transportStart >= 0 && transportEnd > transportStart
+                ? result.code.slice(0, transportStart) + noopTransport + result.code.slice(transportEnd)
+                : result.code.replace(
+                    'else throw new SendBeforeConnectError("send was called before connect");',
+                    'else return;'
+                  ).replace(
+                    'transport.connect(createHMRHandler(handleMessage));',
+                    '/* HMR WebSocket disabled in Express middleware mode */'
+                  );
             res.type('application/javascript').send(code);
           } catch (err) {
             next(err);

@@ -566,7 +566,7 @@ export default function App() {
                 currentUserName={user.displayName || user.email || 'Usuário'}
                 properties={properties}
                 jobs={jobs}
-                initialPropertyId={selectedProperty?.id || selectedJob?.propertyId || null}
+                initialPropertyId={null}
                 onOpenPropertyDossier={openPropertyDossier}
               />
             ) : nav === 'team' ? (
