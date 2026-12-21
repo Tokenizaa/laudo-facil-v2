@@ -20,16 +20,31 @@ export const authRedirectReady = getRedirectResult(auth).catch((error: unknown) 
   return null;
 });
 
-// Keep the existing popup experience. If the browser blocks it, transparently
-// continue with the full-page redirect flow instead of exposing popup-blocked.
-export const signInWithGoogle = async () => {
+export type GoogleSignInResult = { requiresStandalone: true } | { requiresStandalone: false };
+
+// AI Studio runs the preview inside a cross-origin iframe. Firebase popup/redirect
+// flows are unreliable there, so move the user-initiated action to the same app
+// origin in a top-level tab before starting OAuth.
+export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
+  if (window.self !== window.top) {
+    const standalone = window.open(window.location.href, '_blank');
+    if (standalone) {
+      standalone.opener = null;
+      return { requiresStandalone: true };
+    }
+    const error = new Error('A autenticação precisa ser aberta fora da prévia incorporada.');
+    Object.assign(error, { code: 'auth/standalone-required' });
+    throw error;
+  }
+
   try {
-    return await signInWithPopup(auth, googleProvider);
+    await signInWithPopup(auth, googleProvider);
+    return { requiresStandalone: false };
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
     if (code === 'auth/popup-blocked') {
       await signInWithRedirect(auth, googleProvider);
-      return null;
+      return { requiresStandalone: false };
     }
     throw error;
   }
