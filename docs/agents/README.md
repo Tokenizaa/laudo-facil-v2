@@ -8,7 +8,7 @@ Esta pasta contém a constituição operacional de cada agente cadastrado em src
 ## Documentos por agente
 
 - [Diretor Técnico — Direção Técnica de IA](./executive/technical_director.md)
-- [Chief of Staff — Coordenador Executivo Operacional](./executive/chief_of_staff.md)
+- [Coordenador Executivo — Coordenador Executivo Operacional](./executive/chief_of_staff.md)
 - [Chefe de Pesquisa de Mercado — Líder do Depto. 01 — Pesquisa de Mercado](./market_research/market_research_lead.md)
 - [Pesquisador de Comparáveis — Especialista em Pesquisa de Imóveis Comparáveis](./market_research/property_market_researcher.md)
 - [Pesquisador de Dados Públicos — Especialista em Fontes Públicas e Governamentais](./market_research/public_data_researcher.md)
