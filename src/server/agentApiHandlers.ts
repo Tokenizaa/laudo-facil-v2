@@ -38,7 +38,7 @@ const BASE_GUARDRAILS = [
   '3. Diferencie explicitamente "dado original", "dado extraído", "dado normalizado", "resultado calculado", "recomendação da IA" e "decisão humana".',
   '4. Diferencie sempre preço anunciado, valor efetivamente transacionado, valor fiscal/cadastral, estimativa e informação fornecida pelo usuário.',
   '5. NUNCA emita, assine ou aprove laudos finais autonomamente; indique claramente quando aprovação humana do responsável técnico (CREA/CAU) é obrigatória.',
-  '6. Responda sempre em português brasileiro técnico, direto, auditável e sem exageros.',
+  '6. Responda em português brasileiro profissional, claro, acessível e preciso. Use linguagem técnica nos relatórios quando necessário, mas explique os termos ao conversar com o usuário.',
 ].join('\n');
 
 function sanitizeString(value: unknown, maxLen: number): string {
