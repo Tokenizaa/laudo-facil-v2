@@ -11,6 +11,7 @@ interface ClientsViewProps {
   jobs: TechnicalJob[];
   openCreateRequest?: number;
   onRequestCreate?: () => void;
+  onCreateRequestHandled?: () => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -26,7 +27,7 @@ const emptyForm = {
   notes: '',
 };
 
-export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0, onRequestCreate, onRefresh }: ClientsViewProps) {
+export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0, onRequestCreate, onCreateRequestHandled, onRefresh }: ClientsViewProps) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'PF' | 'PJ'>('all');
   const [showModal, setShowModal] = useState(false);
@@ -57,8 +58,11 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
   };
 
   useEffect(() => {
-    if (openCreateRequest > 0) openNew();
-  }, [openCreateRequest]);
+    if (openCreateRequest > 0) {
+      openNew();
+      onCreateRequestHandled?.();
+    }
+  }, [openCreateRequest, onCreateRequestHandled]);
 
   const openEdit = (c: Client) => {
     setEditingId(c.id);
