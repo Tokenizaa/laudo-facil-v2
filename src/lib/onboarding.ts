@@ -120,6 +120,11 @@ export interface OnboardingDraft {
     notes: string;
   };
   attachedDocs?: OnboardingAttachedDocSummary[];
+  documentForm?: {
+    scope: 'cliente' | 'imovel' | 'trabalho';
+    category: PropertyDocumentCategory;
+    label: string;
+  };
   demoFilledSteps?: OnboardingStepNumber[];
   guideSession?: {
     messages: Array<{
