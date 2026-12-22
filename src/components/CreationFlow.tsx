@@ -26,6 +26,8 @@ export function CreationFlow({
   const [propertyId, setPropertyId] = useState(initialPropertyId || properties[0]?.id || '');
 
   const chooseWork = (modality: JobModality) => onCreateWork(modality, initialPropertyId);
+  const valuationModality = initialModality?.startsWith('avaliacao') ? initialModality : 'avaliacao_urbana';
+  const inspectionModality = initialModality?.startsWith('vistoria') ? initialModality : 'vistoria_constatacao';
   const actions = [
     {
       title: 'Novo cliente',
@@ -43,13 +45,13 @@ export function CreationFlow({
       title: 'Nova avaliação',
       description: 'Iniciar um trabalho de avaliação com cliente e imóvel.',
       icon: ClipboardCheck,
-      action: () => chooseWork('avaliacao_urbana'),
+      action: () => chooseWork(valuationModality),
     },
     {
       title: 'Nova vistoria',
       description: 'Iniciar um trabalho de vistoria com seus vínculos.',
       icon: ClipboardCheck,
-      action: () => chooseWork('vistoria_constatacao'),
+      action: () => chooseWork(inspectionModality),
     },
   ];
 
