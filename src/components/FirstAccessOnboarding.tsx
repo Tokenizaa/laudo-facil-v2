@@ -931,8 +931,15 @@ export function FirstAccessOnboarding({
     setError(null);
     setSavingDemoDocs(true);
     try {
+      const existingDemoDocIds = new Set(attachedDocs.map((doc) => doc.id));
+      const pendingDemoDocs = stagedDemoDocs.filter((item) => !existingDemoDocIds.has(item.id));
+      if (pendingDemoDocs.length === 0) {
+        setStagedDemoDocs([]);
+        setInfoMessage('Os documentos de demonstração já estão registrados; nenhum novo registro foi criado.');
+        return;
+      }
       const persisted: OnboardingAttachedDocSummary[] = [];
-      for (const item of stagedDemoDocs) {
+      for (const item of pendingDemoDocs) {
         const docId = await createPropertyDocument(org.id, activeProperty.id, {
           name: item.name,
           category: item.category,
