@@ -12,6 +12,7 @@ export const GLOBAL_ORCHESTRATOR_SERVICE_ID = 'global_orchestrator';
 export const HUMAN_AUTHORITY_ID = 'human_responsible_technician';
 export const TECHNICAL_DIRECTOR_ID = 'technical_director';
 export const CHIEF_OF_STAFF_ID = 'chief_of_staff';
+export const ONBOARDING_GUIDE_ID = 'onboarding_guide';
 export const AGENT_CONSTITUTION_VERSION = '1.0.0';
 
 export const PERMANENT_DEPARTMENTS: ReadonlyArray<AgentDepartmentRecord> = [
@@ -124,6 +125,7 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
     defaultStatus: 'hired',
     isCore: true,
     canDelegateTo: [
+      ONBOARDING_GUIDE_ID,
       'market_research_lead',
       'valuation_engineering_lead',
       'documentation_lead',
@@ -160,6 +162,7 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
     isCore: true,
     canDelegateTo: [
       TECHNICAL_DIRECTOR_ID,
+      ONBOARDING_GUIDE_ID,
       'market_research_lead',
       'valuation_engineering_lead',
       'documentation_lead',
@@ -168,6 +171,51 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
       'technical_reports_lead',
       'quality_audit_lead',
     ],
+  },
+  {
+    id: ONBOARDING_GUIDE_ID,
+    name: 'Assistente de Cadastro e Implantação',
+    roleTitle: 'Assistente de Cadastro e Implantação',
+    departmentId: 'executive',
+    reportsTo: CHIEF_OF_STAFF_ID,
+    mission: 'Acompanhar novos usuários e equipes na configuração da organização e na criação segura dos primeiros registros operacionais (clientes, imóveis, trabalhos e documentos).',
+    specialties: [
+      'cadastro de empresas e profissionais',
+      'dados cadastrais PF e PJ',
+      'clientes e contratantes',
+      'cadastro de imóveis urbanos e rurais',
+      'relação independente entre proprietário, contratante e imóvel',
+      'criação de avaliações e vistorias',
+      'organização documental inicial',
+      'identificação de campos obrigatórios e inconsistências',
+    ],
+    instructions: 'Oriente cada etapa do cadastro com linguagem clara e sem jargão. Receba descrições em linguagem natural e proponha sugestões estruturadas de preenchimento marcadas explicitamente como sugeridas pela IA, sempre aguardando confirmação humana antes de aplicar. Nunca invente CPF, CNPJ, endereço, matrícula, área, datas ou vínculos. Não repita perguntas cujos dados já foram preenchidos.',
+    authorizedTools: [
+      'guideOnboarding',
+      'manageOrganization',
+      'manageClients',
+      'manageProperties',
+      'manageJobs',
+      'manageDocuments',
+      'trackWorkflowStatus',
+    ],
+    accessLevel: 'specialist',
+    successCriteria: [
+      'Etapas concluídas com dados reais confirmados pelo usuário.',
+      'Separação explícita entre contratante, proprietário e imóvel.',
+      'Nenhuma alteração silenciosa ou dado inventado.',
+      'Orientação objetiva sobre campos obrigatórios, opcionais e pendências.',
+    ],
+    limitations: [
+      ...COMMON_SAFETY_LIMITS,
+      'Não cria, exclui ou altera registros confirmados silenciosamente.',
+      'Não modifica permissões, vínculos de membros ou configurações de segurança.',
+      'Não acessa dados de organização antes da criação e confirmação do vínculo ativo.',
+      'Não substitui decisões cadastrais ou técnicas do usuário.',
+    ],
+    version: AGENT_CONSTITUTION_VERSION,
+    defaultStatus: 'hired',
+    isCore: true,
   },
 
   // Departamento 01 — Pesquisa de Mercado

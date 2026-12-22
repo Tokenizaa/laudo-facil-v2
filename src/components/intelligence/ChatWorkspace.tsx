@@ -18,11 +18,18 @@ import {
   markConversationRead,
   postConversationMessage,
   requestAgentChat,
+  requestOperationalChat,
   setAgentConversationArchived,
   subscribeAgentConversations,
   subscribeConversationMessages,
   updateConversationParticipants,
 } from '../../lib/agentService';
+import {
+  executeBusinessOperation,
+  type AmbiguousCandidate,
+  type BusinessOperationRequest,
+} from '../../lib/businessOperations';
+import { auth } from '../../lib/firebase';
 import { toUserFriendlyError } from '../../lib/userMessages';
 import type {
   AgentConversation,
@@ -31,7 +38,7 @@ import type {
   AgentRecord,
   ConversationAttachment,
 } from '../../types/agents';
-import type { Property } from '../../types/domain';
+import type { MemberRole, Property } from '../../types/domain';
 import { AgentAvatar } from './AgentAvatar';
 import { ConversationSidebar } from './ConversationSidebar';
 import { MessageBubble } from './MessageBubble';
@@ -48,6 +55,7 @@ const QUICK_STARTERS = [
 interface ChatWorkspaceProps {
   orgId: string;
   currentUserName: string;
+  userRole?: MemberRole;
   canWrite: boolean;
   canManageParticipants: boolean;
   activeProperty?: Property;
@@ -62,6 +70,7 @@ interface ChatWorkspaceProps {
 export function ChatWorkspace({
   orgId,
   currentUserName,
+  userRole = 'profissional',
   canWrite,
   canManageParticipants,
   activeProperty,
@@ -87,6 +96,14 @@ export function ChatWorkspace({
   const [processingLabel, setProcessingLabel] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [showParticipantsDrawer, setShowParticipantsDrawer] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    kind: 'confirm' | 'select';
+    request: BusinessOperationRequest;
+    agentId: string;
+    message: string;
+    candidates?: AmbiguousCandidate[];
+    confirmationSummary?: string;
+  } | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -313,41 +330,122 @@ export function ChatWorkspace({
       const responderIdentity = getAgentIdentity(responderId);
       setProcessingLabel(`${responderIdentity.name} está preparando uma resposta...`);
 
-      const attachContext =
-        params.attachments.length > 0
-          ? `\n\nArquivos anexados pelo usuário: ${params.attachments.map((a) => a.name).join(', ')}.`
-          : '';
-      const roleContext =
-        mentionedIds.length > 0
-          ? `[Respondendo como ${responderIdentity.name}, ${responderIdentity.roleTitle}] `
-          : '';
+      // First attempt structured operational intent interpretation (central businessOperations layer)
+      const currentUid = auth.currentUser?.uid ?? '';
+      let handledByOperations = false;
+      if (currentUid && params.text.trim().length > 0 && params.attachments.length === 0) {
+        try {
+          const opInterp = await requestOperationalChat({
+            orgId,
+            message: contentToSend,
+            activeProperty: activeProperty
+              ? { id: activeProperty.id, title: activeProperty.title }
+              : undefined,
+          });
+          if (opInterp.intent) {
+            const routedAgentId =
+              mentionedIds.length > 0 ? mentionedIds[0] : opInterp.routedAgentId || responderId;
+            const routedIdentity = getAgentIdentity(routedAgentId);
+            const rawPayload = opInterp.intent.payload ?? {};
+            const targetIdFromActive =
+              typeof rawPayload.__activePropertyId === 'string'
+                ? rawPayload.__activePropertyId
+                : undefined;
+            const cleanPayload: Record<string, unknown> = { ...rawPayload };
+            delete cleanPayload.__activePropertyId;
 
-      const res = await requestAgentChat({
-        orgId,
-        message: `${roleContext}${contentToSend}${attachContext}`,
-        propertyTitle: targetConv.propertyTitle,
-        summaryCounts: {
-          trabalhosEmAndamento: projects.filter((p) => p.status === 'running').length,
-          aprovacoesPendentes: pendingApprovalsCount,
-          especialistasAtivos: agents.filter((a) => a.status === 'hired').length,
-        },
-        recentProjects: projects.slice(0, 5).map((p) => p.title),
-      });
+            const opReq: BusinessOperationRequest = {
+              orgId,
+              domain: opInterp.intent.domain,
+              action: opInterp.intent.action as BusinessOperationRequest['action'],
+              targetId: targetIdFromActive,
+              targetQuery: opInterp.intent.targetQuery,
+              payload: cleanPayload,
+            };
 
-      await postConversationMessage({
-        orgId,
-        conversationId: targetConv.conversationId,
-        propertyId: targetConv.propertyId,
-        senderType: 'agent',
-        senderId: responderId,
-        senderName: responderIdentity.name,
-        senderRole: responderIdentity.roleTitle,
-        content: res.reply,
-      });
+            const opRes = await executeBusinessOperation(opReq, {
+              userOrgId: orgId,
+              userId: currentUid,
+              userName: currentUserName,
+              role: userRole,
+              agentId: routedAgentId,
+              origin: 'chat',
+            });
 
-      // Only show gentle notice if AI service wasn't available
-      if (res.providerWarning) {
-        setLocalError(toUserFriendlyError(res.providerWarning));
+            if (opRes.status === 'needs_confirmation') {
+              setPendingAction({
+                kind: 'confirm',
+                request: opReq,
+                agentId: routedAgentId,
+                message: opRes.message,
+                confirmationSummary: opRes.confirmationSummary,
+              });
+            } else if (opRes.status === 'ambiguous' && opRes.candidates && opRes.candidates.length > 0) {
+              setPendingAction({
+                kind: 'select',
+                request: opReq,
+                agentId: routedAgentId,
+                message: opRes.message,
+                candidates: opRes.candidates,
+              });
+            } else {
+              setPendingAction(null);
+            }
+
+            await postConversationMessage({
+              orgId,
+              conversationId: targetConv.conversationId,
+              propertyId: targetConv.propertyId,
+              senderType: 'agent',
+              senderId: routedAgentId,
+              senderName: routedIdentity.name,
+              senderRole: routedIdentity.roleTitle,
+              content: opRes.message,
+            });
+            handledByOperations = true;
+          }
+        } catch {
+          // Fall back gracefully to regular conversational reply
+        }
+      }
+
+      if (!handledByOperations) {
+        const attachContext =
+          params.attachments.length > 0
+            ? `\n\nArquivos anexados pelo usuário: ${params.attachments.map((a) => a.name).join(', ')}.`
+            : '';
+        const roleContext =
+          mentionedIds.length > 0
+            ? `[Respondendo como ${responderIdentity.name}, ${responderIdentity.roleTitle}] `
+            : '';
+
+        const res = await requestAgentChat({
+          orgId,
+          message: `${roleContext}${contentToSend}${attachContext}`,
+          propertyTitle: targetConv.propertyTitle,
+          summaryCounts: {
+            trabalhosEmAndamento: projects.filter((p) => p.status === 'running').length,
+            aprovacoesPendentes: pendingApprovalsCount,
+            especialistasAtivos: agents.filter((a) => a.status === 'hired').length,
+          },
+          recentProjects: projects.slice(0, 5).map((p) => p.title),
+        });
+
+        await postConversationMessage({
+          orgId,
+          conversationId: targetConv.conversationId,
+          propertyId: targetConv.propertyId,
+          senderType: 'agent',
+          senderId: responderId,
+          senderName: responderIdentity.name,
+          senderRole: responderIdentity.roleTitle,
+          content: res.reply,
+        });
+
+        // Only show gentle notice if AI service wasn't available
+        if (res.providerWarning) {
+          setLocalError(toUserFriendlyError(res.providerWarning));
+        }
       }
       return true;
     } catch (err) {
@@ -359,6 +457,57 @@ export function ChatWorkspace({
     } finally {
       setSending(false);
       setProcessingLabel(null);
+    }
+  };
+
+  const handleResolvePendingAction = async (opts: {
+    confirm?: boolean;
+    selectedTargetId?: string;
+  }) => {
+    if (!pendingAction || !activeConversation) return;
+    const currentUid = auth.currentUser?.uid ?? '';
+    if (!currentUid) return;
+    setSending(true);
+    try {
+      const nextReq: BusinessOperationRequest = {
+        ...pendingAction.request,
+        targetId: opts.selectedTargetId ?? pendingAction.request.targetId,
+        confirmed: opts.confirm ?? pendingAction.request.confirmed,
+      };
+      const opRes = await executeBusinessOperation(nextReq, {
+        userOrgId: orgId,
+        userId: currentUid,
+        userName: currentUserName,
+        role: userRole,
+        agentId: pendingAction.agentId,
+        origin: 'chat',
+      });
+      const identity = getAgentIdentity(pendingAction.agentId);
+      if (opRes.status === 'needs_confirmation') {
+        setPendingAction({
+          kind: 'confirm',
+          request: nextReq,
+          agentId: pendingAction.agentId,
+          message: opRes.message,
+          confirmationSummary: opRes.confirmationSummary,
+        });
+      } else {
+        setPendingAction(null);
+      }
+      await postConversationMessage({
+        orgId,
+        conversationId: activeConversation.conversationId,
+        propertyId: activeConversation.propertyId,
+        senderType: 'agent',
+        senderId: pendingAction.agentId,
+        senderName: identity.name,
+        senderRole: identity.roleTitle,
+        content: opRes.message,
+      });
+    } catch (err) {
+      setLocalError(toUserFriendlyError(err, 'Não foi possível concluir a ação solicitada.'));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -597,6 +746,66 @@ export function ChatWorkspace({
             </div>
           )}
         </div>
+
+        {/* Interactive Confirmation / Disambiguation Card for Operational Actions */}
+        {pendingAction && (
+          <div className="mx-3 sm:mx-5 mb-2 rounded-xl border border-[var(--accent-primary)]/40 bg-surface p-3 shadow-sm space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-ink">
+                {pendingAction.kind === 'confirm'
+                  ? 'Confirmação necessária para ação crítica'
+                  : 'Selecione o registro correto'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPendingAction(null)}
+                className="text-xs text-ink-muted hover:text-ink cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+            <p className="text-xs text-ink-secondary">
+              {pendingAction.confirmationSummary ?? pendingAction.message}
+            </p>
+            {pendingAction.kind === 'confirm' ? (
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => setPendingAction(null)}
+                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
+                >
+                  Não executar
+                </button>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void handleResolvePendingAction({ confirm: true })}
+                  className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                >
+                  Confirmar e executar
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {(pendingAction.candidates ?? []).map((cand) => (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void handleResolvePendingAction({ selectedTargetId: cand.id })}
+                    className="rounded-lg border border-line bg-canvas px-3 py-2 text-left hover:bg-surface-hover transition-colors cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold text-ink truncate">{cand.label}</p>
+                    {cand.detail && (
+                      <p className="text-[11px] text-ink-muted truncate">{cand.detail}</p>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Sticky Composer */}
         <MessageComposer

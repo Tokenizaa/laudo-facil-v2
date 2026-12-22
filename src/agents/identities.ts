@@ -37,6 +37,13 @@ export const AGENT_HUMAN_IDENTITIES: Readonly<Record<string, AgentHumanIdentity>
     initials: 'HC',
     avatarTone: 'indigo',
   },
+  onboarding_guide: {
+    name: 'Clara Mendes',
+    roleTitle: 'Assistente de Cadastro e Implantação',
+    shortBio: 'Acompanha a configuração inicial da organização e orienta o cadastro de clientes, imóveis, trabalhos e documentos sem alterar dados sem confirmação.',
+    initials: 'CM',
+    avatarTone: 'sky',
+  },
 
   // Departamento 01 — Pesquisa de Mercado
   market_research_lead: {

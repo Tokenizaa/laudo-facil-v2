@@ -505,6 +505,7 @@ export function IntelligenceCenterView({
           <ChatWorkspace
             orgId={org.id}
             currentUserName={currentUserName}
+            userRole={role}
             canWrite={canWrite}
             canManageParticipants={canWrite}
             activeProperty={activeProperty}
@@ -629,6 +630,7 @@ export function IntelligenceCenterView({
         <ChatWorkspace
           orgId={org.id}
           currentUserName={currentUserName}
+          userRole={role}
           canWrite={canWrite}
           canManageParticipants={canWrite}
           activeProperty={activeProperty}

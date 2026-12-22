@@ -56,6 +56,13 @@ export interface Organization {
   cnpj?: string;
   city?: string;
   state?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  technicalResponsible?: string;
+  professionalRegistration?: string;
+  onboardingCompleted?: boolean;
+  onboardingStep?: number;
   ownerUid: string;
   createdAt?: unknown;
   updatedAt?: unknown;

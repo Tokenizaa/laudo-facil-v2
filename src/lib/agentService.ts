@@ -197,6 +197,90 @@ export async function requestAgentChat(params: {
   return data;
 }
 
+export async function requestOnboardingGuide(params: {
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  orgId?: string;
+  message?: string;
+  fields?: Record<string, unknown>;
+}): Promise<{
+  agentId: string;
+  agentName: string;
+  mode: 'pre_org' | 'org_verified';
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  reply: string;
+  conceptTip: string;
+  quickPrompts: string[];
+  gaps: Array<{
+    field: string;
+    label: string;
+    severity: 'obrigatorio' | 'recomendado' | 'inconsistencia';
+    message: string;
+  }>;
+  suggestions: Array<{
+    field: string;
+    label: string;
+    value: string;
+    currentValue?: string;
+    willOverwrite: boolean;
+    provenance: 'fornecida_usuario' | 'extraida_documento' | 'sugerida_ia' | 'confirmada_usuario';
+    reason: string;
+  }>;
+  alreadyFilledFields: string[];
+  modelVersion: string;
+  providerConfigured: boolean;
+  providerWarning?: string;
+}> {
+  const token = await requireIdToken();
+  const res = await fetch('/api/agents/onboarding-guide', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(toUserFriendlyError(data?.error, 'Não foi possível consultar a assistente de cadastro agora.'));
+  }
+  return data;
+}
+
+export async function requestOperationalChat(params: {
+  orgId: string;
+  message: string;
+  activeProperty?: { id: string; title: string };
+}): Promise<{
+  reply: string;
+  routedAgentId: string;
+  intent: {
+    domain: 'organization' | 'clients' | 'properties' | 'jobs' | 'documents' | 'tracking';
+    action: string;
+    targetQuery?: string;
+    payload?: Record<string, unknown>;
+    routedAgentId: string;
+    summary: string;
+  } | null;
+  modelVersion: string;
+  providerConfigured: boolean;
+  providerWarning?: string;
+}> {
+  const token = await requireIdToken();
+  const res = await fetch('/api/agents/operate', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(toUserFriendlyError(data?.error, 'Não foi possível interpretar sua solicitação operacional.'));
+  }
+  return data;
+}
+
 async function callExecuteTaskEndpoint(params: {
   orgId: string;
   task: AgentTaskRecord;

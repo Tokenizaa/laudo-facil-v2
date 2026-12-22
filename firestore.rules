@@ -86,11 +86,23 @@ service cloud.firestore {
 
     function isValidOrg(data) {
       return data.keys().hasAll(['name', 'ownerUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'cnpj', 'city', 'state', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'cnpj', 'city', 'state', 'address', 'phone', 'email',
+          'technicalResponsible', 'professionalRegistration',
+          'onboardingCompleted', 'onboardingStep',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
         && isOptStr(data, 'cnpj', 32)
         && isOptStr(data, 'city', 100)
         && isOptStr(data, 'state', 10)
+        && isOptStr(data, 'address', 240)
+        && isOptStr(data, 'phone', 40)
+        && isOptStr(data, 'email', 180)
+        && isOptStr(data, 'technicalResponsible', 140)
+        && isOptStr(data, 'professionalRegistration', 80)
+        && isOptBool(data, 'onboardingCompleted')
+        && isOptNum(data, 'onboardingStep')
         && data.ownerUid is string && data.ownerUid.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -1103,7 +1115,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'documentId', 'organizationId', 'agentId', 'scope', 'fileName',
           'content', 'originalPath', 'version', 'sha256', 'isLegacy',
-          'migratedAt', 'updatedAt', 'updatedBy', 'changeNote'
+          'migratedAt', 'updatedBy', 'changeNote', 'createdAt', 'updatedAt'
         ])
         && data.documentId is string && isValidId(data.documentId)
         && data.organizationId is string && isValidId(data.organizationId)
@@ -1111,12 +1123,11 @@ service cloud.firestore {
         && data.scope in ['individual', 'shared', 'legacy']
         && data.fileName is string && data.fileName.size() <= 120
         && data.content is string && data.content.size() <= 200000
-        && data.originalPath is string && data.originalPath.size() <= 400
+        && isOptStr(data, 'originalPath', 400)
         && data.version is number && data.version >= 1 && data.version <= 1000
         && data.sha256 is string && data.sha256.size() == 64
         && data.isLegacy is bool
         && isOptStr(data, 'migratedAt', 40)
-        && isOptStr(data, 'updatedAt', 40)
         && isOptStr(data, 'updatedBy', 128)
         && isOptStr(data, 'changeNote', 300)
         && data.createdAt is timestamp
@@ -1176,7 +1187,11 @@ service cloud.firestore {
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cnpj', 'city', 'state', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'cnpj', 'city', 'state', 'address', 'phone', 'email',
+          'technicalResponsible', 'professionalRegistration',
+          'onboardingCompleted', 'onboardingStep', 'updatedAt'
+        ]);
       allow delete: if false;
 
       // Members subcollection (RBAC)
@@ -1192,6 +1207,7 @@ service cloud.firestore {
             // Founder bootstrapping their own admin membership atomically with the org
             (memberUid == request.auth.uid
               && incoming().role == 'admin'
+              && incoming().status == 'ativo'
               && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid)
             || isOrgAdmin(orgId)
           );

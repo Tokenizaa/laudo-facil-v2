@@ -6,7 +6,7 @@ import { buildAgentSystemInstruction } from '../agents/agentConstitution';
 
 describe('Agent constitutions and user communication', () => {
   it('keeps one individual operational document for every catalog agent', () => {
-    expect(AGENT_TALENT_CATALOG).toHaveLength(37);
+    expect(AGENT_TALENT_CATALOG).toHaveLength(38);
     for (const agent of AGENT_TALENT_CATALOG) {
       const path = join(process.cwd(), 'docs', 'agents', agent.departmentId, agent.id + '.md');
       expect(existsSync(path), 'Documento ausente para ' + agent.id).toBe(true);

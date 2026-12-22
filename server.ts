@@ -8,6 +8,8 @@ import {
   handleAgentsChat,
   handleAgentsExecuteTask,
   handleAgentsPlan,
+  handleOnboardingGuide,
+  handleOperationalChatInterpret,
 } from './src/server/agentApiHandlers.ts';
 import {
   handleListAgentDocuments,
@@ -25,10 +27,12 @@ import {
 } from './src/server/aiRouter.ts';
 import {
   createAiAuthMiddleware,
+  createFirebaseUserAuthMiddleware,
   createSlidingWindowRateLimiter,
   type AiAuthContext,
   type MemberLookupResult,
   type VerifiedCaller,
+  type VerifiedUserAuthContext,
 } from './src/server/aiSecurity.ts';
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
 import {
@@ -305,6 +309,8 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/agents/plan': ['POST'],
   '/api/agents/execute-task': ['POST'],
   '/api/agents/chat': ['POST'],
+  '/api/agents/onboarding-guide': ['POST'],
+  '/api/agents/operate': ['POST'],
   '/api/agent-documents': ['GET', 'POST'],
   '/api/agent-documents/:documentId': ['GET'],
   '/api/agent-documents/:documentId/versions': ['GET'],
@@ -341,6 +347,12 @@ export async function createApp(options: CreateAppOptions = {}) {
   const agentApiAuth = createAiAuthMiddleware({
     allowedRoles: ['admin', 'revisor', 'profissional', 'avaliador', 'perito'],
     limiter: createSlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 }),
+    verifyToken: options.verifyToken,
+    lookupMember: options.lookupMember,
+  });
+
+  const onboardingGuideAuth = createFirebaseUserAuthMiddleware({
+    limiter: createSlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
   });
@@ -798,6 +810,40 @@ export async function createApp(options: CreateAppOptions = {}) {
     } catch (error: unknown) {
       console.error('Erro em /api/agents/chat:', error);
       res.status(500).json({ error: 'Falha ao consultar Chief of Staff.' });
+    }
+  });
+
+  // Agente especialista onboarding_guide — aceita modo pré-org (token Firebase verificado sem acesso a org)
+  // e modo pós-org (vínculo ativo verificado estritamente).
+  app.post('/api/agents/onboarding-guide', onboardingGuideAuth, async (req: Request, res: Response) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const verified = res.locals.verifiedUser as VerifiedUserAuthContext | undefined;
+      if (!verified) {
+        res.status(401).json({ error: 'Autenticação obrigatória.' });
+        return;
+      }
+      const result = await handleOnboardingGuide(body, {
+        uid: verified.uid,
+        orgId: verified.orgId,
+        mode: verified.mode,
+      });
+      res.status(result.status).json(result.payload);
+    } catch (error: unknown) {
+      console.error('Erro em /api/agents/onboarding-guide:', error);
+      res.status(500).json({ error: 'Não foi possível consultar o assistente de cadastro agora.' });
+    }
+  });
+
+  // Interpretação estruturada de comandos operacionais para execução pela camada central no cliente autenticado.
+  app.post('/api/agents/operate', agentApiAuth, async (req: Request, res: Response) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const result = await handleOperationalChatInterpret(body);
+      res.status(result.status).json(result.payload);
+    } catch (error: unknown) {
+      console.error('Erro em /api/agents/operate:', error);
+      res.status(500).json({ error: 'Falha ao interpretar solicitação operacional.' });
     }
   });
 

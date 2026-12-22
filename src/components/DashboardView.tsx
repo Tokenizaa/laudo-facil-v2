@@ -212,7 +212,7 @@ export function DashboardView({
                   demoSeedResult.created.properties +
                   demoSeedResult.created.jobs}
               </span>
-              <span className="text-[var(--text-muted)]">registros novos</span>
+              <span className="text-[var(--text-muted)]">novos principais</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-secondary)] font-mono tabular-nums">
@@ -220,15 +220,19 @@ export function DashboardView({
                   demoSeedResult.existing.properties +
                   demoSeedResult.existing.jobs}
               </span>
-              <span className="text-[var(--text-muted)]">ja existiam</span>
+              <span className="text-[var(--text-muted)]">principais já existiam</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-secondary)] font-mono tabular-nums">
                 {demoSeedResult.created.documents +
                   demoSeedResult.created.evidence +
                   demoSeedResult.created.samples}
+                {' / '}
+                {demoSeedResult.existing.documents +
+                  demoSeedResult.existing.evidence +
+                  demoSeedResult.existing.samples}
               </span>
-              <span className="text-[var(--text-muted)]">docs./evid./amostras</span>
+              <span className="text-[var(--text-muted)]">docs/evid/amostras (novos/exist.)</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-muted)] font-mono tabular-nums">
@@ -240,7 +244,7 @@ export function DashboardView({
           {demoSeedResult.failures.length > 0 && (
             <div className="mb-4 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-3 text-[12px] text-[var(--status-error-fg)]">
               {demoSeedResult.failures.map((f: string, i: number) => (
-                <div key={i} className="break-all">
+                <div key={i} className="break-words">
                   {f}
                 </div>
               ))}

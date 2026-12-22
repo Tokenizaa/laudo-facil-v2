@@ -164,14 +164,109 @@ export async function getOrCreateUserProfile(): Promise<UserProfile | null> {
   }
 }
 
-export async function createOrganization(input: {
+export type OrganizationCreateInput = {
   name: string;
   cnpj?: string;
   city?: string;
   state?: string;
-}): Promise<Organization> {
+  address?: string;
+  phone?: string;
+  email?: string;
+  technicalResponsible?: string;
+  professionalRegistration?: string;
+  onboardingCompleted?: boolean;
+  onboardingStep?: number;
+};
+
+export type OrganizationUpdatePatch = Partial<
+  Pick<
+    Organization,
+    | 'name'
+    | 'cnpj'
+    | 'city'
+    | 'state'
+    | 'address'
+    | 'phone'
+    | 'email'
+    | 'technicalResponsible'
+    | 'professionalRegistration'
+    | 'onboardingCompleted'
+    | 'onboardingStep'
+  >
+>;
+
+function sanitizeOrganizationFields(
+  input: Partial<OrganizationCreateInput>,
+): Record<string, unknown> {
+  return stripUndefined({
+    name: input.name !== undefined ? input.name.trim().slice(0, 160) : undefined,
+    cnpj: input.cnpj !== undefined ? input.cnpj.trim().slice(0, 32) : undefined,
+    city: input.city !== undefined ? input.city.trim().slice(0, 100) : undefined,
+    state: input.state !== undefined ? input.state.trim().toUpperCase().slice(0, 10) : undefined,
+    address: input.address !== undefined ? input.address.trim().slice(0, 240) : undefined,
+    phone: input.phone !== undefined ? input.phone.trim().slice(0, 40) : undefined,
+    email: input.email !== undefined ? input.email.trim().slice(0, 180) : undefined,
+    technicalResponsible:
+      input.technicalResponsible !== undefined
+        ? input.technicalResponsible.trim().slice(0, 140)
+        : undefined,
+    professionalRegistration:
+      input.professionalRegistration !== undefined
+        ? input.professionalRegistration.trim().slice(0, 80)
+        : undefined,
+    onboardingCompleted:
+      typeof input.onboardingCompleted === 'boolean' ? input.onboardingCompleted : undefined,
+    onboardingStep:
+      typeof input.onboardingStep === 'number' && Number.isFinite(input.onboardingStep)
+        ? Math.max(1, Math.min(7, Math.floor(input.onboardingStep)))
+        : undefined,
+  });
+}
+
+export async function getMyOrgMember(orgId: string): Promise<OrgMember | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const path = `organizations/${orgId}/members/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'organizations', orgId, 'members', user.uid));
+    if (!snap.exists()) return null;
+    return snap.data() as OrgMember;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function verifyActiveOrgAccess(
+  orgId: string,
+  requiredWrite = false,
+): Promise<OrgMember> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
+  const member = await getMyOrgMember(orgId);
+  if (!member) {
+    throw new Error('Seu usuário ainda não está vinculado como membro desta organização.');
+  }
+  if (member.status !== 'ativo') {
+    throw new Error('Seu vínculo com esta organização está suspenso.');
+  }
+  if (
+    requiredWrite &&
+    !['admin', 'profissional', 'avaliador', 'perito', 'revisor'].includes(member.role)
+  ) {
+    throw new Error(
+      `Seu perfil atual (${member.role}) não possui permissão para gravar este tipo de registro.`,
+    );
+  }
+  return member;
+}
+
+export async function createOrganization(input: OrganizationCreateInput): Promise<Organization> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Usuário não autenticado.');
+  const trimmedName = input.name.trim();
+  if (trimmedName.length < 2) {
+    throw new Error('Informe o nome da empresa ou atuação profissional (mínimo de 2 caracteres).');
+  }
   const orgId = makeId('org');
   const batch = writeBatch(db);
   const orgRef = doc(db, 'organizations', orgId);
@@ -184,17 +279,19 @@ export async function createOrganization(input: {
     : [];
   const nextOrgIds = Array.from(new Set([...currentOrgIds, orgId])).slice(0, 10);
 
-  const orgPayload = stripUndefined({
-    name: input.name.trim().slice(0, 160),
-    cnpj: input.cnpj?.trim().slice(0, 32),
-    city: input.city?.trim().slice(0, 100),
-    state: input.state?.trim().slice(0, 10),
+  const sanitizedOrg = sanitizeOrganizationFields({
+    ...input,
+    name: trimmedName,
+    onboardingCompleted: input.onboardingCompleted ?? false,
+    onboardingStep: input.onboardingStep ?? 2,
+  });
+
+  batch.set(orgRef, {
+    ...sanitizedOrg,
     ownerUid: user.uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-
-  batch.set(orgRef, orgPayload);
   batch.set(memberRef, {
     uid: user.uid,
     displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
@@ -225,8 +322,18 @@ export async function createOrganization(input: {
 
   try {
     await batch.commit();
-    await logAudit(orgId, 'create', 'organization', orgId, `Organização "${input.name}" criada.`);
-    return { id: orgId, name: input.name, cnpj: input.cnpj, city: input.city, state: input.state, ownerUid: user.uid };
+    // Confirm active membership immediately so downstream onboarding steps never fail silently
+    const memberSnap = await getDoc(memberRef);
+    if (!memberSnap.exists() || memberSnap.data()?.status !== 'ativo') {
+      throw new Error('Organização criada, mas não foi possível confirmar seu vínculo ativo.');
+    }
+    await logAudit(orgId, 'create', 'organization', orgId, `Organização "${trimmedName}" criada.`);
+    return {
+      id: orgId,
+      ...(sanitizedOrg as Omit<Organization, 'id' | 'ownerUid'>),
+      name: trimmedName,
+      ownerUid: user.uid,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `organizations/${orgId}`);
   }
@@ -245,12 +352,12 @@ export async function fetchOrganization(orgId: string): Promise<Organization | n
 
 export async function updateOrganization(
   orgId: string,
-  patch: Partial<Pick<Organization, 'name' | 'cnpj' | 'city' | 'state'>>,
+  patch: OrganizationUpdatePatch,
 ): Promise<void> {
   const path = `organizations/${orgId}`;
   try {
     await updateDoc(doc(db, 'organizations', orgId), {
-      ...stripUndefined(patch),
+      ...sanitizeOrganizationFields(patch),
       updatedAt: serverTimestamp(),
     });
     await logAudit(orgId, 'update', 'organization', orgId, 'Dados cadastrais da organização atualizados.');
@@ -361,21 +468,29 @@ export async function saveClient(
   orgId: string,
   data: Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
+  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('cli');
   const path = `organizations/${orgId}/clients/${id}`;
+  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
+  const clean = stripUndefined(data as Record<string, unknown>);
+  delete clean.id;
+  delete clean.createdBy;
+  delete clean.createdAt;
+  delete clean.updatedAt;
   try {
-    if (existingId) {
+    if (isUpdate) {
+      delete clean.isDemo;
       await updateDoc(doc(db, 'organizations', orgId, 'clients', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'client', id, `Cliente "${data.name}" atualizado.`);
     } else {
       await setDoc(doc(db, 'organizations', orgId, 'clients', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -404,15 +519,23 @@ export async function saveProperty(
   orgId: string,
   data: Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
+  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('prop');
   const path = `organizations/${orgId}/properties/${id}`;
+  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
+  const clean = stripUndefined(data as Record<string, unknown>);
+  delete clean.id;
+  delete clean.createdBy;
+  delete clean.createdAt;
+  delete clean.updatedAt;
   try {
-    if (existingId) {
+    if (isUpdate) {
+      delete clean.isDemo;
       await updateDoc(doc(db, 'organizations', orgId, 'properties', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'property', id, `Imóvel "${data.title}" atualizado.`);
@@ -425,7 +548,7 @@ export async function saveProperty(
       });
     } else {
       await setDoc(doc(db, 'organizations', orgId, 'properties', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         code: data.code || `IMV-${String(Date.now()).slice(-5)}`,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
@@ -462,21 +585,29 @@ export async function saveJob(
   orgId: string,
   data: Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
+  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('job');
   const path = `organizations/${orgId}/jobs/${id}`;
+  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
+  const clean = stripUndefined(data as Record<string, unknown>);
+  delete clean.id;
+  delete clean.createdBy;
+  delete clean.createdAt;
+  delete clean.updatedAt;
   try {
-    if (existingId) {
+    if (isUpdate) {
+      delete clean.isDemo;
       await updateDoc(doc(db, 'organizations', orgId, 'jobs', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'job', id, `Trabalho "${data.title}" atualizado (${data.status}).`);
     } else {
       await setDoc(doc(db, 'organizations', orgId, 'jobs', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...clean,
         code: data.code || `TRB-${String(Date.now()).slice(-5)}`,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
@@ -534,21 +665,29 @@ export async function saveSample(
   jobId: string,
   data: Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
+  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('smp');
   const path = `organizations/${orgId}/jobs/${jobId}/samples/${id}`;
   const unitPrice = data.area > 0 ? data.totalPrice / data.area : 0;
+  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
+  const clean = stripUndefined({ ...data, unitPrice } as Record<string, unknown>);
+  delete clean.id;
+  delete clean.createdBy;
+  delete clean.createdAt;
+  delete clean.updatedAt;
   try {
-    if (existingId) {
+    if (isUpdate) {
+      delete clean.isDemo;
       await updateDoc(doc(db, 'organizations', orgId, 'jobs', jobId, 'samples', id), {
-        ...stripUndefined({ ...data, unitPrice } as Record<string, unknown>),
+        ...clean,
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(doc(db, 'organizations', orgId, 'jobs', jobId, 'samples', id), {
-        ...stripUndefined({ ...data, unitPrice } as Record<string, unknown>),
+        ...clean,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1164,74 +1303,139 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
 
-  const scenario = buildDemoScenario(orgId, user.uid);
   const result = emptySeedResult();
+
+  // Fail fast if user does not have an active writable membership in this org.
+  try {
+    await verifyActiveOrgAccess(orgId, true);
+  } catch (err) {
+    result.failures.push(`permissão na organização: ${err instanceof Error ? err.message : String(err)}`);
+    return result;
+  }
+
+  const scenario = buildDemoScenario(orgId, user.uid);
   const { client, property, job, documents, evidence, samples } = scenario;
 
-  const docPath = (...segments: string[]): string => segments.join('/');
-  const exists = async (...segments: string[]): Promise<boolean> => {
-    try {
-      return (await getDoc(doc(db, docPath(...segments)))).exists();
-    } catch {
-      return false;
+  const isPermissionError = (err: unknown): boolean => {
+    const msg = err instanceof Error ? err.message : String(err);
+    const code = (err as { code?: string })?.code ?? '';
+    return /permission[-_ ]denied|missing or insufficient permissions|unauthenticated/i.test(`${code} ${msg}`);
+  };
+
+  const docExists = async (...segments: string[]): Promise<boolean> => {
+    const snap = await getDoc(doc(db, segments.join('/')));
+    return snap.exists();
+  };
+
+  const pickAllowedKeys = (
+    source: Record<string, unknown>,
+    allowed: readonly string[],
+  ): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const key of allowed) {
+      if (source[key] !== undefined) out[key] = source[key];
     }
+    return out;
   };
 
   // --- Cliente / contratante ---
   try {
-    const clientExists = await exists('organizations', orgId, 'clients', DEMO_IDS.client);
+    const { id: _cid, createdBy: _ccb, createdAt: _cca, updatedAt: _cua, ...clientPayload } = client;
+    const clientExists = await docExists('organizations', orgId, 'clients', DEMO_IDS.client);
     if (clientExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'clients', DEMO_IDS.client)), {
-        ...stripUndefined({ ...client }),
+      const patch = pickAllowedKeys(clientPayload as Record<string, unknown>, [
+        'type', 'name', 'document', 'email', 'phone', 'address', 'city', 'state', 'notes',
+      ]);
+      await updateDoc(doc(db, 'organizations', orgId, 'clients', DEMO_IDS.client), {
+        ...patch,
         updatedAt: serverTimestamp(),
       });
       result.existing.clients++;
     } else {
-      await saveClient(orgId, client as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.client);
+      await saveClient(
+        orgId,
+        clientPayload as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+        DEMO_IDS.client,
+        { idempotentCreate: true },
+      );
       result.created.clients++;
     }
   } catch (err) {
     result.failures.push(`cliente: ${err instanceof Error ? err.message : String(err)}`);
+    if (isPermissionError(err)) return result;
   }
 
   // --- Imóvel ---
   try {
-    const propertyExists = await exists('organizations', orgId, 'properties', DEMO_IDS.property);
+    const { id: _pid, createdBy: _pcb, createdAt: _pca, updatedAt: _pua, ...propertyPayload } = property;
+    const propertyExists = await docExists('organizations', orgId, 'properties', DEMO_IDS.property);
     if (propertyExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property)), {
-        ...stripUndefined({ ...property }),
+      const patch = pickAllowedKeys(propertyPayload as Record<string, unknown>, [
+        'code', 'title', 'category', 'propertyType', 'purpose', 'defaultModality', 'requesterName',
+        'address', 'street', 'streetNumber', 'complement', 'locationReference', 'normalizedAddress',
+        'neighborhood', 'city', 'state', 'ibgeCode', 'zipCode',
+        'latitude', 'longitude', 'geocodeSource', 'geocodePrecision', 'geocodedAt',
+        'matricula', 'cartorio', 'inscricaoImobiliaria', 'ownerName',
+        'landArea', 'builtArea', 'privateArea', 'usefulArea', 'ruralAreaHa',
+        'topography', 'constructiveStandard',
+        'structuralSystem', 'roofType', 'facadeMaterial', 'windowFrames', 'finishes', 'installations',
+        'apparentAge', 'conservationState', 'bedrooms', 'bathrooms', 'parkingSpaces', 'floors',
+        'infrastructure', 'surroundings', 'regionCharacteristics', 'fieldVerification',
+        'notes', 'coverPhotoUrl', 'clientId',
+      ]);
+      await updateDoc(doc(db, 'organizations', orgId, 'properties', DEMO_IDS.property), {
+        ...patch,
         updatedAt: serverTimestamp(),
       });
       result.existing.properties++;
     } else {
-      await saveProperty(orgId, property as Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.property);
+      await saveProperty(
+        orgId,
+        propertyPayload as Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+        DEMO_IDS.property,
+        { idempotentCreate: true },
+      );
       result.created.properties++;
     }
   } catch (err) {
     result.failures.push(`imóvel: ${err instanceof Error ? err.message : String(err)}`);
+    if (isPermissionError(err)) return result;
   }
 
-  // --- Trabalho tecnico ---
+  // --- Trabalho técnico ---
   try {
-    const jobExists = await exists('organizations', orgId, 'jobs', DEMO_IDS.job);
+    const { id: _jid, createdBy: _jcb, createdAt: _jca, updatedAt: _jua, ...jobPayload } = job;
+    const jobExists = await docExists('organizations', orgId, 'jobs', DEMO_IDS.job);
     if (jobExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job)), {
-        ...stripUndefined({ ...job }),
+      const patch = pickAllowedKeys(jobPayload as Record<string, unknown>, [
+        'code', 'title', 'modality', 'status', 'clientId', 'propertyId', 'responsibleProfId',
+        'reviewerName', 'purpose', 'objective', 'referenceDate', 'dueDate', 'artRrtNumber',
+        'templateId', 'templateVersion', 'normativeEdition', 'valuationMethod', 'notes',
+        'estimatedValue',
+      ]);
+      await updateDoc(doc(db, 'organizations', orgId, 'jobs', DEMO_IDS.job), {
+        ...patch,
         updatedAt: serverTimestamp(),
       });
       result.existing.jobs++;
     } else {
-      await saveJob(orgId, job as Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.job);
+      await saveJob(
+        orgId,
+        jobPayload as Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+        DEMO_IDS.job,
+        { idempotentCreate: true },
+      );
       result.created.jobs++;
     }
   } catch (err) {
-    result.failures.push(`trabalho tecnico: ${err instanceof Error ? err.message : String(err)}`);
+    result.failures.push(`trabalho técnico: ${err instanceof Error ? err.message : String(err)}`);
+    if (isPermissionError(err)) return result;
   }
 
   // --- Documentos de exemplo (metadata_only, sem arquivo real) ---
   for (const docData of documents) {
     try {
-      const docExistsFlag = await exists(
+      const existsFlag = await docExists(
         'organizations',
         orgId,
         'properties',
@@ -1239,15 +1443,26 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'documents',
         docData.id,
       );
-      const { id, propertyId: _pid, createdBy: _cb, createdAt: _ca, updatedAt: _ua, ...rest } = docData;
-      if (docExistsFlag) {
+      const { id: _did, propertyId: _dpid, createdBy: _dcb, createdAt: _dca, updatedAt: _dua, ...rest } = docData;
+      if (existsFlag) {
+        const patch = pickAllowedKeys(rest as Record<string, unknown>, [
+          'name', 'category', 'issueDate', 'sourceOrigin', 'notes', 'conferenceStatus', 'statementNature',
+        ]);
         await updateDoc(
-          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'documents', docData.id)),
-          stripUndefined({ ...rest }),
+          doc(db, 'organizations', orgId, 'properties', DEMO_IDS.property, 'documents', docData.id),
+          {
+            ...patch,
+            updatedAt: serverTimestamp(),
+          },
         );
         result.existing.documents++;
       } else {
-        await createPropertyDocument(orgId, DEMO_IDS.property, rest as Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>, docData.id);
+        await createPropertyDocument(
+          orgId,
+          DEMO_IDS.property,
+          rest as Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+          docData.id,
+        );
         result.created.documents++;
       }
     } catch (err) {
@@ -1255,10 +1470,10 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  // --- Evidencias de exemplo (metadata_only, sem arquivo real) ---
+  // --- Evidências de exemplo (imutáveis por regra: apenas contabiliza quando já existem) ---
   for (const evData of evidence) {
     try {
-      const evExistsFlag = await exists(
+      const existsFlag = await docExists(
         'organizations',
         orgId,
         'properties',
@@ -1266,15 +1481,16 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'evidence',
         evData.id,
       );
-      const { id, propertyId: _pid2, createdBy: _cb2, createdAt: _ca2, ...restEv } = evData;
-      if (evExistsFlag) {
-        await updateDoc(
-          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'evidence', evData.id)),
-          stripUndefined({ ...restEv }),
-        );
+      if (existsFlag) {
         result.existing.evidence++;
       } else {
-        await createPropertyEvidence(orgId, DEMO_IDS.property, restEv as Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>, evData.id);
+        const { id: _eid, propertyId: _epid, createdBy: _ecb, createdAt: _eca, ...restEv } = evData;
+        await createPropertyEvidence(
+          orgId,
+          DEMO_IDS.property,
+          restEv as Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>,
+          evData.id,
+        );
         result.created.evidence++;
       }
     } catch (err) {
@@ -1282,10 +1498,10 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demostracao) ---
+  // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demonstração) ---
   for (const sample of samples) {
     try {
-      const sampleExistsFlag = await exists(
+      const existsFlag = await docExists(
         'organizations',
         orgId,
         'jobs',
@@ -1293,15 +1509,34 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'samples',
         sample.id,
       );
-      const { id, createdBy: _cb3, createdAt: _ca3, updatedAt: _ua3, ...restSample } = sample;
-      if (sampleExistsFlag) {
+      const { id: _sid, createdBy: _scb, createdAt: _sca, updatedAt: _sua, ...restSample } = sample;
+      if (existsFlag) {
+        const patch = pickAllowedKeys(restSample as Record<string, unknown>, [
+          'code', 'source', 'collectionDate', 'address', 'latitude', 'longitude', 'transactionType',
+          'totalPrice', 'area', 'unitPrice', 'standard', 'conservation', 'locationIndex', 'ageYears',
+          'factorOffer', 'factorLocation', 'factorConservation', 'factorArea', 'homogenizedUnitPrice',
+          'notes', 'excluded', 'exclusionReason',
+          'externalId', 'listingUrl', 'publishedAt', 'collectedAt', 'searchId', 'providerId',
+          'propertyCategory', 'propertyType', 'neighborhood', 'city', 'state',
+          'bedrooms', 'bathrooms', 'parkingSpaces', 'distanceKm', 'comparabilityScore',
+          'updateHistory',
+        ]);
         await updateDoc(
-          doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job, 'samples', sample.id)),
-          stripUndefined({ ...restSample }),
+          doc(db, 'organizations', orgId, 'jobs', DEMO_IDS.job, 'samples', sample.id),
+          {
+            ...patch,
+            updatedAt: serverTimestamp(),
+          },
         );
         result.existing.samples++;
       } else {
-        await saveSample(orgId, DEMO_IDS.job, restSample as Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, sample.id);
+        await saveSample(
+          orgId,
+          DEMO_IDS.job,
+          restSample as Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+          sample.id,
+          { idempotentCreate: true },
+        );
         result.created.samples++;
       }
     } catch (err) {
@@ -1309,18 +1544,35 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  try {
-    await logAudit(
-      orgId,
-      'seed_demo',
-      'organization',
-      orgId,
-      `Dados demonstrativos explicitamente carregados pelo usuario (${result.created.clients + result.created.properties + result.created.jobs} registros novos, ${result.existing.clients + result.existing.properties + result.existing.jobs} ja existentes).`,
-    );
-    result.created.auditLogs = 1;
-  } catch {
-    // Falha na auditoria nao invalida a carga de demonstracao.
-    result.warnings.push('Registro de auditoria da carga demonstracao nao foi gravado.');
+  const totalCreated =
+    result.created.clients +
+    result.created.properties +
+    result.created.jobs +
+    result.created.documents +
+    result.created.evidence +
+    result.created.samples;
+  const totalExisting =
+    result.existing.clients +
+    result.existing.properties +
+    result.existing.jobs +
+    result.existing.documents +
+    result.existing.evidence +
+    result.existing.samples;
+
+  // Never log a fake success audit when nothing succeeded and failures occurred.
+  if (totalCreated > 0 || totalExisting > 0) {
+    try {
+      await logAudit(
+        orgId,
+        'seed_demo',
+        'organization',
+        orgId,
+        `Carga demonstrativa executada: ${totalCreated} novo(s), ${totalExisting} já existente(s), ${result.failures.length} falha(s).`,
+      );
+      result.created.auditLogs = 1;
+    } catch {
+      result.warnings.push('Registro de auditoria da carga demonstrativa não foi gravado.');
+    }
   }
 
   return result;

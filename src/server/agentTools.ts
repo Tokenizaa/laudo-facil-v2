@@ -750,5 +750,16 @@ export async function runAuthorizedAgentTool(
         limitations: rag.warnings,
       };
     }
+
+    default: {
+      return {
+        toolId,
+        ok: false,
+        summary: `A ferramenta "${toolId}" é executada diretamente pela camada autenticada de operações do cliente (com validação RBAC e auditoria).`,
+        data: {},
+        sources: [],
+        limitations: ['Execução server-side não realiza gravações privilegiadas no Firestore.'],
+      };
+    }
   }
 }

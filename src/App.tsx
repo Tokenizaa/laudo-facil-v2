@@ -21,6 +21,7 @@ import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
+import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
 import { IntelligenceCenterView } from './components/IntelligenceCenterView';
 import { JobDetailView } from './components/JobDetailView';
@@ -31,8 +32,15 @@ import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
-import { ThemeSwitcher } from './components/ui/DesignSystem';
+import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
+import {
+  determineInitialOnboardingStep,
+  loadOnboardingDraft,
+  type OnboardingStepNumber,
+} from './lib/onboarding';
+import { subscribeDataChangedEvent } from './lib/businessOperations';
+import { toUserFriendlyError } from './lib/userMessages';
 import {
   clearDemoData,
   fetchOrganization,
@@ -126,7 +134,9 @@ export default function App() {
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [loadingOrgData, setLoadingOrgData] = useState(false);
   const [hasLoadedOrgData, setHasLoadedOrgData] = useState(false);
-  const [initialCreationPrompted, setInitialCreationPrompted] = useState(false);
+  const [membershipStatus, setMembershipStatus] = useState<'unknown' | 'ativo' | 'ausente' | 'suspenso'>('unknown');
+  const [onboardingStepOverride, setOnboardingStepOverride] = useState<OnboardingStepNumber | null>(null);
+  const [onboardingPausedForSession, setOnboardingPausedForSession] = useState(false);
   const [showCreationFlow, setShowCreationFlow] = useState(false);
   const [clientCreateRequest, setClientCreateRequest] = useState(0);
   const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
@@ -169,6 +179,10 @@ export default function App() {
       } else {
         setActiveOrg(null);
         setAvailableOrgs([]);
+        setMembershipStatus('unknown');
+        setOnboardingStepOverride(null);
+        setOnboardingPausedForSession(false);
+        setHasLoadedOrgData(false);
       }
         setAuthReady(true);
     });
@@ -228,7 +242,18 @@ export default function App() {
       setAllEvidence(evs);
 
       const me = mems.find((m) => m.uid === user.uid);
-      const myRole = me?.role ?? 'colaborador';
+      if (!me) {
+        setMembershipStatus('ausente');
+        setAuditLogs([]);
+        return;
+      }
+      if (me.status !== 'ativo') {
+        setMembershipStatus('suspenso');
+        setAuditLogs([]);
+        return;
+      }
+      setMembershipStatus('ativo');
+      const myRole = me.role;
       setRole(myRole);
 
       if (myRole === 'admin' || myRole === 'revisor') {
@@ -266,6 +291,25 @@ export default function App() {
     }
   }, [activeOrg?.id]);
 
+  // Automatic UI & form synchronization when an agent executes a mutation via chat
+  useEffect(() => {
+    if (!activeOrg?.id) return;
+    return subscribeDataChangedEvent((detail) => {
+      if (detail.orgId !== activeOrg.id) return;
+      if (detail.domain === 'organization') {
+        void fetchOrganization(activeOrg.id).then((fresh) => {
+          if (fresh) {
+            setActiveOrg(fresh);
+            setAvailableOrgs((prev) =>
+              prev.map((item) => (item.id === fresh.id ? fresh : item)),
+            );
+          }
+        });
+      }
+      void refreshOrgData();
+    });
+  }, [activeOrg?.id, refreshOrgData]);
+
   const handleLoadDemo = async () => {
     if (!activeOrg) return;
     setLoadingDemo(true);
@@ -278,7 +322,7 @@ export default function App() {
       console.error('Erro ao carregar exemplos:', err);
       setDemoSeedResult({
         ...emptySeedResult(),
-        failures: [err instanceof Error ? err.message : 'Falha desconhecida ao carregar dados de demonstracao.'],
+        failures: [toUserFriendlyError(err, 'Falha ao carregar dados de demonstração.')],
       });
     } finally {
       setLoadingDemo(false);
@@ -363,15 +407,16 @@ export default function App() {
     setSelectedJob(job);
   };
 
-  useEffect(() => {
-    if (
-      activeOrg && hasLoadedOrgData && !loadingOrgData && !initialCreationPrompted &&
-      clients.length === 0 && properties.length === 0 && jobs.length === 0
-    ) {
-      setInitialCreationPrompted(true);
-      setShowCreationFlow(true);
-    }
-  }, [activeOrg?.id, hasLoadedOrgData, loadingOrgData, initialCreationPrompted, clients.length, properties.length, jobs.length]);
+  const recommendedOnboardingStep =
+    activeOrg && user && hasLoadedOrgData && !loadingOrgData && membershipStatus === 'ativo'
+      ? determineInitialOnboardingStep({
+          org: activeOrg,
+          clients,
+          properties,
+          jobs,
+          draft: loadOnboardingDraft(user.uid),
+        })
+      : null;
 
   const openPropertyDossier = (property: Property) => {
     setSelectedJob(null);
@@ -411,13 +456,108 @@ export default function App() {
   if (!activeOrg) {
     return (
       <ErrorBoundary>
-        <AuthGate
-          mode="onboarding"
+        <FirstAccessOnboarding
+          user={user}
+          existingOrg={null}
           availableOrgs={availableOrgs}
-          onSelectOrg={(org) => setActiveOrg(org)}
-          onOrgReady={(org) => {
-            setAvailableOrgs((prev) => [...prev, org]);
+          initialStep={1}
+          onSelectOrg={(org) => {
+            setMembershipStatus('unknown');
+            setOnboardingPausedForSession(false);
+            setOnboardingStepOverride(null);
             setActiveOrg(org);
+          }}
+          onOrgCreatedOrUpdated={(org) => {
+            setAvailableOrgs((prev) =>
+              prev.some((item) => item.id === org.id)
+                ? prev.map((item) => (item.id === org.id ? org : item))
+                : [...prev, org],
+            );
+            setOnboardingStepOverride(2);
+            setMembershipStatus('ativo');
+            setRole('admin');
+            setActiveOrg(org);
+          }}
+          onPauseToDashboard={(org) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(org);
+          }}
+          onComplete={async (org, createdJob) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(org);
+            if (createdJob) setSelectedJob(createdJob);
+            await refreshOrgData();
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (membershipStatus === 'ausente' || membershipStatus === 'suspenso') {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+          <Card className="max-w-lg w-full p-6 sm:p-8 space-y-5">
+            <h1 className="font-display text-[24px] font-bold">
+              {membershipStatus === 'suspenso'
+                ? 'Vínculo temporariamente suspenso'
+                : 'Acesso ainda não confirmado'}
+            </h1>
+            <AlertBanner tone="warning">
+              {membershipStatus === 'suspenso'
+                ? 'Seu acesso à organização está suspenso. Solicite a reativação ao administrador para continuar.'
+                : 'Não localizamos seu vínculo ativo nesta organização. Verifique novamente ou saia e entre com outra conta.'}
+            </AlertBanner>
+            <div className="flex flex-wrap gap-2.5 justify-end">
+              <Button variant="secondary" onClick={() => logOutUser()}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sair
+              </Button>
+              <Button variant="primary" onClick={() => void refreshOrgData()}>
+                Verificar novamente
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (
+    hasLoadedOrgData &&
+    !loadingOrgData &&
+    membershipStatus === 'ativo' &&
+    !onboardingPausedForSession &&
+    (onboardingStepOverride !== null || recommendedOnboardingStep !== null)
+  ) {
+    return (
+      <ErrorBoundary>
+        <FirstAccessOnboarding
+          user={user}
+          existingOrg={activeOrg}
+          existingClients={clients}
+          existingProperties={properties}
+          existingJobs={jobs}
+          initialStep={onboardingStepOverride ?? recommendedOnboardingStep ?? 3}
+          onOrgCreatedOrUpdated={(updatedOrg) => {
+            setAvailableOrgs((prev) =>
+              prev.map((item) => (item.id === updatedOrg.id ? updatedOrg : item)),
+            );
+            setActiveOrg(updatedOrg);
+          }}
+          onPauseToDashboard={(updatedOrg) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(updatedOrg);
+          }}
+          onComplete={async (updatedOrg, createdJob) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(updatedOrg);
+            if (createdJob) setSelectedJob(createdJob);
+            await refreshOrgData();
           }}
         />
       </ErrorBoundary>
