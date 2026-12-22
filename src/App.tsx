@@ -300,6 +300,7 @@ export default function App() {
   };
 
   const handleCreateJob = (modality?: JobModality | null) => {
+    setOnboardingInitialPropertyId(null);
     setOnboardingInitialModality(modality ?? null);
     setShowCreationFlow(true);
   };
@@ -313,6 +314,8 @@ export default function App() {
 
   const startClientCreation = () => {
     setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
     setNav('clients');
@@ -321,6 +324,8 @@ export default function App() {
 
   const startPropertyCreation = () => {
     setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
     setNav('properties');
@@ -331,6 +336,8 @@ export default function App() {
     const property = properties.find((item) => item.id === propertyId);
     if (!property) return;
     setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('documentacao');
