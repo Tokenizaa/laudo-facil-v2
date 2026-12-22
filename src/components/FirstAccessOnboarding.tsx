@@ -203,7 +203,7 @@ export function FirstAccessOnboarding({
     initialDraft.clientId ?? existingClients[0]?.id ?? '',
   );
   const [clientMode, setClientMode] = useState<'new' | 'existing'>(
-    existingClients.length > 0 && !initialDraft.clientForm?.name ? 'existing' : 'new',
+    initialDraft.clientMode ?? (existingClients.length > 0 && !initialDraft.clientForm?.name ? 'existing' : 'new'),
   );
   const [clientForm, setClientForm] = useState({
     type: initialDraft.clientForm?.type ?? ('PF' as 'PF' | 'PJ'),
@@ -223,7 +223,7 @@ export function FirstAccessOnboarding({
     initialDraft.propertyId ?? existingProperties[0]?.id ?? '',
   );
   const [propertyMode, setPropertyMode] = useState<'new' | 'existing'>(
-    existingProperties.length > 0 && !initialDraft.propertyForm?.address ? 'existing' : 'new',
+    initialDraft.propertyMode ?? (existingProperties.length > 0 && !initialDraft.propertyForm?.address ? 'existing' : 'new'),
   );
   const [propertyForm, setPropertyForm] = useState({
     category: initialDraft.propertyForm?.category ?? ('urbano' as 'urbano' | 'rural'),
@@ -340,8 +340,10 @@ export function FirstAccessOnboarding({
       orgId: org?.id,
       orgForm,
       clientId: savedClientRecord?.id || selectedClientId || undefined,
+      clientMode,
       clientForm,
       propertyId: savedPropertyRecord?.id || selectedPropertyId || undefined,
+      propertyMode,
       propertyForm,
       jobId: savedJobRecord?.id || savedJobId || undefined,
       jobForm,
@@ -360,9 +362,11 @@ export function FirstAccessOnboarding({
     orgForm,
     selectedClientId,
     savedClientRecord?.id,
+    clientMode,
     clientForm,
     selectedPropertyId,
     savedPropertyRecord?.id,
+    propertyMode,
     propertyForm,
     savedJobId,
     savedJobRecord?.id,
