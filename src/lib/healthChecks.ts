@@ -37,13 +37,19 @@ export interface ReadinessHealth {
 export type FirebaseConfigFn = () => {
   projectId?: string;
   firestoreDatabaseId?: string;
-};
+} | Promise<{
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}>;
 
 /** Tipo para a funcao de informacao do provedor NVIDIA. */
 export type NvidiaInfoFn = () => {
   configured?: boolean;
   primaryModel?: string;
-};
+} | Promise<{
+  configured?: boolean;
+  primaryModel?: string;
+}>;
 
 /** Liveness: nunca depende de servicos externos. Sempre responde ok. */
 export function livenessHealth(): { status: string; service: string; timestamp: string } {
@@ -95,7 +101,7 @@ async function checkFirebaseHealth(
   firebaseConfig?: FirebaseConfigFn,
 ): Promise<DependencyHealth> {
   try {
-    const config = (firebaseConfig ?? getDefaultFirebaseConfig)();
+    const config = await (firebaseConfig ?? getDefaultFirebaseConfig)();
     const hasProjectId = Boolean(config.projectId && config.projectId.length > 0);
     const databaseId = config.firestoreDatabaseId || '(default)';
     const usesNonDefault = databaseId !== '(default)';
@@ -133,12 +139,12 @@ async function checkFirebaseHealth(
 
 async function checkNvidiaHealth(nvidiaInfo?: NvidiaInfoFn): Promise<DependencyHealth> {
   try {
-    const info = (nvidiaInfo ?? getDefaultNvidiaInfo)();
+    const info = await (nvidiaInfo ?? getDefaultNvidiaInfo)();
     if (!info.configured) {
       return {
         name: 'nvidia_nim',
         status: 'degraded',
-        code: 'NVIDIA_CONFIG_MISSING',
+        code: 'NVIDIA_CREDENTIAL_MISSING',
         detail: 'Credencial de provedor de IA nao configurada; sintese de texto indisponível.',
       };
     }
@@ -158,22 +164,38 @@ async function checkNvidiaHealth(nvidiaInfo?: NvidiaInfoFn): Promise<DependencyH
   }
 }
 
-function getDefaultFirebaseConfig(): {
+export interface FirebaseConfigSummary {
   projectId?: string;
   firestoreDatabaseId?: string;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getFirebaseServerConfig } = require('../server/aiSecurity.ts');
-  return getFirebaseServerConfig();
+  storageBucket?: string;
 }
 
-function getDefaultNvidiaInfo(): {
+async function getDefaultFirebaseConfig(): Promise<FirebaseConfigSummary> {
+  const mod = await import('../server/aiSecurity.ts');
+  const cfg = mod.getFirebaseServerConfig();
+  let storageBucket = process.env.FIREBASE_STORAGE_BUCKET || '';
+  if (!storageBucket) {
+    try {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (fs.existsSync(configPath)) {
+        const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { storageBucket?: string };
+        storageBucket = parsed.storageBucket || '';
+      }
+    } catch {
+      // ignore missing file
+    }
+  }
+  return { ...cfg, storageBucket };
+}
+
+async function getDefaultNvidiaInfo(): Promise<{
   configured?: boolean;
   primaryModel?: string;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getNvidiaProviderInfo } = require('../server/agentNvidiaClient.ts');
-  return getNvidiaProviderInfo();
+}> {
+  const mod = await import('../server/agentNvidiaClient.ts');
+  return mod.getNvidiaProviderInfo();
 }
 
 export type { AgentDocumentScope };

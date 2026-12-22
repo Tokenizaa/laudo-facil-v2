@@ -107,6 +107,7 @@ export async function logAudit(
 }
 
 const inFlightUserProfiles = new Map<string, Promise<UserProfile | null>>();
+const inFlightOrgCreations = new Map<string, Promise<void>>();
 
 export async function getOrCreateUserProfile(): Promise<UserProfile | null> {
   const user = auth.currentUser;
@@ -172,6 +173,34 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
 
+  // Dedupe de criação de organização (protege contra clique duplo/corrida).
+  const trimmedName = input.name.trim();
+  const dedupeKey = `${user.uid}:${trimmedName.toLowerCase()}`;
+  const inFlight = inFlightOrgCreations.get(dedupeKey);
+  if (inFlight) {
+    return inFlight as unknown as Promise<Organization>;
+  }
+  const createPromise = (async (): Promise<Organization> => {
+    try {
+      return await createOrganizationInternal(input);
+    } finally {
+      inFlightOrgCreations.delete(dedupeKey);
+    }
+  })();
+  inFlightOrgCreations.set(dedupeKey, createPromise as unknown as Promise<void>);
+  return createPromise;
+}
+
+async function createOrganizationInternal(input: OrganizationCreateInput): Promise<Organization> {
+  const user = auth.currentUser!;
+  const orgId = makeId('org');
+  const orgRef = doc(db, 'organizations', orgId);
+  const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
+  const userRef = doc(db, 'users', user.uid);
+
+  const displayName = (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120);
+  const email = (user.email || '').slice(0, 180);
+
   const orgPayloadBase = stripUndefined({
     name: input.name.trim().slice(0, 160),
     cnpj: input.cnpj?.trim().slice(0, 32),
@@ -180,21 +209,6 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
     ownerUid: user.uid,
     ...(input.isDemo !== undefined ? { isDemo: Boolean(input.isDemo) } : {}),
   });
-
-  // Idempotente: se o usuário já tem uma organização padrão e ela existe, reutiliza.
-  const existingProfile = await getOrCreateUserProfile();
-  if (existingProfile?.defaultOrgId) {
-    const existingOrg = await fetchOrganization(existingProfile.defaultOrgId);
-    if (existingOrg) return existingOrg;
-  }
-
-  const orgId = makeId('org');
-  const orgRef = doc(db, 'organizations', orgId);
-  const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
-  const userRef = doc(db, 'users', user.uid);
-
-  const displayName = (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120);
-  const email = (user.email || '').slice(0, 180);
 
   // Transação atômica: organização + vínculo fundador + perfil de usuário, tudo ou nada.
   await runTransaction(db, async (tx) => {
@@ -417,8 +431,9 @@ export async function saveClient(
       });
       await logAudit(orgId, 'update', 'client', id, `Cliente "${data.name}" atualizado.`);
     } else {
+      const { id: _cid, ...dataWithoutId } = data as Record<string, unknown>;
       await setDoc(doc(db, 'organizations', orgId, 'clients', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...stripUndefined(dataWithoutId),
         createdBy: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -467,8 +482,10 @@ export async function saveProperty(
         entityId: id,
       });
     } else {
+      console.log('DEBUG saveProperty setDoc call:', id, Object.keys(data));
+      const { id: _pid, ...dataWithoutId } = data as Record<string, unknown>;
       await setDoc(doc(db, 'organizations', orgId, 'properties', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...stripUndefined(dataWithoutId),
         code: data.code || `IMV-${String(Date.now()).slice(-5)}`,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
@@ -518,8 +535,9 @@ export async function saveJob(
       });
       await logAudit(orgId, 'update', 'job', id, `Trabalho "${data.title}" atualizado (${data.status}).`);
     } else {
+      const { id: _jid, ...dataWithoutId } = data as Record<string, unknown>;
       await setDoc(doc(db, 'organizations', orgId, 'jobs', id), {
-        ...stripUndefined(data as Record<string, unknown>),
+        ...stripUndefined(dataWithoutId),
         code: data.code || `TRB-${String(Date.now()).slice(-5)}`,
         createdBy: user.uid,
         createdAt: serverTimestamp(),
@@ -1234,31 +1252,44 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
 
-  const scenario = buildDemoScenario(orgId, user.uid);
   const result = emptySeedResult();
+
+  // Verifica vínculo ativo com a organização antes de qualquer gravação.
+  const memberSnap = await getDoc(doc(db, 'organizations', orgId, 'members', user.uid));
+  if (!memberSnap.exists()) {
+    result.failures.push('Usuário não é membro desta organização.');
+    return result;
+  }
+  const memberData = memberSnap.data() as { role: string; status: string };
+  if (memberData.status !== 'ativo') {
+    result.failures.push(`Vínculo com a organização está ${memberData.status}.`);
+    return result;
+  }
+
+  // Verifica se leitura de documentos da organização está disponível (detecta permission-denied).
+  try {
+    await getDoc(doc(db, 'organizations', orgId, 'clients', '__read_check__'));
+  } catch (err) {
+    result.failures.push(`Erro de leitura: ${err instanceof Error ? err.message : String(err)}`);
+    return result;
+  }
+
+  const scenario = buildDemoScenario(orgId, user.uid);
   const { client, property, job, documents, evidence, samples } = scenario;
 
   const docPath = (...segments: string[]): string => segments.join('/');
   const exists = async (...segments: string[]): Promise<boolean> => {
-    try {
-      return (await getDoc(doc(db, docPath(...segments)))).exists();
-    } catch {
-      return false;
-    }
+    return (await getDoc(doc(db, docPath(...segments)))).exists();
   };
 
   // --- Cliente / contratante ---
   try {
+    if (result.failures.length > 0) return result;
     const clientExists = await exists('organizations', orgId, 'clients', DEMO_IDS.client);
-    if (clientExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'clients', DEMO_IDS.client)), {
-        ...stripUndefined({ ...client }),
-        updatedAt: serverTimestamp(),
-      });
-      result.existing.clients++;
+    if (!clientExists) {
+      await saveClient(orgId, client as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>);
     } else {
-      await saveClient(orgId, client as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.client);
-      result.created.clients++;
+      result.existing.clients++;
     }
   } catch (err) {
     result.failures.push(`cliente: ${err instanceof Error ? err.message : String(err)}`);
@@ -1266,16 +1297,14 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
 
   // --- Imóvel ---
   try {
+    if (result.failures.length > 0) return result;
     const propertyExists = await exists('organizations', orgId, 'properties', DEMO_IDS.property);
-    if (propertyExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property)), {
-        ...stripUndefined({ ...property }),
-        updatedAt: serverTimestamp(),
-      });
-      result.existing.properties++;
-    } else {
-      await saveProperty(orgId, property as Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.property);
+    if (!propertyExists) {
+      const { id: _pid, ...propertyWithoutId } = property as unknown as Record<string, unknown>;
+      await saveProperty(orgId, propertyWithoutId as unknown as Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>);
       result.created.properties++;
+    } else {
+      result.existing.properties++;
     }
   } catch (err) {
     result.failures.push(`imóvel: ${err instanceof Error ? err.message : String(err)}`);
@@ -1283,16 +1312,14 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
 
   // --- Trabalho tecnico ---
   try {
+    if (result.failures.length > 0) return result;
     const jobExists = await exists('organizations', orgId, 'jobs', DEMO_IDS.job);
-    if (jobExists) {
-      await updateDoc(doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job)), {
-        ...stripUndefined({ ...job }),
-        updatedAt: serverTimestamp(),
-      });
-      result.existing.jobs++;
-    } else {
-      await saveJob(orgId, job as Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.job);
+    if (!jobExists) {
+      const { id: _jid, ...jobWithoutId } = job as unknown as Record<string, unknown>;
+      await saveJob(orgId, jobWithoutId as Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>);
       result.created.jobs++;
+    } else {
+      result.existing.jobs++;
     }
   } catch (err) {
     result.failures.push(`trabalho tecnico: ${err instanceof Error ? err.message : String(err)}`);
@@ -1301,6 +1328,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
   // --- Documentos de exemplo (metadata_only, sem arquivo real) ---
   for (const docData of documents) {
     try {
+      if (result.failures.length > 0) return result;
       const docExistsFlag = await exists(
         'organizations',
         orgId,
@@ -1309,15 +1337,11 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'documents',
         docData.id,
       );
-      const { id, propertyId: _pid, createdBy: _cb, createdAt: _ca, updatedAt: _ua, ...rest } = docData;
       if (docExistsFlag) {
-        await updateDoc(
-          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'documents', docData.id)),
-          stripUndefined({ ...rest }),
-        );
         result.existing.documents++;
       } else {
-        await createPropertyDocument(orgId, DEMO_IDS.property, rest as Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>, docData.id);
+        const { id, propertyId: _pid, createdBy: _cb, createdAt: _ca, updatedAt: _ua, ...rest } = docData;
+        await createPropertyDocument(orgId, DEMO_IDS.property, rest as Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>);
         result.created.documents++;
       }
     } catch (err) {
@@ -1328,6 +1352,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
   // --- Evidencias de exemplo (metadata_only, sem arquivo real) ---
   for (const evData of evidence) {
     try {
+      if (result.failures.length > 0) return result;
       const evExistsFlag = await exists(
         'organizations',
         orgId,
@@ -1336,15 +1361,11 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'evidence',
         evData.id,
       );
-      const { id, propertyId: _pid2, createdBy: _cb2, createdAt: _ca2, ...restEv } = evData;
       if (evExistsFlag) {
-        await updateDoc(
-          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'evidence', evData.id)),
-          stripUndefined({ ...restEv }),
-        );
         result.existing.evidence++;
       } else {
-        await createPropertyEvidence(orgId, DEMO_IDS.property, restEv as Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>, evData.id);
+        const { id, propertyId: _pid2, createdBy: _cb2, createdAt: _ca2, ...restEv } = evData;
+        await createPropertyEvidence(orgId, DEMO_IDS.property, restEv as Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>);
         result.created.evidence++;
       }
     } catch (err) {
@@ -1355,6 +1376,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
   // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demostracao) ---
   for (const sample of samples) {
     try {
+      if (result.failures.length > 0) return result;
       const sampleExistsFlag = await exists(
         'organizations',
         orgId,
@@ -1363,15 +1385,11 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
         'samples',
         sample.id,
       );
-      const { id, createdBy: _cb3, createdAt: _ca3, updatedAt: _ua3, ...restSample } = sample;
       if (sampleExistsFlag) {
-        await updateDoc(
-          doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job, 'samples', sample.id)),
-          stripUndefined({ ...restSample }),
-        );
         result.existing.samples++;
       } else {
-        await saveSample(orgId, DEMO_IDS.job, restSample as Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, sample.id);
+        const { id, createdBy: _cb3, createdAt: _ca3, updatedAt: _ua3, ...restSample } = sample;
+        await saveSample(orgId, DEMO_IDS.job, restSample as Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>);
         result.created.samples++;
       }
     } catch (err) {
@@ -1379,18 +1397,21 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  try {
-    await logAudit(
-      orgId,
-      'seed_demo',
-      'organization',
-      orgId,
-      `Dados demonstrativos explicitamente carregados pelo usuario (${result.created.clients + result.created.properties + result.created.jobs} registros novos, ${result.existing.clients + result.existing.properties + result.existing.jobs} ja existentes).`,
-    );
-    result.created.auditLogs = 1;
-  } catch {
-    // Falha na auditoria nao invalida a carga de demonstracao.
-    result.warnings.push('Registro de auditoria da carga demonstracao nao foi gravado.');
+  // Só registra auditoria da carga quando nao houve falhas de permissao.
+  if (result.failures.length === 0) {
+    try {
+      await logAudit(
+        orgId,
+        'seed_demo',
+        'organization',
+        orgId,
+        `Dados demonstrativos explicitamente carregados pelo usuario (${result.created.clients + result.created.properties + result.created.jobs} registros novos, ${result.existing.clients + result.existing.properties + result.existing.jobs} ja existentes).`,
+      );
+      result.created.auditLogs = 1;
+    } catch {
+      // Falha na auditoria nao invalida a carga de demonstracao.
+      result.warnings.push('Registro de auditoria da carga demonstracao nao foi gravado.');
+    }
   }
 
   return result;
@@ -1578,6 +1599,7 @@ export async function createPropertyDocument(
   const docId = explicitId || makeId('pdoc');
   const path = `organizations/${orgId}/properties/${propertyId}/documents/${docId}`;
   try {
+    console.log('DEBUG createPropertyDocument setDoc call:', docId, Object.keys(data));
     await setDoc(
       doc(db, 'organizations', orgId, 'properties', propertyId, 'documents', docId),
       stripUndefined({

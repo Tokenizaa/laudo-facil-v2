@@ -129,8 +129,8 @@ afterEach(() => {
 // 1. Carregamento dos 37 agentes / 2. 8 departamentos (catalogo de referencia)
 // ---------------------------------------------------------------------------
 describe('Catalogo organizacional (referencia e departamentos)', () => {
-  it('mantem 37 agentes no catalogo de referencia', () => {
-    expect(AGENT_TALENT_CATALOG).toHaveLength(37);
+  it('mantem 38 agentes no catalogo de referencia', () => {
+    expect(AGENT_TALENT_CATALOG).toHaveLength(38);
   });
 
   it('mantem 8 departamentos permanentes', () => {
@@ -146,9 +146,9 @@ describe('Catalogo organizacional (referencia e departamentos)', () => {
     for (const d of expectedDepts) expect(ids).toContain(d);
   });
 
-  it('buildInitialOrgAgents preserva todos os 37 e mistura disponíveis/contratados', () => {
+  it('buildInitialOrgAgents preserva todos os 38 e mistura disponíveis/contratados', () => {
     const agents = buildInitialOrgAgents([]);
-    expect(agents).toHaveLength(37);
+    expect(agents).toHaveLength(38);
     expect(agents.some((a) => a.status === 'hired')).toBe(true);
     expect(agents.some((a) => a.status === 'available')).toBe(true);
   });
@@ -410,12 +410,12 @@ describe('Seguranca e RBAC auxiliares (compatibilidade fluxos existentes)', () =
 // 1-2. Catálogo dinâmico: fallback estatico + Firestore
 // ---------------------------------------------------------------------------
 describe('Catalogo dinamico de agentes', () => {
-  it('usa o catalogo estatico de referencia (37 agentes, 8 deptos) quando o Firestore falha', async () => {
+  it('usa o catalogo estatico de referencia (38 agentes, 8 deptos) quando o Firestore falha', async () => {
     vi.mocked(listAgentDepartments).mockRejectedValueOnce(new Error('indisponivel'));
     vi.mocked(listAgentRecords).mockRejectedValueOnce(new Error('indisponivel'));
     const res = await handleAgentsCatalog('org_1');
     expect(res.source).toBe('catalog');
-    expect(res.catalog).toHaveLength(37);
+    expect(res.catalog).toHaveLength(38);
     expect(res.departments).toHaveLength(8);
     expect(res.catalog.every((a) => a.source === 'catalog')).toBe(true);
     expect(res.catalog.some((a) => a.status === 'hired')).toBe(true);

@@ -70,11 +70,16 @@ export function getFirebaseServerConfig(): FirebaseServerConfig {
   }
 
   const projectId = process.env.FIREBASE_PROJECT_ID || fileProjectId;
-  const firestoreDatabaseId =
-    process.env.FIRESTORE_DATABASE_ID || fileDatabaseId || '(default)';
+  const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID || fileDatabaseId;
 
   if (!projectId) {
     throw new Error('Configuração do projeto Firebase ausente no servidor.');
+  }
+
+  if (!firestoreDatabaseId || firestoreDatabaseId === '(default)') {
+    throw new Error(
+      'Database ID nomeado do Firestore é obrigatório no servidor; o banco (default) não é permitido.',
+    );
   }
 
   cachedConfig = { projectId, firestoreDatabaseId };
@@ -341,6 +346,98 @@ export function createAiAuthMiddleware(options: {
       role: membership.role,
     };
     res.locals.aiAuth = authContext;
+    next();
+  };
+}
+
+export interface VerifiedUserAuthContext {
+  uid: string;
+  email: string;
+  orgId?: string;
+  role?: MemberRole;
+  mode: 'pre_org' | 'org_verified';
+}
+
+/**
+ * Authenticates a Firebase user via verifyIdToken (Starter-Tier safe, no IAM).
+ * - When no orgId is provided: enters strict `pre_org` mode (no org data access allowed).
+ * - When orgId is provided: validates active membership via Firestore REST API using the caller's token.
+ */
+export function createFirebaseUserAuthMiddleware(options: {
+  limiter: SlidingWindowRateLimiter;
+  verifyToken?: (idToken: string) => Promise<VerifiedCaller>;
+  lookupMember?: (params: {
+    orgId: string;
+    uid: string;
+    idToken: string;
+  }) => Promise<MemberLookupResult>;
+}) {
+  const verifyToken = options.verifyToken ?? defaultVerifyFirebaseToken;
+  const lookupMember = options.lookupMember ?? defaultFetchActiveMemberRole;
+
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
+      res.status(401).json({ error: 'Autenticação obrigatória. Faça login para usar o assistente.' });
+      return;
+    }
+
+    let caller: VerifiedCaller;
+    try {
+      caller = await verifyToken(token);
+    } catch {
+      res.status(401).json({ error: 'Sessão inválida ou expirada. Faça login novamente.' });
+      return;
+    }
+
+    const rateKey = caller.uid || req.ip || 'anonymous';
+    const rate = options.limiter.check(rateKey);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      res.status(429).json({
+        error: `Limite de requisições excedido. Tente novamente em ${rate.retryAfterSeconds}s.`,
+      });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown> | undefined;
+    const rawOrgId = body && typeof body === 'object' ? body.orgId : undefined;
+
+    if (rawOrgId === undefined || rawOrgId === null || rawOrgId === '') {
+      const ctx: VerifiedUserAuthContext = {
+        uid: caller.uid,
+        email: caller.email,
+        mode: 'pre_org',
+      };
+      res.locals.verifiedUser = ctx;
+      next();
+      return;
+    }
+
+    if (!isValidFirestoreId(rawOrgId)) {
+      res.status(400).json({ error: 'Identificador de organização inválido.' });
+      return;
+    }
+
+    const membership = await lookupMember({
+      orgId: rawOrgId,
+      uid: caller.uid,
+      idToken: caller.idToken,
+    });
+
+    if (!membership.ok) {
+      res.status(membership.status).json({ error: membership.error });
+      return;
+    }
+
+    const ctx: VerifiedUserAuthContext = {
+      uid: caller.uid,
+      email: caller.email,
+      orgId: rawOrgId,
+      role: membership.role,
+      mode: 'org_verified',
+    };
+    res.locals.verifiedUser = ctx;
     next();
   };
 }

@@ -1,5 +1,5 @@
 import { Plus, Search, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatNumber } from '../engine/valuationEngine';
 import { deleteProperty, saveProperty } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
@@ -23,6 +23,9 @@ interface PropertiesViewProps {
   documents?: PropertyDocument[];
   evidence?: PropertyEvidence[];
   onOpenDossier?: (property: Property) => void;
+  openCreateRequest?: number;
+  onRequestCreate?: () => void;
+  onCreateRequestHandled?: () => void;
   onPropertyCreated?: (
     property: Property,
     options: { startAutoResearch: boolean; warnings: string[] },
@@ -69,6 +72,9 @@ export function PropertiesView({
   documents = [],
   evidence = [],
   onOpenDossier,
+  openCreateRequest = 0,
+  onRequestCreate,
+  onCreateRequestHandled,
   onPropertyCreated,
   onRefresh,
 }: PropertiesViewProps) {
@@ -100,6 +106,13 @@ export function PropertiesView({
   const openNew = () => {
     setShowOnboarding(true);
   };
+
+  useEffect(() => {
+    if (openCreateRequest > 0) {
+      openNew();
+      onCreateRequestHandled?.();
+    }
+  }, [openCreateRequest, onCreateRequestHandled]);
 
   const openEdit = (p: Property) => {
     setEditingId(p.id);
@@ -207,7 +220,7 @@ export function PropertiesView({
         {canWrite && (
           <button
             type="button"
-            onClick={openNew}
+            onClick={() => (onRequestCreate ? onRequestCreate() : openNew())}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />

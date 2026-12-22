@@ -52,66 +52,60 @@ export function MessageBubble({ message, onRetry, onOpenActivity }: MessageBubbl
   if (isSystem) {
     return (
       <div className="flex justify-center py-1">
-        <div className="inline-flex items-center gap-2 max-w-[90%] rounded-lg border border-line bg-surface-subtle px-3 py-1.5 text-xs text-ink-secondary">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+        <div className="inline-flex max-w-[90%] items-center gap-2 rounded-full bg-surface-subtle px-3 py-1.5 text-xs text-ink-muted">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span>{message.content}</span>
-          {timestamp && (
-            <span className="text-[11px] text-ink-muted tabular-nums shrink-0">· {timestamp}</span>
-          )}
+          {timestamp && <span className="shrink-0 tabular-nums">· {timestamp}</span>}
         </div>
       </div>
     );
   }
 
   return (
-    <div className={`flex items-start gap-2.5 ${isHuman ? 'flex-row-reverse' : 'flex-row'}`}>
-      {isHuman ? (
-        <HumanAvatar name={displayName} size="sm" />
-      ) : (
-        <AgentAvatar agentId={message.senderId} size="sm" />
-      )}
+    <article className={`flex w-full min-w-0 items-start gap-3 ${isHuman ? 'flex-row-reverse' : 'flex-row'}`}>
+      <div className="shrink-0 pt-0.5">
+        {isHuman ? (
+          <HumanAvatar name={displayName} size="sm" />
+        ) : (
+          <AgentAvatar agentId={message.senderId} size="sm" />
+        )}
+      </div>
 
-      <div
-        className={`flex flex-col max-w-[85%] sm:max-w-[78%] ${
-          isHuman ? 'items-end' : 'items-start'
-        }`}
-      >
-        <div className="flex items-baseline gap-2 mb-1 px-0.5">
-          <span className="text-xs font-semibold text-ink">{displayName}</span>
+      <div className={`flex min-w-0 flex-col ${isHuman ? 'w-fit max-w-[82%] items-end' : 'flex-1 items-start'}`}>
+        <div className={`mb-2 flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 px-0.5 ${isHuman ? 'justify-end' : 'justify-start'}`}>
+          <span className="text-[13px] font-semibold text-ink">{displayName}</span>
           {displayRole && !isHuman && (
-            <span className="text-[11px] text-ink-muted truncate max-w-[200px]">
-              {displayRole}
-            </span>
+            <span className="text-xs text-ink-muted">{displayRole}</span>
           )}
           {timestamp && (
-            <span className="text-[11px] text-ink-muted tabular-nums shrink-0">{timestamp}</span>
+            <span className="text-[11px] text-ink-muted tabular-nums">{timestamp}</span>
           )}
         </div>
 
         <div
-          className={`rounded-2xl px-4 py-2.5 border ${
+          className={`min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-[14px] leading-7 ${
             isHuman
-              ? 'bg-brand text-white border-transparent rounded-tr-sm'
+              ? 'rounded-2xl rounded-tr-sm bg-brand px-4 py-3 text-white'
               : message.status === 'error'
-                ? 'bg-[var(--status-error-bg)] text-[var(--status-error-fg)] border-[var(--status-error-border)] rounded-tl-sm'
-                : 'bg-surface text-ink border-line rounded-tl-sm shadow-[var(--shadow-card)]'
+                ? 'w-full rounded-lg border-l-2 border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-4 py-3 text-[var(--status-error-fg)]'
+                : 'w-full px-0.5 py-0.5 text-ink'
           }`}
         >
           {message.status === 'processing' ? (
-            <p className="text-sm text-ink-secondary italic">{message.content}</p>
+            <p className="text-sm italic text-ink-secondary">{message.content}</p>
           ) : (
             <MarkdownRenderer content={message.content} isOnBrand={isHuman} />
           )}
 
           {message.attachments && message.attachments.length > 0 && (
-            <div className={`mt-2.5 pt-2 border-t space-y-1.5 ${isHuman ? 'border-white/25' : 'border-line'}`}>
+            <div className={`mt-3 space-y-1.5 border-t pt-2.5 ${isHuman ? 'border-white/25' : 'border-line'}`}>
               {message.attachments.map((att) => (
                 <div
                   key={att.id}
-                  className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
+                  className={`flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-xs ${
                     isHuman
                       ? 'bg-white/15 text-white'
-                      : 'bg-surface-subtle text-ink-secondary border border-line'
+                      : 'bg-surface-subtle text-ink-secondary'
                   }`}
                 >
                   {att.mimeType.startsWith('image/') ? (
@@ -119,17 +113,15 @@ export function MessageBubble({ message, onRetry, onOpenActivity }: MessageBubbl
                   ) : (
                     <FileText className="h-3.5 w-3.5 shrink-0" />
                   )}
-                  <span className="truncate font-medium">{att.name}</span>
-                  <span className="shrink-0 opacity-75 tabular-nums">
-                    {formatFileSize(att.sizeBytes)}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{att.name}</span>
+                  <span className="shrink-0 opacity-75 tabular-nums">{formatFileSize(att.sizeBytes)}</span>
                 </div>
               ))}
             </div>
           )}
 
           {message.linkedProjectId && onOpenActivity && (
-            <div className={`mt-2.5 pt-2 border-t ${isHuman ? 'border-white/25' : 'border-line'}`}>
+            <div className={`mt-3 border-t pt-2.5 ${isHuman ? 'border-white/25' : 'border-line'}`}>
               <button
                 type="button"
                 onClick={() => onOpenActivity(message.linkedProjectId!)}
@@ -150,7 +142,7 @@ export function MessageBubble({ message, onRetry, onOpenActivity }: MessageBubbl
                 <button
                   type="button"
                   onClick={() => onRetry(message)}
-                  className="inline-flex items-center gap-1 font-semibold underline cursor-pointer ml-1"
+                  className="ml-1 inline-flex items-center gap-1 font-semibold underline cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Tentar novamente
@@ -160,6 +152,6 @@ export function MessageBubble({ message, onRetry, onOpenActivity }: MessageBubbl
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

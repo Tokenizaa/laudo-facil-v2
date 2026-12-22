@@ -2,6 +2,7 @@ import {
   AGENT_TALENT_CATALOG,
   CHIEF_OF_STAFF_ID,
   HUMAN_AUTHORITY_ID,
+  ONBOARDING_GUIDE_ID,
   PERMANENT_DEPARTMENTS,
   TECHNICAL_DIRECTOR_ID,
   buildInitialOrgAgents,
@@ -10,6 +11,20 @@ import {
   validateIndependentAudit,
 } from '../agents/catalog.ts';
 import { buildAgentSystemInstruction } from '../agents/agentConstitution.ts';
+import {
+  ONBOARDING_FIELD_LABELS,
+  buildDeterministicOnboardingReply,
+  extractStructuredSuggestionsFromText,
+  getStepGuidanceMeta,
+  sanitizeOnboardingContext,
+  type OnboardingFieldSuggestion,
+  type OnboardingGapItem,
+} from '../lib/onboardingGuideEngine.ts';
+import type { OnboardingStepNumber } from '../lib/onboarding.ts';
+import {
+  parseOperationalIntent,
+  type ParsedOperationalIntent,
+} from '../lib/conversationalIntentParser.ts';
 import {
   buildWorkflowPlan,
   detectWorkflowTypeFromPrompt,
@@ -96,6 +111,13 @@ const VALID_TOOL_IDS = new Set<AgentToolId>([
   'prepareTechnicalReport',
   'auditValuation',
   'retrieveGroundedEvidence',
+  'guideOnboarding',
+  'manageOrganization',
+  'manageClients',
+  'manageProperties',
+  'manageJobs',
+  'manageDocuments',
+  'trackWorkflowStatus',
 ]);
 
 function sanitizeToolList(value: unknown): AgentToolId[] {
@@ -808,6 +830,351 @@ export async function handleAgentsChat(body: Record<string, unknown>): Promise<{
       suggestedWorkflowType,
       providerConfigured: false,
       providerWarning: 'NVIDIA_API_KEY não configurada no servidor.',
+    },
+  };
+}
+
+export interface OnboardingGuideResponsePayload {
+  agentId: string;
+  agentName: string;
+  mode: 'pre_org' | 'org_verified';
+  step: OnboardingStepNumber;
+  reply: string;
+  conceptTip: string;
+  quickPrompts: string[];
+  gaps: OnboardingGapItem[];
+  suggestions: OnboardingFieldSuggestion[];
+  alreadyFilledFields: string[];
+  modelVersion: string;
+  providerConfigured: boolean;
+  providerWarning?: string;
+}
+
+function normalizeStepNumber(raw: unknown): OnboardingStepNumber | null {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 1 || num > 7) return null;
+  return Math.floor(num) as OnboardingStepNumber;
+}
+
+function sanitizeAiSuggestions(
+  rawList: unknown,
+  currentFields: Record<string, string>,
+  fallbackList: OnboardingFieldSuggestion[],
+  userMessage: string,
+): OnboardingFieldSuggestion[] {
+  if (!Array.isArray(rawList) || rawList.length === 0) return fallbackList;
+  const userLower = userMessage.toLowerCase();
+  const out: OnboardingFieldSuggestion[] = [];
+  for (const item of rawList.slice(0, 12)) {
+    if (!isPlainObject(item)) continue;
+    const field = sanitizeString(item.field, 40);
+    const value = sanitizeString(item.value, 180);
+    if (!field || !value || !(field in ONBOARDING_FIELD_LABELS)) continue;
+    // Anti-hallucination guard: for document/number fields, require literal presence of digits in user message
+    if (field === 'cnpj' || field === 'document' || field === 'zipCode' || field === 'matricula') {
+      const valueDigits = value.replace(/\D/g, '');
+      const userDigits = userMessage.replace(/\D/g, '');
+      if (valueDigits.length > 0 && !userDigits.includes(valueDigits)) continue;
+    }
+    if (field === 'email' && !userLower.includes(value.toLowerCase())) continue;
+    const currentValue = currentFields[field] || undefined;
+    if (currentValue && currentValue.toLowerCase() === value.toLowerCase()) continue;
+    out.push({
+      field,
+      label: ONBOARDING_FIELD_LABELS[field],
+      value,
+      currentValue,
+      willOverwrite: Boolean(currentValue),
+      provenance: 'sugerida_ia',
+      reason: sanitizeString(item.reason, 180) || 'Sugerido a partir da sua mensagem.',
+    });
+  }
+  return out.length > 0 ? out : fallbackList;
+}
+
+/**
+ * Handler oficial do agente especialista `onboarding_guide` (Clara Mendes).
+ * Funciona em modo pré-org (Etapa 1, sem acesso a dados organizacionais) e pós-org (Etapas 2–7).
+ * Utiliza EXCLUSIVAMENTE NVIDIA/Nemotron com fallback determinístico seguro.
+ */
+export async function handleOnboardingGuide(
+  body: Record<string, unknown>,
+  authCtx: { uid: string; orgId?: string; mode: 'pre_org' | 'org_verified' },
+): Promise<{
+  status: number;
+  payload: OnboardingGuideResponsePayload | { error: string };
+}> {
+  const step = normalizeStepNumber(body.step);
+  if (!step) {
+    return { status: 400, payload: { error: 'Etapa de cadastro inválida (esperado entre 1 e 7).' } };
+  }
+  const message = sanitizeString(body.message, 2000);
+  const rawFields = isPlainObject(body.fields) ? body.fields : {};
+  const minimalFields = sanitizeOnboardingContext(step, rawFields);
+  const guidance = getStepGuidanceMeta(step, minimalFields);
+  const deterministicSuggestions = message
+    ? extractStructuredSuggestionsFromText(step, message, minimalFields)
+    : [];
+
+  const guideDef = getAgentDefinition(ONBOARDING_GUIDE_ID);
+  const provider = getNvidiaProviderInfo();
+
+  if (message && provider.configured && guideDef) {
+    const aiRes = await callNvidiaAgentModel({
+      systemInstruction: [
+        BASE_GUARDRAILS,
+        buildAgentSystemInstruction(guideDef),
+        'Você está operando no painel discreto de apoio ao cadastro inicial (onboarding).',
+        'REGRAS ESTRITAS:',
+        '1. Nunca invente CPF, CNPJ, endereço, CEP, matrícula, e-mail, telefone, áreas ou nomes.',
+        '2. Só inclua um campo em "suggestions" se a informação veio literalmente da mensagem do usuário.',
+        '3. Não peça novamente campos já presentes em "camposJaPreenchidos".',
+        '4. Em modo "pre_org", você não possui acesso a nenhuma organização.',
+        'Responda EXCLUSIVAMENTE em JSON no formato: { "reply": "texto claro e curto em português", "suggestions": [{ "field": "nome_campo", "value": "valor", "reason": "motivo curto" }] }.',
+      ].join('\n'),
+      userPrompt: JSON.stringify({
+        modo: authCtx.mode,
+        etapaAtual: step,
+        camposJaPreenchidos: minimalFields,
+        lacunasDetectadas: guidance.gaps.map((g) => ({ campo: g.field, severidade: g.severity, msg: g.message })),
+        mensagemUsuario: message,
+      }),
+      expectJson: true,
+      timeoutMs: 14_000,
+    });
+
+    if (aiRes.status === 'success' && aiRes.parsedJson) {
+      const replyText =
+        sanitizeString(aiRes.parsedJson.reply, 2000) ||
+        buildDeterministicOnboardingReply({
+          step,
+          message,
+          fields: minimalFields,
+          suggestions: deterministicSuggestions,
+        });
+      const suggestions = sanitizeAiSuggestions(
+        aiRes.parsedJson.suggestions,
+        minimalFields,
+        deterministicSuggestions,
+        message,
+      );
+      return {
+        status: 200,
+        payload: {
+          agentId: ONBOARDING_GUIDE_ID,
+          agentName: guideDef.name,
+          mode: authCtx.mode,
+          step,
+          reply: replyText,
+          conceptTip: guidance.conceptTip,
+          quickPrompts: guidance.quickPrompts,
+          gaps: guidance.gaps,
+          suggestions,
+          alreadyFilledFields: guidance.alreadyFilledFields,
+          modelVersion: aiRes.model || provider.primaryModel,
+          providerConfigured: true,
+        },
+      };
+    }
+
+    return {
+      status: 200,
+      payload: {
+        agentId: ONBOARDING_GUIDE_ID,
+        agentName: guideDef.name,
+        mode: authCtx.mode,
+        step,
+        reply: buildDeterministicOnboardingReply({
+          step,
+          message,
+          fields: minimalFields,
+          suggestions: deterministicSuggestions,
+        }),
+        conceptTip: guidance.conceptTip,
+        quickPrompts: guidance.quickPrompts,
+        gaps: guidance.gaps,
+        suggestions: deterministicSuggestions,
+        alreadyFilledFields: guidance.alreadyFilledFields,
+        modelVersion: 'deterministic-onboarding-guide-v1',
+        providerConfigured: true,
+        providerWarning: aiRes.error,
+      },
+    };
+  }
+
+  return {
+    status: 200,
+    payload: {
+      agentId: ONBOARDING_GUIDE_ID,
+      agentName: guideDef?.name ?? 'Clara Mendes',
+      mode: authCtx.mode,
+      step,
+      reply: message
+        ? buildDeterministicOnboardingReply({
+            step,
+            message,
+            fields: minimalFields,
+            suggestions: deterministicSuggestions,
+          })
+        : guidance.welcomeMessage,
+      conceptTip: guidance.conceptTip,
+      quickPrompts: guidance.quickPrompts,
+      gaps: guidance.gaps,
+      suggestions: deterministicSuggestions,
+      alreadyFilledFields: guidance.alreadyFilledFields,
+      modelVersion: 'deterministic-onboarding-guide-v1',
+      providerConfigured: provider.configured,
+      providerWarning:
+        message && !provider.configured ? 'NVIDIA_API_KEY não configurada no servidor.' : undefined,
+    },
+  };
+}
+
+const VALID_OPERATION_DOMAINS = new Set([
+  'organization',
+  'clients',
+  'properties',
+  'jobs',
+  'documents',
+  'tracking',
+]);
+
+const VALID_OPERATION_ACTIONS = new Set([
+  'get',
+  'search',
+  'list',
+  'list_members',
+  'create',
+  'update',
+  'delete',
+  'close_or_emit',
+  'update_meta',
+  'identify_missing',
+  'replace_official',
+  'summary',
+  'pendings',
+  'next_steps',
+]);
+
+/**
+ * Interpreta solicitações conversacionais em linguagem natural em intenções tipadas
+ * para execução pela camada central `src/lib/businessOperations.ts` no cliente autenticado.
+ * Não realiza gravações privilegiadas no Firestore pelo servidor.
+ */
+export async function handleOperationalChatInterpret(
+  body: Record<string, unknown>,
+): Promise<{
+  status: number;
+  payload:
+    | {
+        reply: string;
+        routedAgentId: string;
+        intent: ParsedOperationalIntent | null;
+        modelVersion: string;
+        providerConfigured: boolean;
+        providerWarning?: string;
+      }
+    | { error: string };
+}> {
+  const message = sanitizeString(body.message, 3000);
+  if (!message) {
+    return { status: 400, payload: { error: 'Escreva a solicitação que deseja realizar.' } };
+  }
+  const activeProperty =
+    isPlainObject(body.activeProperty) &&
+    typeof body.activeProperty.id === 'string' &&
+    typeof body.activeProperty.title === 'string'
+      ? {
+          id: sanitizeString(body.activeProperty.id, 128),
+          title: sanitizeString(body.activeProperty.title, 200),
+        }
+      : undefined;
+
+  const fallbackIntent = parseOperationalIntent(message, activeProperty);
+  const provider = getNvidiaProviderInfo();
+
+  if (provider.configured) {
+    const chiefDef = getAgentDefinition(CHIEF_OF_STAFF_ID);
+    const aiRes = await callNvidiaAgentModel({
+      systemInstruction: [
+        BASE_GUARDRAILS,
+        chiefDef ? buildAgentSystemInstruction(chiefDef) : '',
+        'Interprete a solicitação do usuário em português e identifique se ela corresponde a uma operação de negócio nos domínios: organization, clients, properties, jobs, documents, tracking.',
+        'NUNCA invente dados (CPF, CNPJ, endereço, área, telefone, matrícula). Se a ação for apenas conversa/pergunta conceitual, retorne "intent": null.',
+        'Ações suportadas: get, search, list, list_members, create, update, delete, close_or_emit, update_meta, identify_missing, replace_official, summary, pendings, next_steps.',
+        'Responda EXCLUSIVAMENTE em JSON: { "reply": "resposta breve", "routedAgentId": "chief_of_staff|onboarding_guide|documentation_lead|valuation_engineering_lead|inspection_lead", "intent": null | { "domain": "...", "action": "...", "targetQuery": "opcional", "payload": {}, "summary": "resumo curto" } }.',
+      ].join('\n'),
+      userPrompt: JSON.stringify({
+        mensagem: message,
+        imovelAtivo: activeProperty ?? null,
+      }),
+      expectJson: true,
+      timeoutMs: 14_000,
+    });
+
+    if (aiRes.status === 'success' && aiRes.parsedJson) {
+      let validatedIntent: ParsedOperationalIntent | null = fallbackIntent;
+      const rawIntent = aiRes.parsedJson.intent;
+      if (isPlainObject(rawIntent)) {
+        const d = sanitizeString(rawIntent.domain, 40);
+        const a = sanitizeString(rawIntent.action, 40);
+        if (VALID_OPERATION_DOMAINS.has(d) && VALID_OPERATION_ACTIONS.has(a)) {
+          validatedIntent = {
+            domain: d as ParsedOperationalIntent['domain'],
+            action: a as ParsedOperationalIntent['action'],
+            targetQuery: sanitizeString(rawIntent.targetQuery, 160) || undefined,
+            payload: isPlainObject(rawIntent.payload) ? rawIntent.payload : undefined,
+            routedAgentId:
+              sanitizeString(aiRes.parsedJson.routedAgentId, 60) ||
+              fallbackIntent?.routedAgentId ||
+              CHIEF_OF_STAFF_ID,
+            summary: sanitizeString(rawIntent.summary, 200) || fallbackIntent?.summary || `${d}.${a}`,
+          };
+        }
+      } else if (rawIntent === null && !fallbackIntent) {
+        validatedIntent = null;
+      }
+
+      return {
+        status: 200,
+        payload: {
+          reply: sanitizeString(aiRes.parsedJson.reply, 2000) || fallbackIntent?.summary || 'Entendi sua solicitação.',
+          routedAgentId:
+            validatedIntent?.routedAgentId ||
+            sanitizeString(aiRes.parsedJson.routedAgentId, 60) ||
+            CHIEF_OF_STAFF_ID,
+          intent: validatedIntent,
+          modelVersion: aiRes.model || provider.primaryModel,
+          providerConfigured: true,
+        },
+      };
+    }
+
+    return {
+      status: 200,
+      payload: {
+        reply: fallbackIntent
+          ? `Identifiquei a solicitação: ${fallbackIntent.summary}`
+          : 'Não foi possível consultar o modelo de IA neste momento. Você pode reformular ou usar os comandos diretos de cadastro e consulta.',
+        routedAgentId: fallbackIntent?.routedAgentId ?? CHIEF_OF_STAFF_ID,
+        intent: fallbackIntent,
+        modelVersion: 'deterministic-intent-parser-v1',
+        providerConfigured: true,
+        providerWarning: aiRes.error,
+      },
+    };
+  }
+
+  return {
+    status: 200,
+    payload: {
+      reply: fallbackIntent
+        ? `Identifiquei a solicitação: ${fallbackIntent.summary}`
+        : 'Posso executar consultas e atualizações diretas (ex.: cadastrar cliente, alterar área construída do imóvel, listar pendências ou documentos faltantes).',
+      routedAgentId: fallbackIntent?.routedAgentId ?? CHIEF_OF_STAFF_ID,
+      intent: fallbackIntent,
+      modelVersion: 'deterministic-intent-parser-v1',
+      providerConfigured: false,
     },
   };
 }

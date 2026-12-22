@@ -18,6 +18,13 @@ const TOOL_LABELS: Record<string, string> = {
   reviewCalculation: 'revisar a memória de cálculo', checkTechnicalCompliance: 'verificar requisitos técnicos',
   analyzeInspectionEvidence: 'analisar evidências de vistoria', prepareTechnicalReport: 'preparar minuta de laudo ou relatório',
   auditValuation: 'auditar avaliação e evidências', retrieveGroundedEvidence: 'consultar evidências documentadas',
+  guideOnboarding: 'orientar cadastro e implantação inicial',
+  manageOrganization: 'consultar e atualizar dados permitidos da organização',
+  manageClients: 'cadastrar, consultar e atualizar clientes e contratantes',
+  manageProperties: 'cadastrar, consultar e atualizar características de imóveis',
+  manageJobs: 'criar, consultar e acompanhar avaliações e vistorias',
+  manageDocuments: 'organizar, vincular e verificar documentos pendentes',
+  trackWorkflowStatus: 'acompanhar andamento, pendências e próximos passos',
 };
 
 type AgentPromptProfile = Pick<AgentDefinition, 'id' | 'name' | 'roleTitle' | 'departmentId' | 'reportsTo' | 'mission' | 'specialties' | 'instructions' | 'authorizedTools' | 'successCriteria' | 'limitations' | 'canDelegateTo' | 'canAudit'>;

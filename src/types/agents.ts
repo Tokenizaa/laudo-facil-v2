@@ -26,7 +26,14 @@ export type AgentToolId =
   | 'analyzeInspectionEvidence'
   | 'prepareTechnicalReport'
   | 'auditValuation'
-  | 'retrieveGroundedEvidence';
+  | 'retrieveGroundedEvidence'
+  | 'guideOnboarding'
+  | 'manageOrganization'
+  | 'manageClients'
+  | 'manageProperties'
+  | 'manageJobs'
+  | 'manageDocuments'
+  | 'trackWorkflowStatus';
 
 export type AgentTaskStatus =
   | 'queued'

@@ -25,6 +25,12 @@ import {
 } from '../types/domain.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
 
+const DEMO_DOCUMENT_BANNER = 'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS — SEM VALIDADE OFICIAL.';
+
+function isDemoMarked(item: { isDemo?: boolean }): boolean {
+  return Boolean(item?.isDemo);
+}
+
 export function mapDocumentCategoryToFolder(category: PropertyDocumentCategory): string {
   switch (category) {
     case 'matricula_registro':
@@ -80,7 +86,12 @@ export async function buildDossierZip(params: {
   let packedCount = 0;
   const foldersUsed = new Set<string>();
   const skippedItems: Array<{ name: string; reason: string }> = [];
+  const isDemoBundle =
+    Boolean(property && isDemoMarked(property)) ||
+    documents.some((d) => isDemoMarked(d)) ||
+    evidence.some((e) => isDemoMarked(e));
   const manifestLines: string[] = [
+    ...(isDemoBundle ? [DEMO_DOCUMENT_BANNER, ''] : []),
     'ÍNDICE DO PACOTE DE DOSSIÊ TÉCNICO — BASETÉCNICA',
     `Gerado em: ${new Date().toISOString()}`,
     property ? `Imóvel: ${property.code || property.id} — ${property.title} (${property.city}/${property.state})` : 'Escopo: Seleção multi-imóveis',
@@ -92,6 +103,7 @@ export async function buildDossierZip(params: {
     onProgress?.('Gerando ficha de identificação...', done, total);
     const idFolder = root.folder('01_IDENTIFICACAO');
     const summaryLines = [
+      ...(isDemoBundle ? [DEMO_DOCUMENT_BANNER, ''] : []),
       `Código: ${property.code || property.id}`,
       `Identificação: ${property.title}`,
       `Categoria / Tipologia: ${property.category === 'urbano' ? 'Urbano' : 'Rural'} / ${property.propertyType}`,
@@ -232,6 +244,12 @@ export async function generateConsolidatedDossierPdf(params: {
   jobs: TechnicalJob[];
 }): Promise<jsPDF> {
   const { organization, property, docType = 'dossie_completo', documents, evidence, jobs } = params;
+  const isDemoDossier =
+    Boolean(organization && isDemoMarked(organization)) ||
+    Boolean(property && isDemoMarked(property)) ||
+    documents.some((d) => isDemoMarked(d)) ||
+    evidence.some((e) => isDemoMarked(e)) ||
+    jobs.some((j) => isDemoMarked(j));
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -513,8 +531,22 @@ export async function generateConsolidatedDossierPdf(params: {
     pdf.setDrawColor(226, 232, 240);
     pdf.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
     pdf.setFontSize(7.5);
+    if (isDemoDossier) {
+      pdf.setFillColor(180, 83, 9);
+      pdf.rect(0, 0, pageWidth, 8.5, 'F');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.6);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text(DEMO_DOCUMENT_BANNER, pageWidth / 2, 5.7, { align: 'center' });
+    }
     pdf.setTextColor(100, 116, 139);
-    pdf.text('BaseTécnica — Dossiê Técnico Imobiliário (documento consolidado)', margin, pageHeight - 8);
+    pdf.text(
+      isDemoDossier
+        ? `${DEMO_DOCUMENT_BANNER}`
+        : 'BaseTécnica — Dossiê Técnico Imobiliário (documento consolidado)',
+      margin,
+      pageHeight - 8,
+    );
     pdf.text(`Página ${i} de ${totalPages}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
   }
 

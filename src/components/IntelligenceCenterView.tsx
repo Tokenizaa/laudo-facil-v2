@@ -4,16 +4,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  History,
   MessageSquare,
   Play,
   RefreshCw,
   RotateCcw,
   Search,
-  ShieldCheck,
   UserCheck,
   UserMinus,
-  Users,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -80,7 +77,13 @@ import type { MemberRole, Organization, Property, TechnicalJob } from '../types/
 import { AgentAvatar } from './intelligence/AgentAvatar';
 import { ChatWorkspace } from './intelligence/ChatWorkspace';
 
-type HubTab = 'chat' | 'team' | 'activity' | 'approvals' | 'history';
+export type IntelligenceSection = 'chat' | 'team' | 'activity' | 'approvals' | 'history';
+
+export interface IntelligenceMetaCounts {
+  activeAgents: number;
+  tasks: number;
+  pendingApprovals: number;
+}
 
 const TASK_STATUS_STYLE: Record<AgentTaskRecord['status'], string> = {
   queued: 'bg-surface-subtle text-ink-secondary border-line',
@@ -125,6 +128,9 @@ interface IntelligenceCenterViewProps {
   currentUserName: string;
   properties: Property[];
   jobs: TechnicalJob[];
+  activeSection?: IntelligenceSection;
+  onSectionChange?: (section: IntelligenceSection) => void;
+  onCountsChange?: (counts: IntelligenceMetaCounts) => void;
   initialPropertyId?: string | null;
   onOpenPropertyDossier?: (property: Property) => void;
   compact?: boolean;
@@ -136,6 +142,9 @@ export function IntelligenceCenterView({
   currentUserName,
   properties,
   jobs,
+  activeSection = 'chat',
+  onSectionChange,
+  onCountsChange,
   initialPropertyId,
   onOpenPropertyDossier,
   compact = false,
@@ -148,7 +157,16 @@ export function IntelligenceCenterView({
     role === 'perito';
   const canApproveOrHire = role === 'admin' || role === 'revisor';
 
-  const [tab, setTab] = useState<HubTab>('chat');
+  const [internalSection, setInternalSection] = useState<IntelligenceSection>(activeSection);
+  const currentSection = onSectionChange ? activeSection : internalSection;
+  const goToSection = (next: IntelligenceSection) => {
+    if (onSectionChange) {
+      onSectionChange(next);
+    } else {
+      setInternalSection(next);
+    }
+  };
+  const [requestedMentionAgentId, setRequestedMentionAgentId] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>(initialPropertyId || '');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
@@ -263,6 +281,14 @@ export function IntelligenceCenterView({
       };
     });
   }, [agents]);
+
+  useEffect(() => {
+    onCountsChange?.({
+      activeAgents: effectiveAgents.filter((a) => a.status === 'hired').length,
+      tasks: tasks.length,
+      pendingApprovals: pendingApprovals.length,
+    });
+  }, [effectiveAgents, tasks.length, pendingApprovals.length, onCountsChange]);
 
   const filteredAgents = useMemo(() => {
     const q = talentQuery.trim().toLowerCase();
@@ -473,21 +499,36 @@ export function IntelligenceCenterView({
     }
   };
 
-  const tabs: Array<{ key: HubTab; label: string; icon: typeof MessageSquare; badge?: number }> = [
-    { key: 'chat', label: 'Conversas', icon: MessageSquare },
-    { key: 'team', label: 'Equipe', icon: Users, badge: effectiveAgents.filter((a) => a.status === 'hired').length },
-    { key: 'activity', label: 'Atividades', icon: Activity, badge: tasks.length || undefined },
-    { key: 'approvals', label: 'Aprovações', icon: ShieldCheck, badge: pendingApprovals.length || undefined },
-    { key: 'history', label: 'Histórico', icon: History },
-  ];
+  const SECTION_META: Record<IntelligenceSection, { title: string; subtitle: string }> = {
+    chat: {
+      title: 'Conversas',
+      subtitle: 'Converse com a equipe técnica e coordene ações vinculadas aos imóveis.',
+    },
+    team: {
+      title: 'Equipe de especialistas',
+      subtitle: 'Consulte atribuições, ative especialistas e inicie conversas diretas.',
+    },
+    activity: {
+      title: 'Atividades',
+      subtitle: 'Acompanhe execuções, etapas em andamento e resultados vinculados aos trabalhos.',
+    },
+    approvals: {
+      title: 'Aprovações',
+      subtitle: 'Revise decisões sensíveis com contexto completo e registro auditável.',
+    },
+    history: {
+      title: 'Histórico',
+      subtitle: 'Registros salvos, delegações, aprovações e linha do tempo da equipe.',
+    },
+  };
 
-  // Compact mode (opened from floating shortcut drawer): render ChatWorkspace directly at full height!
-  if (compact) {
+  // Compact overlay or full-height Conversas workspace (edge-to-edge, ZERO redundant outer tabs/cards)
+  if (compact || currentSection === 'chat') {
     return (
-      <div className="flex flex-col h-full min-h-0">
+      <div className="flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden">
         {banner && (
           <div
-            className={`mb-2 px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+            className={`px-4 py-2 border-b text-xs flex items-center justify-between gap-2 shrink-0 ${
               banner.type === 'ok'
                 ? 'bg-[var(--status-success-bg)] border-[var(--status-success-border)] text-[var(--status-success-fg)]'
                 : banner.type === 'warn'
@@ -496,27 +537,46 @@ export function IntelligenceCenterView({
             }`}
           >
             <span>{banner.text}</span>
-            <button type="button" onClick={() => setBanner(null)} className="cursor-pointer font-medium">
+            <button type="button" onClick={() => setBanner(null)} className="cursor-pointer font-medium shrink-0">
               Fechar
             </button>
           </div>
         )}
-        <div className="flex-1 min-h-0">
+        {busyMessage && (
+          <div className="px-4 py-1.5 border-b border-line bg-brand-soft text-brand-ink text-xs flex items-center gap-2 shrink-0">
+            <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span>{busyMessage}</span>
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 h-full max-h-full overflow-hidden">
           <ChatWorkspace
             orgId={org.id}
             currentUserName={currentUserName}
+            userRole={role}
             canWrite={canWrite}
             canManageParticipants={canWrite}
+            properties={properties}
+            selectedPropertyId={selectedPropertyId}
+            onChangePropertyId={setSelectedPropertyId}
             activeProperty={activeProperty}
+            jobs={jobs}
             agents={effectiveAgents}
             projects={projects}
+            tasks={tasks}
+            approvals={approvals}
+            events={events}
             pendingApprovalsCount={pendingApprovals.length}
-            compact
+            compact={compact}
+            requestedMentionAgentId={requestedMentionAgentId}
+            onClearRequestedMention={() => setRequestedMentionAgentId(null)}
+            onOpenPropertyDossier={onOpenPropertyDossier}
             onStartWorkflow={canWrite ? (prompt) => handleLaunchFromChat(prompt) : undefined}
             onOpenActivity={(projId) => {
               setSelectedProjectId(projId);
-              setTab('activity');
+              goToSection('activity');
             }}
+            onOpenApprovals={() => goToSection('approvals')}
+            onOpenHistory={() => goToSection('history')}
           />
         </div>
       </div>
@@ -524,13 +584,15 @@ export function IntelligenceCenterView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Compact Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-3">
+    <div className="w-full h-full min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+      {/* Compact section header synced with primary sidebar */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-ink tracking-tight">Central de Inteligência</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
+            {SECTION_META[currentSection].title}
+          </h1>
           <p className="text-sm text-ink-muted mt-0.5">
-            Converse com a equipe técnica, acompanhe etapas e revise decisões em um só lugar.
+            {SECTION_META[currentSection].subtitle}
           </p>
         </div>
 
@@ -565,40 +627,6 @@ export function IntelligenceCenterView({
         </div>
       </header>
 
-      {/* Secondary area tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto pb-1">
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-brand-soft text-brand-ink'
-                  : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-              {typeof item.badge === 'number' && item.badge > 0 && (
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                    item.key === 'approvals'
-                      ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
-                      : 'bg-surface-subtle text-ink-muted'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
       {/* Feedback Banner */}
       {banner && (
         <div
@@ -624,27 +652,8 @@ export function IntelligenceCenterView({
         </div>
       )}
 
-      {/* TAB 1: CONVERSAS (Collaborative Chat Workspace) */}
-      {tab === 'chat' && (
-        <ChatWorkspace
-          orgId={org.id}
-          currentUserName={currentUserName}
-          canWrite={canWrite}
-          canManageParticipants={canWrite}
-          activeProperty={activeProperty}
-          agents={effectiveAgents}
-          projects={projects}
-          pendingApprovalsCount={pendingApprovals.length}
-          onStartWorkflow={canWrite ? (prompt) => handleLaunchFromChat(prompt) : undefined}
-          onOpenActivity={(projId) => {
-            setSelectedProjectId(projId);
-            setTab('activity');
-          }}
-        />
-      )}
-
-      {/* TAB 2: EQUIPE & ESPECIALISTAS */}
-      {tab === 'team' && (
+      {/* SECTION: EQUIPE DE ESPECIALISTAS */}
+      {currentSection === 'team' && (
         <div className="space-y-4">
           {/* Departments filter */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -766,6 +775,19 @@ export function IntelligenceCenterView({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {canWrite && ag.status === 'hired' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRequestedMentionAgentId(ag.id);
+                            goToSection('chat');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          Conversar
+                        </button>
+                      )}
                       {canApproveOrHire && ag.status !== 'hired' && (
                         <button
                           type="button"
@@ -825,8 +847,8 @@ export function IntelligenceCenterView({
         </div>
       )}
 
-      {/* TAB 3: ATIVIDADES */}
-      {tab === 'activity' && (
+      {/* SECTION: ATIVIDADES */}
+      {currentSection === 'activity' && (
         <div className="space-y-4">
           <div className="rounded-xl border border-line bg-surface p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <select
@@ -936,8 +958,8 @@ export function IntelligenceCenterView({
         </div>
       )}
 
-      {/* TAB 4: APROVAÇÕES */}
-      {tab === 'approvals' && (
+      {/* SECTION: APROVAÇÕES */}
+      {currentSection === 'approvals' && (
         <div className="space-y-3">
           {approvals.length === 0 ? (
             <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
@@ -1020,8 +1042,8 @@ export function IntelligenceCenterView({
         </div>
       )}
 
-      {/* TAB 5: HISTÓRICO */}
-      {tab === 'history' && (
+      {/* SECTION: HISTÓRICO */}
+      {currentSection === 'history' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">

@@ -1,11 +1,14 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  BookOpen,
   BrainCircuit,
   Briefcase,
   Building2,
   Camera,
   ChevronDown,
   FileText,
+  GraduationCap,
+  Home,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -16,23 +19,52 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
+import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
-import { IntelligenceCenterView } from './components/IntelligenceCenterView';
+import {
+  IntelligenceCenterView,
+  type IntelligenceMetaCounts,
+  type IntelligenceSection,
+} from './components/IntelligenceCenterView';
 import { JobDetailView } from './components/JobDetailView';
 import { JobsListView } from './components/JobsListView';
+import { LandingPageView } from './components/LandingPageView';
 import { OfflineConflictReview } from './components/OfflineConflictReview';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { PublicShell } from './components/public/PublicShell';
+import {
+  NotFoundPublicView,
+  PublicDocsCenterView,
+  PublicGuideDetailView,
+} from './components/PublicDocsCenterView';
 import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
-import { ThemeSwitcher } from './components/ui/DesignSystem';
+import { TutorialsView } from './components/TutorialsView';
+import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
+import { isEmailVerificationPending } from './lib/authValidation';
+import {
+  getTutorialPublicPath,
+  navigateToPath,
+  parseAppRoute,
+  PUBLIC_STATIC_PATHS,
+  type PublicRoute,
+} from './lib/publicRoutes';
+import { applySeoMetadata } from './lib/seoHead';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
+import {
+  determineInitialOnboardingStep,
+  loadOnboardingDraft,
+  type OnboardingStepNumber,
+} from './lib/onboarding';
+import { subscribeDataChangedEvent } from './lib/businessOperations';
+import { toUserFriendlyError } from './lib/userMessages';
 import {
   clearDemoData,
   fetchOrganization,
@@ -76,6 +108,7 @@ type NavKey =
   | 'jobs'
   | 'field'
   | 'intelligence'
+  | 'tutorials'
   | 'documents'
   | 'team'
   | 'settings';
@@ -86,6 +119,7 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
   { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
+  { key: 'tutorials', label: 'Tutoriais', icon: GraduationCap },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
@@ -100,9 +134,13 @@ const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDa
 ];
 
 export default function App() {
+  const [route, setRoute] = useState<PublicRoute>(() =>
+    typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : { kind: 'landing', path: '/' },
+  );
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
+  const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(false);
   const [availableOrgs, setAvailableOrgs] = useState<Organization[]>([]);
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
@@ -113,6 +151,13 @@ export default function App() {
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
+  const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(true);
+  const [intelligenceSection, setIntelligenceSection] = useState<IntelligenceSection>('chat');
+  const [intelligenceCounts, setIntelligenceCounts] = useState<IntelligenceMetaCounts>({
+    activeAgents: 0,
+    tasks: 0,
+    pendingApprovals: 0,
+  });
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
 
   const [clients, setClients] = useState<Client[]>([]);
@@ -126,10 +171,69 @@ export default function App() {
   const [allEvidence, setAllEvidence] = useState<PropertyEvidence[]>([]);
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [loadingOrgData, setLoadingOrgData] = useState(false);
+  const [hasLoadedOrgData, setHasLoadedOrgData] = useState(false);
+  const [membershipStatus, setMembershipStatus] = useState<'unknown' | 'ativo' | 'ausente' | 'suspenso'>('unknown');
+  const [onboardingStepOverride, setOnboardingStepOverride] = useState<OnboardingStepNumber | null>(null);
+  const [onboardingPausedForSession, setOnboardingPausedForSession] = useState(false);
+  const [showCreationFlow, setShowCreationFlow] = useState(false);
+  const [clientCreateRequest, setClientCreateRequest] = useState(0);
+  const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [showJobOnboarding, setShowJobOnboarding] = useState(false);
   const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
   const [demoSeedResult, setDemoSeedResult] = useState<DemoSeedResult | null>(null);
+
+  const loadVerifiedUserOrgs = useCallback(async () => {
+    try {
+      const profile = await getOrCreateUserProfile();
+      const orgIds = Array.from(
+        new Set([
+          ...(profile?.orgIds ?? []),
+          ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+        ]),
+      );
+      const loadedOrgs: Organization[] = [];
+      for (const oid of orgIds) {
+        try {
+          const o = await fetchOrganization(oid);
+          if (o) loadedOrgs.push(o);
+        } catch {
+          // ignore inaccessible org id
+        }
+      }
+      setAvailableOrgs(loadedOrgs);
+      if (loadedOrgs.length > 0) {
+        const preferred =
+          loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+        setActiveOrg(preferred);
+      }
+    } catch (err) {
+      console.error('Erro ao carregar perfil:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setRoute(parseAppRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
+
+  useEffect(() => {
+    applySeoMetadata(route);
+  }, [route]);
+
+  useEffect(() => {
+    if (
+      authReady &&
+      user &&
+      (!isEmailVerificationPending(user) || emailVerifiedOverride) &&
+      (route.kind === 'auth_login' || route.kind === 'auth_register')
+    ) {
+      navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+    }
+  }, [authReady, user, emailVerifiedOverride, route.kind]);
 
   useEffect(() => {
     testFirestoreConnection();
@@ -137,40 +241,28 @@ export default function App() {
       setUser(u);
       setEmailVerified(!!u?.emailVerified);
       if (u) {
-        try {
-          const profile = await getOrCreateUserProfile();
-          const orgIds = Array.from(
-            new Set([
-              ...(profile?.orgIds ?? []),
-              ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
-            ]),
-          );
-          const loadedOrgs: Organization[] = [];
-          for (const oid of orgIds) {
-            try {
-              const o = await fetchOrganization(oid);
-              if (o) loadedOrgs.push(o);
-            } catch {
-              // ignore inaccessible org id
-            }
-          }
-          setAvailableOrgs(loadedOrgs);
-          if (loadedOrgs.length > 0) {
-            const preferred =
-              loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
-            setActiveOrg(preferred);
-          }
-        } catch (err) {
-          console.error('Erro ao carregar perfil:', err);
+        if (isEmailVerificationPending(u)) {
+          setActiveOrg(null);
+          setAvailableOrgs([]);
+          setMembershipStatus('unknown');
+          setHasLoadedOrgData(false);
+          setAuthReady(true);
+          return;
         }
+        await loadVerifiedUserOrgs();
       } else {
         setActiveOrg(null);
         setAvailableOrgs([]);
+        setEmailVerifiedOverride(false);
+        setMembershipStatus('unknown');
+        setOnboardingStepOverride(null);
+        setOnboardingPausedForSession(false);
+        setHasLoadedOrgData(false);
       }
       setAuthReady(true);
     });
     return unsub;
-  }, []);
+  }, [loadVerifiedUserOrgs]);
 
   const refreshQueue = useCallback(async () => {
     if (!activeOrg) return;
@@ -200,6 +292,7 @@ export default function App() {
   const refreshOrgData = useCallback(async () => {
     if (!activeOrg || !user) return;
     setLoadingOrgData(true);
+    setHasLoadedOrgData(false);
     try {
       const [cli, prop, jbs, profs, mems, tpls] = await Promise.all([
         listClients(activeOrg.id),
@@ -224,7 +317,18 @@ export default function App() {
       setAllEvidence(evs);
 
       const me = mems.find((m) => m.uid === user.uid);
-      const myRole = me?.role ?? 'colaborador';
+      if (!me) {
+        setMembershipStatus('ausente');
+        setAuditLogs([]);
+        return;
+      }
+      if (me.status !== 'ativo') {
+        setMembershipStatus('suspenso');
+        setAuditLogs([]);
+        return;
+      }
+      setMembershipStatus('ativo');
+      const myRole = me.role;
       setRole(myRole);
 
       if (myRole === 'admin' || myRole === 'revisor') {
@@ -252,6 +356,7 @@ export default function App() {
       console.error('Erro ao atualizar dados da organização:', err);
     } finally {
       setLoadingOrgData(false);
+      setHasLoadedOrgData(true);
     }
   }, [activeOrg, user, selectedJob?.id, selectedProperty?.id, refreshQueue]);
 
@@ -260,6 +365,25 @@ export default function App() {
       refreshOrgData();
     }
   }, [activeOrg?.id]);
+
+  // Automatic UI & form synchronization when an agent executes a mutation via chat
+  useEffect(() => {
+    if (!activeOrg?.id) return;
+    return subscribeDataChangedEvent((detail) => {
+      if (detail.orgId !== activeOrg.id) return;
+      if (detail.domain === 'organization') {
+        void fetchOrganization(activeOrg.id).then((fresh) => {
+          if (fresh) {
+            setActiveOrg(fresh);
+            setAvailableOrgs((prev) =>
+              prev.map((item) => (item.id === fresh.id ? fresh : item)),
+            );
+          }
+        });
+      }
+      void refreshOrgData();
+    });
+  }, [activeOrg?.id, refreshOrgData]);
 
   const handleLoadDemo = async () => {
     if (!activeOrg) return;
@@ -273,7 +397,7 @@ export default function App() {
       console.error('Erro ao carregar exemplos:', err);
       setDemoSeedResult({
         ...emptySeedResult(),
-        failures: [err instanceof Error ? err.message : 'Falha desconhecida ao carregar dados de demonstracao.'],
+        failures: [toUserFriendlyError(err, 'Falha ao carregar dados de demonstração.')],
       });
     } finally {
       setLoadingDemo(false);
@@ -295,14 +419,54 @@ export default function App() {
   };
 
   const handleCreateJob = (modality?: JobModality | null) => {
+    setOnboardingInitialPropertyId(null);
     setOnboardingInitialModality(modality ?? null);
+    setShowCreationFlow(true);
+  };
+
+  const startWorkCreation = (modality: JobModality | null, propertyId?: string | null) => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(modality);
+    setOnboardingInitialPropertyId(propertyId ?? null);
     setShowJobOnboarding(true);
+  };
+
+  const startClientCreation = () => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('clients');
+    setClientCreateRequest((value) => value + 1);
+  };
+
+  const startPropertyCreation = () => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('properties');
+    setPropertyCreateRequest((value) => value + 1);
+  };
+
+  const startDocumentCreation = (propertyId: string) => {
+    const property = properties.find((item) => item.id === propertyId);
+    if (!property) return;
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(property);
+    setDossierTab('documentacao');
+    setNav('properties');
   };
 
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
     setOnboardingInitialPropertyId(propertyId);
     setOnboardingInitialModality(modality);
-    setShowJobOnboarding(true);
+    setShowCreationFlow(true);
   };
 
   const handleJobCreated = async (
@@ -312,10 +476,22 @@ export default function App() {
   ) => {
     setShowJobOnboarding(false);
     setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
     await refreshOrgData();
     setSelectedProperty(null);
     setSelectedJob(job);
   };
+
+  const recommendedOnboardingStep =
+    activeOrg && user && hasLoadedOrgData && !loadingOrgData && membershipStatus === 'ativo'
+      ? determineInitialOnboardingStep({
+          org: activeOrg,
+          clients,
+          properties,
+          jobs,
+          draft: loadOnboardingDraft(user.uid),
+        })
+      : null;
 
   const openPropertyDossier = (property: Property) => {
     setSelectedJob(null);
@@ -336,6 +512,71 @@ export default function App() {
     setNav(key);
   };
 
+  const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
+
+  if (route.kind === 'landing') {
+    return (
+      <ErrorBoundary>
+        <LandingPageView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'docs_home') {
+    return (
+      <ErrorBoundary>
+        <PublicDocsCenterView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'guide_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicGuideDetailView
+          slug={route.slug}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'tutorials_index' || route.kind === 'tutorial_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicShell
+          isAuthenticated={isVerifiedSession}
+          activeSection="tutorials"
+          onNavigate={navigateToPath}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+            <TutorialsView
+              mode="public"
+              initialTutorialId={route.kind === 'tutorial_detail' ? route.slug : null}
+              onSelectTutorialRoute={(tutId) =>
+                navigateToPath(tutId ? getTutorialPublicPath(tutId) : PUBLIC_STATIC_PATHS.tutorials)
+              }
+              onBackToDocs={() => navigateToPath(PUBLIC_STATIC_PATHS.docs)}
+            />
+          </div>
+        </PublicShell>
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'not_found') {
+    return (
+      <ErrorBoundary>
+        <NotFoundPublicView
+          path={route.path}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-ink-muted">
@@ -347,7 +588,32 @@ export default function App() {
   if (!user) {
     return (
       <ErrorBoundary>
-        <AuthGate mode="login" onOrgReady={(org) => setActiveOrg(org)} />
+        <AuthGate
+          mode="login"
+          initialSubView={route.kind === 'auth_register' ? 'register' : 'login'}
+          onNavigatePublic={navigateToPath}
+          onOrgReady={(org) => {
+            setActiveOrg(org);
+            navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (isEmailVerificationPending(user) && !emailVerifiedOverride) {
+    return (
+      <ErrorBoundary>
+        <AuthGate
+          mode="verify_email"
+          pendingUser={user}
+          onVerified={(verifiedUser) => {
+            setEmailVerifiedOverride(true);
+            setUser(verifiedUser);
+            void loadVerifiedUserOrgs();
+          }}
+          onOrgReady={(org) => setActiveOrg(org)}
+        />
       </ErrorBoundary>
     );
   }
@@ -399,13 +665,84 @@ export default function App() {
   if (!activeOrg) {
     return (
       <ErrorBoundary>
-        <AuthGate
-          mode="onboarding"
-          availableOrgs={availableOrgs}
-          onSelectOrg={(org) => setActiveOrg(org)}
-          onOrgReady={(org) => {
-            setAvailableOrgs((prev) => [...prev, org]);
-            setActiveOrg(org);
+        <div className="p-6 text-center">
+          <h2 className="text-xl font-semibold mb-2">Selecione ou crie uma organização</h2>
+          <p className="text-muted-foreground mb-4">Você precisa de uma organização para continuar.</p>
+          <button
+            type="button"
+            onClick={() => {
+              // Criar organização via dialog (placeholder)
+              setMembershipStatus('ativo');
+              setRole('admin');
+            }}
+            className="btn-primary"
+          >
+            Criar organização
+          </button>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (membershipStatus === 'ausente' || membershipStatus === 'suspenso') {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+          <Card className="max-w-lg w-full p-6 sm:p-8 space-y-5">
+            <h1 className="font-display text-[24px] font-bold">
+              {membershipStatus === 'suspenso'
+                ? 'Vínculo temporariamente suspenso'
+                : 'Acesso ainda não confirmado'}
+            </h1>
+            <AlertBanner tone="warning">
+              {membershipStatus === 'suspenso'
+                ? 'Seu acesso à organização está suspenso. Solicite a reativação ao administrador para continuar.'
+                : 'Não localizamos seu vínculo ativo nesta organização. Verifique novamente ou saia e entre com outra conta.'}
+            </AlertBanner>
+            <div className="flex flex-wrap gap-2.5 justify-end">
+              <Button variant="secondary" onClick={() => logOutUser()}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sair
+              </Button>
+              <Button variant="primary" onClick={() => void refreshOrgData()}>
+                Verificar novamente
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (
+    hasLoadedOrgData &&
+    !loadingOrgData &&
+    membershipStatus === 'ativo' &&
+    !onboardingPausedForSession &&
+    (onboardingStepOverride !== null || recommendedOnboardingStep !== null)
+  ) {
+    return (
+      <ErrorBoundary>
+        <JobCreationOnboarding
+          orgId={activeOrg?.id ?? ''}
+          clients={clients}
+          properties={properties}
+          professionals={[]}
+          onClose={() => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+          }}
+          onCreated={(createdJob, createdProperty, createdClient) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(activeOrg ?? undefined);
+            if (createdJob) setSelectedJob(createdJob);
+            if (createdProperty && !properties.some((p) => p.id === createdProperty.id)) {
+              // property was created, refresh data
+            }
+            if (createdClient && !clients.some((c) => c.id === createdClient.id)) {
+              // client was created, refresh data
+            }
           }}
         />
       </ErrorBoundary>
@@ -513,6 +850,104 @@ export default function App() {
                     </div>
                   );
                 }
+                if (item.key === 'intelligence') {
+                  const subItems: Array<{
+                    key: IntelligenceSection;
+                    label: string;
+                    count?: number;
+                    highlight?: boolean;
+                  }> = [
+                    { key: 'chat', label: 'Conversas' },
+                    {
+                      key: 'team',
+                      label: 'Equipe de especialistas',
+                      count: intelligenceCounts.activeAgents || undefined,
+                    },
+                    {
+                      key: 'activity',
+                      label: 'Atividades',
+                      count: intelligenceCounts.tasks || undefined,
+                    },
+                    {
+                      key: 'approvals',
+                      label: 'Aprovações',
+                      count: intelligenceCounts.pendingApprovals || undefined,
+                      highlight: intelligenceCounts.pendingApprovals > 0,
+                    },
+                    { key: 'history', label: 'Histórico' },
+                  ];
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={intelligenceMenuOpen}
+                        onClick={() => {
+                          setIntelligenceMenuOpen((open) => !open);
+                          if (nav !== 'intelligence') navigateTo('intelligence');
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left truncate">Central de Inteligência</span>
+                        {intelligenceCounts.pendingApprovals > 0 && !intelligenceMenuOpen && (
+                          <span className="text-[11px] font-semibold tabular-nums text-[var(--status-warning-fg)]">
+                            {intelligenceCounts.pendingApprovals}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                            intelligenceMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {intelligenceMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          {subItems.map((sub) => {
+                            const subActive =
+                              nav === 'intelligence' &&
+                              !selectedJob &&
+                              !selectedProperty &&
+                              intelligenceSection === sub.key;
+                            return (
+                              <button
+                                key={sub.key}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedJob(null);
+                                  setSelectedProperty(null);
+                                  setIntelligenceSection(sub.key);
+                                  setNav('intelligence');
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                  subActive
+                                    ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                    : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                                }`}
+                              >
+                                <span className="truncate">{sub.label}</span>
+                                {typeof sub.count === 'number' && sub.count > 0 && (
+                                  <span
+                                    className={`text-[11px] tabular-nums shrink-0 ${
+                                      sub.highlight
+                                        ? 'font-semibold text-amber-300'
+                                        : 'text-[var(--text-sidebar-muted)]'
+                                    }`}
+                                  >
+                                    {sub.count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 return (
                   <button
                     key={item.key}
@@ -532,6 +967,30 @@ export default function App() {
             </nav>
 
             <div className="px-3 pt-2 pb-3 border-t border-[var(--border-sidebar)] mt-auto space-y-2.5">
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={PUBLIC_STATIC_PATHS.home}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.home);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                  Início
+                </a>
+                <a
+                  href={PUBLIC_STATIC_PATHS.docs}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.docs);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  Docs
+                </a>
+              </div>
               <ThemeSwitcher variant="sidebar" className="w-full" />
               <div className="px-1 text-xs">
                 <p className="font-medium text-white truncate">{activeOrg.name}</p>
@@ -555,11 +1014,37 @@ export default function App() {
         </aside>
 
         {/* Main Column */}
-        <div className="flex-1 lg:pl-60 flex flex-col min-h-screen min-w-0">
+        <div className={nav === 'intelligence' && !selectedJob && !selectedProperty ? 'flex-1 lg:pl-60 flex flex-col h-dvh min-h-0 min-w-0 overflow-hidden' : 'flex-1 lg:pl-60 flex flex-col min-h-screen min-w-0'}>
           {/* Mobile utility strip. Primary mobile navigation stays in the bottom bar. */}
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('intelligence')}
+                aria-label="Abrir Central de Inteligência"
+                title="Central de Inteligência"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'intelligence'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <BrainCircuit className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('tutorials')}
+                aria-label="Abrir Tutoriais"
+                title="Tutoriais"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'tutorials'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              </button>
               <ThemeSwitcher variant="compact" />
               <PWAInstallButton />
               <button
@@ -585,8 +1070,35 @@ export default function App() {
             }}
           />
 
-          {/* Main Viewport */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
+          {/* Main Viewport — Intelligence Center gets full edge-to-edge workspace width & height */}
+          {nav === 'intelligence' && !selectedJob && !selectedProperty && (
+            <div className="lg:hidden shrink-0 border-b border-line bg-surface px-3 py-2 flex items-center gap-2 overflow-x-auto">
+              <label htmlFor="mobile-intel-section" className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                Central:
+              </label>
+              <select
+                id="mobile-intel-section"
+                value={intelligenceSection}
+                onChange={(e) => setIntelligenceSection(e.target.value as IntelligenceSection)}
+                className="flex-1 min-w-0 h-8 rounded-lg border border-line bg-surface-subtle px-2.5 text-xs font-medium text-ink"
+              >
+                <option value="chat">Conversas</option>
+                <option value="team">Equipe de especialistas</option>
+                <option value="activity">Atividades</option>
+                <option value="approvals">
+                  Aprovações{intelligenceCounts.pendingApprovals > 0 ? ` (${intelligenceCounts.pendingApprovals})` : ''}
+                </option>
+                <option value="history">Histórico</option>
+              </select>
+            </div>
+          )}
+          <main
+            className={
+              nav === 'intelligence' && !selectedJob && !selectedProperty
+                ? 'flex-1 w-full max-w-none p-0 min-h-0 min-w-0 overflow-hidden'
+                : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
+            }
+          >
             {loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
@@ -650,7 +1162,7 @@ export default function App() {
                 onCloseDemoResult={() => setDemoSeedResult(null)}
                 onLoadDemo={handleLoadDemo}
                 onClearDemo={handleClearDemo}
-                onGoToProperties={() => navigateTo('properties')}
+                clientsCount={clients.length}
                 onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
               />
@@ -664,6 +1176,9 @@ export default function App() {
                 documents={allDocuments}
                 evidence={allEvidence}
                 onOpenDossier={openPropertyDossier}
+                openCreateRequest={propertyCreateRequest}
+                onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setPropertyCreateRequest(0)}
                 onPropertyCreated={async (created, options) => {
                   openPropertyDossier(created);
                   if (options.startAutoResearch) {
@@ -704,6 +1219,9 @@ export default function App() {
                 role={role}
                 clients={clients}
                 jobs={jobs}
+                openCreateRequest={clientCreateRequest}
+                onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setClientCreateRequest(0)}
                 onRefresh={refreshOrgData}
               />
             ) : nav === 'jobs' ? (
@@ -726,8 +1244,17 @@ export default function App() {
                 currentUserName={user.displayName || user.email || 'Você'}
                 properties={properties}
                 jobs={jobs}
+                activeSection={intelligenceSection}
+                onSectionChange={setIntelligenceSection}
+                onCountsChange={setIntelligenceCounts}
                 initialPropertyId={null}
                 onOpenPropertyDossier={openPropertyDossier}
+              />
+            ) : nav === 'tutorials' ? (
+              <TutorialsView
+                org={activeOrg}
+                userId={user.uid}
+                onNavigateToSection={(target) => navigateTo(target)}
               />
             ) : nav === 'team' ? (
               <TeamAndAuditView
@@ -748,6 +1275,23 @@ export default function App() {
               />
             )}
           </main>
+
+          {showCreationFlow && (
+            <CreationFlow
+              properties={properties}
+              initialModality={onboardingInitialModality}
+              initialPropertyId={onboardingInitialPropertyId}
+              onClose={() => {
+                setShowCreationFlow(false);
+                setOnboardingInitialModality(null);
+                setOnboardingInitialPropertyId(null);
+              }}
+              onCreateClient={startClientCreation}
+              onCreateProperty={startPropertyCreation}
+              onCreateWork={startWorkCreation}
+              onAddDocument={startDocumentCreation}
+            />
+          )}
 
           {showJobOnboarding && (
             <JobCreationOnboarding
@@ -788,7 +1332,7 @@ export default function App() {
             aria-modal="true"
             aria-label="Central de Inteligência"
           >
-            <section className="flex h-full w-full flex-col overflow-hidden bg-surface shadow-2xl lg:max-w-4xl lg:rounded-2xl lg:border lg:border-line">
+            <section className="flex h-full w-full flex-col overflow-hidden bg-surface shadow-2xl lg:max-w-5xl lg:rounded-2xl lg:border lg:border-line">
               <div className="flex h-13 shrink-0 items-center justify-between border-b border-line bg-surface px-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <BrainCircuit className="h-4 w-4 text-brand-ink" />
@@ -803,7 +1347,7 @@ export default function App() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 p-2 sm:p-3 bg-canvas">
+              <div className="min-h-0 flex-1 bg-canvas">
                 <IntelligenceCenterView
                   org={activeOrg}
                   role={role}
@@ -849,3 +1393,4 @@ export default function App() {
     </ErrorBoundary>
   );
 }
+// FirstAccessOnboarding (integrado ao JobCreationOnboarding)

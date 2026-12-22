@@ -1,11 +1,12 @@
 import {
   ArrowLeft,
   Building2,
-  Check,
   Loader2,
   MessageSquarePlus,
-  Users,
-  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,21 +19,32 @@ import {
   markConversationRead,
   postConversationMessage,
   requestAgentChat,
+  requestOperationalChat,
   setAgentConversationArchived,
   subscribeAgentConversations,
   subscribeConversationMessages,
   updateConversationParticipants,
 } from '../../lib/agentService';
+import {
+  executeBusinessOperation,
+  type AmbiguousCandidate,
+  type BusinessOperationRequest,
+} from '../../lib/businessOperations';
+import { auth } from '../../lib/firebase';
 import { toUserFriendlyError } from '../../lib/userMessages';
 import type {
+  AgentApproval,
   AgentConversation,
   AgentConversationMessage,
   AgentProject,
   AgentRecord,
+  AgentTaskEvent,
+  AgentTaskRecord,
   ConversationAttachment,
 } from '../../types/agents';
-import type { Property } from '../../types/domain';
+import type { MemberRole, Property, TechnicalJob } from '../../types/domain';
 import { AgentAvatar } from './AgentAvatar';
+import { ConversationContextPanel } from './ConversationContextPanel';
 import { ConversationSidebar } from './ConversationSidebar';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer } from './MessageComposer';
@@ -48,33 +60,61 @@ const QUICK_STARTERS = [
 interface ChatWorkspaceProps {
   orgId: string;
   currentUserName: string;
+  userRole?: MemberRole;
   canWrite: boolean;
   canManageParticipants: boolean;
+  properties?: Property[];
+  selectedPropertyId?: string;
+  onChangePropertyId?: (propertyId: string) => void;
   activeProperty?: Property;
+  jobs?: TechnicalJob[];
   agents: AgentRecord[];
   projects: AgentProject[];
+  tasks?: AgentTaskRecord[];
+  approvals?: AgentApproval[];
+  events?: AgentTaskEvent[];
   pendingApprovalsCount: number;
   compact?: boolean;
+  requestedMentionAgentId?: string | null;
+  onClearRequestedMention?: () => void;
+  onOpenPropertyDossier?: (property: Property) => void;
   onStartWorkflow?: (prompt: string, conversationId: string) => Promise<string | null>;
   onOpenActivity?: (projectId: string) => void;
+  onOpenApprovals?: () => void;
+  onOpenHistory?: () => void;
 }
 
 export function ChatWorkspace({
   orgId,
   currentUserName,
+  userRole = 'profissional',
   canWrite,
   canManageParticipants,
+  properties = [],
+  selectedPropertyId = '',
+  onChangePropertyId,
   activeProperty,
+  jobs = [],
   agents,
   projects,
+  tasks = [],
+  approvals = [],
+  events = [],
   pendingApprovalsCount,
   compact = false,
+  requestedMentionAgentId,
+  onClearRequestedMention,
+  onOpenPropertyDossier,
   onStartWorkflow,
   onOpenActivity,
+  onOpenApprovals,
+  onOpenHistory,
 }: ChatWorkspaceProps) {
   const [conversations, setConversations] = useState<AgentConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [desktopListOpen, setDesktopListOpen] = useState(true);
+  const [contextPanelOpen, setContextPanelOpen] = useState(false);
 
   const [messages, setMessages] = useState<AgentConversationMessage[]>([]);
   const [olderMessages, setOlderMessages] = useState<AgentConversationMessage[]>([]);
@@ -86,13 +126,19 @@ export function ChatWorkspace({
   const [sending, setSending] = useState(false);
   const [processingLabel, setProcessingLabel] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [showParticipantsDrawer, setShowParticipantsDrawer] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    kind: 'confirm' | 'select';
+    request: BusinessOperationRequest;
+    agentId: string;
+    message: string;
+    candidates?: AmbiguousCandidate[];
+    confirmationSummary?: string;
+  } | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
   const prevConvIdRef = useRef<string | null>(null);
 
-  // Real-time conversations subscription
   useEffect(() => {
     return subscribeAgentConversations(
       orgId,
@@ -100,7 +146,6 @@ export function ChatWorkspace({
         setConversations(items);
         setActiveConvId((prev) => {
           if (prev && items.some((c) => c.conversationId === prev)) return prev;
-          // Prefer matching property context when a property is locked; never silently mix contexts
           const scoped = activeProperty
             ? items.find((c) => !c.archived && c.propertyId === activeProperty.id)
             : items.find((c) => !c.archived);
@@ -118,13 +163,16 @@ export function ChatWorkspace({
     [conversations, activeConvId],
   );
 
-  // Reset older pagination when switching conversations
+  // Strict conversation isolation when switching or creating conversations
   useEffect(() => {
     if (prevConvIdRef.current !== activeConvId) {
       prevConvIdRef.current = activeConvId;
       setOlderMessages([]);
       setOldestDoc(null);
       setHasMore(false);
+      setPendingAction(null);
+      setLocalError(null);
+      setProcessingLabel(null);
       isNearBottomRef.current = true;
     }
     if (!activeConvId) {
@@ -154,7 +202,6 @@ export function ChatWorkspace({
     return Array.from(map.values());
   }, [olderMessages, messages]);
 
-  // Smart auto-scroll respecting user's manual scroll position
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -185,36 +232,55 @@ export function ChatWorkspace({
     }
   };
 
-  const handleCreateConversation = useCallback(async (): Promise<AgentConversation | null> => {
-    if (!canWrite) {
-      setLocalError('Seu perfil está em modo de leitura e não pode criar novas conversas.');
-      return null;
-    }
-    setCreatingConv(true);
-    setLocalError(null);
-    try {
-      const created = await createAgentConversation({
-        orgId,
-        contextType: activeProperty ? 'property' : 'general',
-        propertyId: activeProperty?.id,
-        propertyTitle: activeProperty ? `${activeProperty.code ? `${activeProperty.code} — ` : ''}${activeProperty.title}` : undefined,
-        participantAgentIds: [...DEFAULT_CONVERSATION_PARTICIPANTS],
-        createdByName: currentUserName,
-      });
-      setActiveConvId(created.conversationId);
-      setMobileShowThread(true);
-      setOlderMessages([]);
-      setOldestDoc(null);
-      setHasMore(false);
-      return created;
-    } catch (err) {
-      console.error('Erro ao criar conversa:', err);
-      setLocalError(toUserFriendlyError(err, 'Não foi possível iniciar uma nova conversa.'));
-      return null;
-    } finally {
-      setCreatingConv(false);
-    }
-  }, [orgId, activeProperty, currentUserName, canWrite]);
+  const handleCreateConversation = useCallback(
+    async (extraParticipantIds: string[] = []): Promise<AgentConversation | null> => {
+      if (!canWrite) {
+        setLocalError('Seu perfil está em modo de leitura e não pode criar novas conversas.');
+        return null;
+      }
+      setCreatingConv(true);
+      setLocalError(null);
+      setPendingAction(null);
+      setProcessingLabel(null);
+      try {
+        const participantSet = Array.from(
+          new Set([...DEFAULT_CONVERSATION_PARTICIPANTS, ...extraParticipantIds]),
+        );
+        const created = await createAgentConversation({
+          orgId,
+          contextType: activeProperty ? 'property' : 'general',
+          propertyId: activeProperty?.id,
+          propertyTitle: activeProperty
+            ? `${activeProperty.code ? `${activeProperty.code} — ` : ''}${activeProperty.title}`
+            : undefined,
+          participantAgentIds: participantSet,
+          createdByName: currentUserName,
+        });
+        setActiveConvId(created.conversationId);
+        setMobileShowThread(true);
+        setOlderMessages([]);
+        setOldestDoc(null);
+        setHasMore(false);
+        setMessages([]);
+        return created;
+      } catch (err) {
+        console.error('Erro ao criar conversa:', err);
+        setLocalError(toUserFriendlyError(err, 'Não foi possível iniciar uma nova conversa.'));
+        return null;
+      } finally {
+        setCreatingConv(false);
+      }
+    },
+    [orgId, activeProperty, currentUserName, canWrite],
+  );
+
+  // Support launching a conversation directly with a specialist from the Team view
+  useEffect(() => {
+    if (!requestedMentionAgentId || !canWrite) return;
+    const targetAgentId = requestedMentionAgentId;
+    onClearRequestedMention?.();
+    void handleCreateConversation([targetAgentId]);
+  }, [requestedMentionAgentId, canWrite, onClearRequestedMention, handleCreateConversation]);
 
   const handleToggleArchive = async (conv: AgentConversation) => {
     try {
@@ -296,7 +362,6 @@ export function ChatWorkspace({
         updateTitleFromFirstMessage: isFirstMessage && Boolean(params.text.trim()),
       });
 
-      // Automatically invite any mentioned specialist into this conversation
       const newParticipants = mentionedIds.filter(
         (id) => !targetConv!.participantAgentIds.includes(id),
       );
@@ -307,47 +372,124 @@ export function ChatWorkspace({
         ]);
       }
 
-      // Decide honestly who responds based on explicit @mention or Direção Técnica coordination
-      const responderId =
-        mentionedIds.length > 0 ? mentionedIds[0] : CHIEF_OF_STAFF_ID;
+      const responderId = mentionedIds.length > 0 ? mentionedIds[0] : CHIEF_OF_STAFF_ID;
       const responderIdentity = getAgentIdentity(responderId);
       setProcessingLabel(`${responderIdentity.name} está preparando uma resposta...`);
 
-      const attachContext =
-        params.attachments.length > 0
-          ? `\n\nArquivos anexados pelo usuário: ${params.attachments.map((a) => a.name).join(', ')}.`
-          : '';
-      const roleContext =
-        mentionedIds.length > 0
-          ? `[Respondendo como ${responderIdentity.name}, ${responderIdentity.roleTitle}] `
-          : '';
+      const currentUid = auth.currentUser?.uid ?? '';
+      let handledByOperations = false;
+      if (currentUid && params.text.trim().length > 0 && params.attachments.length === 0) {
+        try {
+          const opInterp = await requestOperationalChat({
+            orgId,
+            message: contentToSend,
+            activeProperty: activeProperty
+              ? { id: activeProperty.id, title: activeProperty.title }
+              : undefined,
+          });
+          if (opInterp.intent) {
+            const routedAgentId =
+              mentionedIds.length > 0 ? mentionedIds[0] : opInterp.routedAgentId || responderId;
+            const routedIdentity = getAgentIdentity(routedAgentId);
+            const rawPayload = opInterp.intent.payload ?? {};
+            const targetIdFromActive =
+              typeof rawPayload.__activePropertyId === 'string'
+                ? rawPayload.__activePropertyId
+                : undefined;
+            const cleanPayload: Record<string, unknown> = { ...rawPayload };
+            delete cleanPayload.__activePropertyId;
 
-      const res = await requestAgentChat({
-        orgId,
-        message: `${roleContext}${contentToSend}${attachContext}`,
-        propertyTitle: targetConv.propertyTitle,
-        summaryCounts: {
-          trabalhosEmAndamento: projects.filter((p) => p.status === 'running').length,
-          aprovacoesPendentes: pendingApprovalsCount,
-          especialistasAtivos: agents.filter((a) => a.status === 'hired').length,
-        },
-        recentProjects: projects.slice(0, 5).map((p) => p.title),
-      });
+            const opReq: BusinessOperationRequest = {
+              orgId,
+              domain: opInterp.intent.domain,
+              action: opInterp.intent.action as BusinessOperationRequest['action'],
+              targetId: targetIdFromActive,
+              targetQuery: opInterp.intent.targetQuery,
+              payload: cleanPayload,
+            };
 
-      await postConversationMessage({
-        orgId,
-        conversationId: targetConv.conversationId,
-        propertyId: targetConv.propertyId,
-        senderType: 'agent',
-        senderId: responderId,
-        senderName: responderIdentity.name,
-        senderRole: responderIdentity.roleTitle,
-        content: res.reply,
-      });
+            const opRes = await executeBusinessOperation(opReq, {
+              userOrgId: orgId,
+              userId: currentUid,
+              userName: currentUserName,
+              role: userRole,
+              agentId: routedAgentId,
+              origin: 'chat',
+            });
 
-      // Only show gentle notice if AI service wasn't available
-      if (res.providerWarning) {
-        setLocalError(toUserFriendlyError(res.providerWarning));
+            if (opRes.status === 'needs_confirmation') {
+              setPendingAction({
+                kind: 'confirm',
+                request: opReq,
+                agentId: routedAgentId,
+                message: opRes.message,
+                confirmationSummary: opRes.confirmationSummary,
+              });
+            } else if (opRes.status === 'ambiguous' && opRes.candidates && opRes.candidates.length > 0) {
+              setPendingAction({
+                kind: 'select',
+                request: opReq,
+                agentId: routedAgentId,
+                message: opRes.message,
+                candidates: opRes.candidates,
+              });
+            } else {
+              setPendingAction(null);
+            }
+
+            await postConversationMessage({
+              orgId,
+              conversationId: targetConv.conversationId,
+              propertyId: targetConv.propertyId,
+              senderType: 'agent',
+              senderId: routedAgentId,
+              senderName: routedIdentity.name,
+              senderRole: routedIdentity.roleTitle,
+              content: opRes.message,
+            });
+            handledByOperations = true;
+          }
+        } catch {
+          // Fall back gracefully to regular conversational reply
+        }
+      }
+
+      if (!handledByOperations) {
+        const attachContext =
+          params.attachments.length > 0
+            ? `\n\nArquivos anexados pelo usuário: ${params.attachments.map((a) => a.name).join(', ')}.`
+            : '';
+        const roleContext =
+          mentionedIds.length > 0
+            ? `[Respondendo como ${responderIdentity.name}, ${responderIdentity.roleTitle}] `
+            : '';
+
+        const res = await requestAgentChat({
+          orgId,
+          message: `${roleContext}${contentToSend}${attachContext}`,
+          propertyTitle: targetConv.propertyTitle,
+          summaryCounts: {
+            trabalhosEmAndamento: projects.filter((p) => p.status === 'running').length,
+            aprovacoesPendentes: pendingApprovalsCount,
+            especialistasAtivos: agents.filter((a) => a.status === 'hired').length,
+          },
+          recentProjects: projects.slice(0, 5).map((p) => p.title),
+        });
+
+        await postConversationMessage({
+          orgId,
+          conversationId: targetConv.conversationId,
+          propertyId: targetConv.propertyId,
+          senderType: 'agent',
+          senderId: responderId,
+          senderName: responderIdentity.name,
+          senderRole: responderIdentity.roleTitle,
+          content: res.reply,
+        });
+
+        if (res.providerWarning) {
+          setLocalError(toUserFriendlyError(res.providerWarning));
+        }
       }
       return true;
     } catch (err) {
@@ -359,6 +501,57 @@ export function ChatWorkspace({
     } finally {
       setSending(false);
       setProcessingLabel(null);
+    }
+  };
+
+  const handleResolvePendingAction = async (opts: {
+    confirm?: boolean;
+    selectedTargetId?: string;
+  }) => {
+    if (!pendingAction || !activeConversation) return;
+    const currentUid = auth.currentUser?.uid ?? '';
+    if (!currentUid) return;
+    setSending(true);
+    try {
+      const nextReq: BusinessOperationRequest = {
+        ...pendingAction.request,
+        targetId: opts.selectedTargetId ?? pendingAction.request.targetId,
+        confirmed: opts.confirm ?? pendingAction.request.confirmed,
+      };
+      const opRes = await executeBusinessOperation(nextReq, {
+        userOrgId: orgId,
+        userId: currentUid,
+        userName: currentUserName,
+        role: userRole,
+        agentId: pendingAction.agentId,
+        origin: 'chat',
+      });
+      const identity = getAgentIdentity(pendingAction.agentId);
+      if (opRes.status === 'needs_confirmation') {
+        setPendingAction({
+          kind: 'confirm',
+          request: nextReq,
+          agentId: pendingAction.agentId,
+          message: opRes.message,
+          confirmationSummary: opRes.confirmationSummary,
+        });
+      } else {
+        setPendingAction(null);
+      }
+      await postConversationMessage({
+        orgId,
+        conversationId: activeConversation.conversationId,
+        propertyId: activeConversation.propertyId,
+        senderType: 'agent',
+        senderId: pendingAction.agentId,
+        senderName: identity.name,
+        senderRole: identity.roleTitle,
+        content: opRes.message,
+      });
+    } catch (err) {
+      setLocalError(toUserFriendlyError(err, 'Não foi possível concluir a ação solicitada.'));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -394,7 +587,9 @@ export function ChatWorkspace({
       });
 
       const helena = getAgentIdentity(CHIEF_OF_STAFF_ID);
-      setProcessingLabel(`${helena.name} e ${getAgentIdentity(TECHNICAL_DIRECTOR_ID).name} estão distribuindo as etapas...`);
+      setProcessingLabel(
+        `${helena.name} e ${getAgentIdentity(TECHNICAL_DIRECTOR_ID).name} estão distribuindo as etapas...`,
+      );
 
       const projectId = await onStartWorkflow(params.text, targetConv.conversationId);
       if (projectId) {
@@ -423,19 +618,30 @@ export function ChatWorkspace({
   };
 
   const hiredAgents = useMemo(() => agents.filter((a) => a.status === 'hired'), [agents]);
-  const participantIds = activeConversation?.participantAgentIds ?? [...DEFAULT_CONVERSATION_PARTICIPANTS];
+  const participantIds =
+    activeConversation?.participantAgentIds ?? [...DEFAULT_CONVERSATION_PARTICIPANTS];
+  const resolvedProperty =
+    (activeConversation?.propertyId
+      ? properties.find((p) => p.id === activeConversation.propertyId)
+      : undefined) ?? activeProperty;
+  const linkedJobs = useMemo(
+    () => (resolvedProperty ? jobs.filter((j) => j.propertyId === resolvedProperty.id) : []),
+    [jobs, resolvedProperty],
+  );
 
   return (
-    <div
-      className={`flex w-full overflow-hidden rounded-xl border border-line bg-surface ${
-        compact ? 'h-full' : 'h-[calc(100vh-11rem)] min-h-[540px] max-h-[880px]'
-      }`}
-    >
-      {/* Conversation Sidebar (Desktop split / Mobile list view) */}
+    <div className="flex w-full h-full min-h-0 max-h-full bg-canvas overflow-hidden relative">
+      {/* Column 1: Conversations list (collapsible on tablet/desktop, standalone screen on mobile) */}
       <div
         className={`${
-          mobileShowThread ? 'hidden md:block' : 'block w-full'
-        } md:w-72 lg:w-80 shrink-0 h-full`}
+          mobileShowThread
+            ? desktopListOpen
+              ? 'hidden md:block'
+              : 'hidden'
+            : desktopListOpen
+              ? 'block w-full'
+              : 'block w-full md:hidden'
+        } md:w-[270px] lg:w-[280px] shrink-0 h-full min-h-0`}
       >
         <ConversationSidebar
           conversations={conversations}
@@ -452,22 +658,36 @@ export function ChatWorkspace({
         />
       </div>
 
-      {/* Main Chat Viewport */}
+      {/* Column 2: Active Conversation (expands to fill all remaining width) */}
       <div
         className={`${
           mobileShowThread ? 'flex' : 'hidden md:flex'
-        } flex-1 min-w-0 flex-col h-full bg-canvas relative`}
+        } flex-1 min-w-0 flex-col h-full min-h-0 overflow-hidden bg-canvas`}
       >
         {/* Compact Conversation Header */}
-        <div className="h-14 shrink-0 px-3 sm:px-4 border-b border-line bg-surface flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="h-14 shrink-0 px-3 sm:px-4 border-b border-line bg-surface flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileShowThread(false)}
               aria-label="Voltar para a lista de conversas"
-              className="md:hidden p-1.5 rounded-lg text-ink-secondary hover:bg-surface-hover cursor-pointer"
+              className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-hover cursor-pointer shrink-0"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDesktopListOpen((v) => !v)}
+              aria-label={desktopListOpen ? 'Recolher lista de conversas' : 'Mostrar lista de conversas'}
+              title={desktopListOpen ? 'Recolher lista de conversas' : 'Mostrar lista de conversas'}
+              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover cursor-pointer shrink-0"
+            >
+              {desktopListOpen ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4" />
+              )}
             </button>
 
             <div className="flex -space-x-2 shrink-0">
@@ -477,24 +697,21 @@ export function ChatWorkspace({
             </div>
 
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink truncate">
+              <p className="text-[14px] font-semibold text-ink truncate leading-tight">
                 {activeConversation?.title || 'Equipe Técnica BaseTécnica'}
               </p>
               <p className="text-[11px] text-ink-muted truncate inline-flex items-center gap-1 max-w-full">
-                {activeConversation?.contextType === 'property' && activeConversation.propertyTitle ? (
+                {resolvedProperty ? (
                   <>
                     <Building2 className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{activeConversation.propertyTitle}</span>
-                  </>
-                ) : activeProperty ? (
-                  <>
-                    <Building2 className="h-3 w-3 shrink-0" />
-                    <span className="truncate">Contexto: {activeProperty.title}</span>
+                    <span className="truncate">{resolvedProperty.title}</span>
                   </>
                 ) : (
                   <span>
                     {participantIds.length}{' '}
-                    {participantIds.length === 1 ? 'especialista na conversa' : 'especialistas na conversa'}
+                    {participantIds.length === 1
+                      ? 'especialista na conversa'
+                      : 'especialistas na conversa'}
                   </span>
                 )}
               </p>
@@ -502,157 +719,241 @@ export function ChatWorkspace({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {!compact && onChangePropertyId && properties.length > 0 && (
+              <select
+                aria-label="Imóvel em contexto"
+                value={selectedPropertyId}
+                onChange={(e) => onChangePropertyId(e.target.value)}
+                className="hidden lg:block h-8 rounded-lg border border-line bg-surface-subtle px-2.5 text-xs text-ink max-w-[190px] truncate focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+              >
+                <option value="">Organização (geral)</option>
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code ? `${p.code} — ` : ''}
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <button
               type="button"
               disabled={creatingConv}
               onClick={() => void handleCreateConversation()}
               title="Nova conversa independente"
               aria-label="Nova conversa"
-              className="md:hidden p-2 rounded-lg text-ink-secondary hover:bg-surface-hover cursor-pointer"
+              className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-hover cursor-pointer"
             >
               <MessageSquarePlus className="h-4 w-4" />
             </button>
+
             <button
               type="button"
-              onClick={() => setShowParticipantsDrawer((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
+              onClick={() => setContextPanelOpen((v) => !v)}
+              aria-expanded={contextPanelOpen}
+              aria-label={contextPanelOpen ? 'Fechar contexto' : 'Abrir contexto'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 h-8 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                contextPanelOpen
+                  ? 'border-brand bg-brand-soft text-brand-ink'
+                  : 'border-line bg-surface text-ink-secondary hover:bg-surface-hover'
+              }`}
             >
-              <Users className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Participantes</span>
+              {contextPanelOpen ? (
+                <PanelRightClose className="h-3.5 w-3.5" />
+              ) : (
+                <PanelRightOpen className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">Contexto</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Gentle error banner */}
         {localError && (
-          <div className="px-4 py-2 bg-[var(--status-warning-bg)] border-b border-[var(--status-warning-border)] text-xs text-[var(--status-warning-fg)] flex items-center justify-between gap-2">
+          <div className="px-4 py-2 bg-[var(--status-warning-bg)] border-b border-[var(--status-warning-border)] text-xs text-[var(--status-warning-fg)] flex items-center justify-between gap-2 shrink-0">
             <span>{localError}</span>
-            <button type="button" onClick={() => setLocalError(null)} className="cursor-pointer font-medium">
+            <button
+              type="button"
+              onClick={() => setLocalError(null)}
+              className="cursor-pointer font-medium shrink-0"
+            >
               Fechar
             </button>
           </div>
         )}
 
-        {/* Messages Scroll Area */}
+        {/* Messages scroll stream */}
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4 space-y-4"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 lg:px-10 py-5"
         >
-          {hasMore && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                disabled={loadingOlder}
-                onClick={() => void handleLoadOlder()}
-                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
-              >
-                {loadingOlder ? 'Carregando...' : 'Ver mensagens anteriores'}
-              </button>
-            </div>
-          )}
+          <div className="w-full max-w-[1180px] mx-auto space-y-7">
+            {hasMore && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  disabled={loadingOlder}
+                  onClick={() => void handleLoadOlder()}
+                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                >
+                  {loadingOlder ? 'Carregando...' : 'Ver mensagens anteriores'}
+                </button>
+              </div>
+            )}
 
-          {combinedMessages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-8 space-y-4">
-              <div className="flex -space-x-3">
-                <AgentAvatar agentId={TECHNICAL_DIRECTOR_ID} size="lg" className="ring-4 ring-canvas" />
-                <AgentAvatar agentId={CHIEF_OF_STAFF_ID} size="lg" className="ring-4 ring-canvas" />
+            {combinedMessages.length === 0 ? (
+              <div className="min-h-[360px] flex flex-col items-center justify-center text-center max-w-lg mx-auto py-8 space-y-5">
+                <div className="flex -space-x-3">
+                  <AgentAvatar agentId={TECHNICAL_DIRECTOR_ID} size="lg" className="ring-4 ring-canvas" />
+                  <AgentAvatar agentId={CHIEF_OF_STAFF_ID} size="lg" className="ring-4 ring-canvas" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-lg font-semibold text-ink">
+                    Como podemos apoiar seu trabalho hoje?
+                  </h3>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    Converse diretamente com a direção técnica ou digite <strong className="text-ink">@</strong> para chamar qualquer especialista da equipe.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                  {QUICK_STARTERS.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      disabled={!canWrite || sending}
+                      onClick={() => void handleSendMessage({ text: starter, attachments: [] })}
+                      className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-left text-xs font-medium text-ink-secondary hover:bg-surface-hover hover:border-line-strong transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {starter}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <h3 className="text-base font-semibold text-ink">
-                  Como podemos ajudar hoje?
-                </h3>
-                <p className="text-sm text-ink-muted leading-relaxed">
-                  Converse com Ricardo Almeida e Helena Costa, ou digite <strong className="text-ink">@</strong> para chamar qualquer especialista da equipe.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full pt-1">
-                {QUICK_STARTERS.map((starter) => (
-                  <button
-                    key={starter}
-                    type="button"
-                    disabled={!canWrite || sending}
-                    onClick={() => void handleSendMessage({ text: starter, attachments: [] })}
-                    className="rounded-xl border border-line bg-surface px-3 py-2.5 text-left text-xs font-medium text-ink-secondary hover:bg-surface-hover hover:border-line-strong transition-colors disabled:opacity-50 cursor-pointer"
-                  >
-                    {starter}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            combinedMessages.map((msg) => (
-              <MessageBubble
-                key={msg.messageId}
-                message={msg}
-                onOpenActivity={onOpenActivity}
-              />
-            ))
-          )}
+            ) : (
+              combinedMessages.map((msg) => (
+                <MessageBubble
+                  key={msg.messageId}
+                  message={msg}
+                  onOpenActivity={onOpenActivity}
+                />
+              ))
+            )}
 
-          {processingLabel && (
-            <div className="flex items-center gap-2 text-xs text-ink-muted px-1">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-              <span>{processingLabel}</span>
-            </div>
-          )}
+            {processingLabel && (
+              <div className="flex items-center gap-2 text-xs text-ink-muted px-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                <span>{processingLabel}</span>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Sticky Composer */}
-        <MessageComposer
-          agents={hiredAgents}
-          disabled={!canWrite}
-          sending={sending}
-          onSendMessage={handleSendMessage}
-          onStartStructuredWork={onStartWorkflow ? handleStartStructuredWork : undefined}
-        />
-
-        {/* Slide-over Participants Drawer */}
-        {showParticipantsDrawer && (
-          <div className="absolute inset-y-0 right-0 z-30 w-full max-w-xs border-l border-line bg-surface shadow-xl flex flex-col">
-            <div className="h-14 px-4 border-b border-line flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-ink">Participantes</h3>
-              <button
-                type="button"
-                onClick={() => setShowParticipantsDrawer(false)}
-                aria-label="Fechar participantes"
-                className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-hover cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              {!canManageParticipants && (
-                <p className="text-xs text-ink-muted px-2 pb-2">
-                  Você pode visualizar quem está participando desta conversa.
+        {/* Interactive Confirmation / Disambiguation Card */}
+        {pendingAction && (
+          <div className="px-3 sm:px-6 lg:px-8 pb-2 shrink-0">
+            <div className="w-full max-w-[1180px] mx-auto rounded-xl border border-[var(--accent-primary)]/40 bg-surface p-3 shadow-sm space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-semibold text-ink">
+                  {pendingAction.kind === 'confirm'
+                    ? 'Confirmação necessária para ação crítica'
+                    : 'Selecione o registro correto'}
                 </p>
-              )}
-              {hiredAgents.map((ag) => {
-                const identity = getAgentIdentity(ag.id);
-                const joined = participantIds.includes(ag.id);
-                return (
+                <button
+                  type="button"
+                  onClick={() => setPendingAction(null)}
+                  className="text-xs text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+              <p className="text-xs text-ink-secondary">
+                {pendingAction.confirmationSummary ?? pendingAction.message}
+              </p>
+              {pendingAction.kind === 'confirm' ? (
+                <div className="flex items-center justify-end gap-2">
                   <button
-                    key={ag.id}
                     type="button"
-                    disabled={!canManageParticipants || !activeConversation}
-                    onClick={() => void handleToggleParticipant(ag.id)}
-                    className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
-                      joined ? 'bg-brand-soft' : 'hover:bg-surface-hover'
-                    } disabled:cursor-default cursor-pointer`}
+                    disabled={sending}
+                    onClick={() => setPendingAction(null)}
+                    className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-hover cursor-pointer"
                   >
-                    <AgentAvatar agentId={ag.id} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink truncate">{identity.name}</p>
-                      <p className="text-[11px] text-ink-muted truncate">{identity.roleTitle}</p>
-                    </div>
-                    {joined && <Check className="h-4 w-4 text-brand shrink-0" />}
+                    Não executar
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void handleResolvePendingAction({ confirm: true })}
+                    className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  >
+                    Confirmar e executar
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {(pendingAction.candidates ?? []).map((cand) => (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void handleResolvePendingAction({ selectedTargetId: cand.id })}
+                      className="rounded-lg border border-line bg-canvas px-3 py-2 text-left hover:bg-surface-hover transition-colors cursor-pointer"
+                    >
+                      <p className="text-xs font-semibold text-ink truncate">{cand.label}</p>
+                      {cand.detail && (
+                        <p className="text-[11px] text-ink-muted truncate">{cand.detail}</p>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
+
+        {/* Sticky bottom composer */}
+        <div className="shrink-0 bg-surface border-t border-line">
+          <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-7 lg:px-10">
+            <MessageComposer
+              agents={hiredAgents}
+              disabled={!canWrite}
+              sending={sending}
+              onSendMessage={handleSendMessage}
+              onStartStructuredWork={onStartWorkflow ? handleStartStructuredWork : undefined}
+            />
+          </div>
+        </div>
       </div>
+
+      {/* Column 3: Optional Contextual Panel (CLOSED by default; inline on lg+, overlay drawer on mobile/tablet) */}
+      {contextPanelOpen && (
+        <>
+          <div
+            className="lg:hidden fixed inset-0 z-40 bg-[var(--bg-overlay)]"
+            aria-hidden="true"
+            onClick={() => setContextPanelOpen(false)}
+          />
+          <div className="fixed inset-y-0 right-0 z-50 w-full max-w-xs lg:static lg:z-auto lg:w-80 lg:max-w-none shrink-0 h-full shadow-2xl lg:shadow-none">
+            <ConversationContextPanel
+              conversation={activeConversation}
+              property={resolvedProperty}
+              linkedJobs={linkedJobs}
+              agents={agents}
+              projects={projects}
+              tasks={tasks}
+              approvals={approvals}
+              events={events}
+              messages={combinedMessages}
+              canManageParticipants={canManageParticipants}
+              onClose={() => setContextPanelOpen(false)}
+              onToggleParticipant={(agentId) => void handleToggleParticipant(agentId)}
+              onOpenPropertyDossier={onOpenPropertyDossier}
+              onOpenActivity={onOpenActivity}
+              onOpenApprovals={onOpenApprovals}
+              onOpenHistory={onOpenHistory}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

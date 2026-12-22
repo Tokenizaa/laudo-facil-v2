@@ -15,6 +15,17 @@
       },
       "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
     },
+    "TutorialProgress": {
+      "title": "TutorialProgress",
+      "description": "Progresso de aprendizagem do usuário na Central de Tutoriais por organização.",
+      "type": "object",
+      "properties": {
+        "completedIds": { "type": "array" },
+        "lastTutorialId": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["completedIds", "updatedAt"]
+    },
     "Organization": {
       "title": "Organization",
       "description": "Empresa ou escritório de engenharia com isolamento multi-tenant.",
@@ -24,6 +35,13 @@
         "cnpj": { "type": "string", "maxLength": 32 },
         "city": { "type": "string", "maxLength": 100 },
         "state": { "type": "string", "maxLength": 10 },
+        "address": { "type": "string", "maxLength": 240 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 180 },
+        "technicalResponsible": { "type": "string", "maxLength": 140 },
+        "professionalRegistration": { "type": "string", "maxLength": 80 },
+        "onboardingCompleted": { "type": "boolean" },
+        "onboardingStep": { "type": "number" },
         "ownerUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -850,6 +868,10 @@
     "/organizations/{orgId}/agentConversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "AgentConversationMessage" },
       "description": "Mensagens imutáveis dentro de cada conversa colaborativa."
+    },
+    "/users/{userId}/tutorialProgress/{orgId}": {
+      "schema": { "$ref": "TutorialProgress" },
+      "description": "Progresso individual na Central de Tutoriais isolado por usuário e organização."
     }
   }
 }

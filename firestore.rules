@@ -111,11 +111,27 @@ service cloud.firestore {
 
     function isValidOrg(data) {
       return data.keys().hasAll(['name', 'ownerUid', 'createdAt', 'updatedAt'])
+<<<<<<< HEAD
         && data.keys().hasOnly(['name', 'cnpj', 'city', 'state', 'ownerUid', 'isDemo', 'createdAt', 'updatedAt'])
+=======
+        && data.keys().hasOnly([
+          'name', 'cnpj', 'city', 'state', 'address', 'phone', 'email',
+          'technicalResponsible', 'professionalRegistration',
+          'onboardingCompleted', 'onboardingStep',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+>>>>>>> origin/main
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
         && isOptStr(data, 'cnpj', 32)
         && isOptStr(data, 'city', 100)
         && isOptStr(data, 'state', 10)
+        && isOptStr(data, 'address', 240)
+        && isOptStr(data, 'phone', 40)
+        && isOptStr(data, 'email', 180)
+        && isOptStr(data, 'technicalResponsible', 140)
+        && isOptStr(data, 'professionalRegistration', 80)
+        && isOptBool(data, 'onboardingCompleted')
+        && isOptNum(data, 'onboardingStep')
         && data.ownerUid is string && data.ownerUid.size() <= 128
         && isOptBool(data, 'isDemo')
         && data.createdAt is timestamp
@@ -1129,7 +1145,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'documentId', 'organizationId', 'agentId', 'scope', 'fileName',
           'content', 'originalPath', 'version', 'sha256', 'isLegacy',
-          'migratedAt', 'updatedAt', 'updatedBy', 'changeNote'
+          'migratedAt', 'updatedBy', 'changeNote', 'createdAt', 'updatedAt'
         ])
         && data.documentId is string && isValidId(data.documentId)
         && data.organizationId is string && isValidId(data.organizationId)
@@ -1137,12 +1153,11 @@ service cloud.firestore {
         && data.scope in ['individual', 'shared', 'legacy']
         && data.fileName is string && data.fileName.size() <= 120
         && data.content is string && data.content.size() <= 200000
-        && data.originalPath is string && data.originalPath.size() <= 400
+        && isOptStr(data, 'originalPath', 400)
         && data.version is number && data.version >= 1 && data.version <= 1000
         && data.sha256 is string && data.sha256.size() == 64
         && data.isLegacy is bool
         && isOptStr(data, 'migratedAt', 40)
-        && isOptStr(data, 'updatedAt', 40)
         && isOptStr(data, 'updatedBy', 128)
         && isOptStr(data, 'changeNote', 300)
         && data.createdAt is timestamp
@@ -1170,6 +1185,16 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTutorialProgress(data) {
+      return data.keys().hasAll(['completedIds', 'updatedAt'])
+        && data.keys().hasOnly(['completedIds', 'lastTutorialId', 'updatedAt'])
+        && data.completedIds is list
+        && data.completedIds.size() <= 50
+        && (data.completedIds.size() == 0 || data.completedIds[0] is string)
+        && isOptStr(data, 'lastTutorialId', 100)
+        && data.updatedAt is timestamp;
+    }
+
     // --- /users/{userId} (Strict PII Isolation) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -1185,6 +1210,18 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultOrgId', 'orgIds', 'updatedAt']);
       allow delete: if false;
+
+      match /tutorialProgress/{orgId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(orgId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+        allow create: if isVerified() && isValidId(userId) && isValidId(orgId) && request.auth.uid == userId
+          && isValidTutorialProgress(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(orgId) && request.auth.uid == userId
+          && isValidTutorialProgress(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
     }
 
     // --- /organizations/{orgId} (Multi-tenant root) ---
@@ -1218,6 +1255,7 @@ service cloud.firestore {
             // Founder bootstrapping their own admin membership atomically with the org
             (memberUid == request.auth.uid
               && incoming().role == 'admin'
+              && incoming().status == 'ativo'
               && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid)
             || isOrgAdmin(orgId)
           );

@@ -34,7 +34,6 @@ interface DashboardViewProps {
   clientsCount?: number;
   auditLogs: AuditLog[];
   onCreateJob: (modality?: JobModality | null) => void;
-  onGoToProperties: () => void;
   onOpenJob: (job: TechnicalJob) => void;
   onLoadDemo: () => Promise<void>;
   onClearDemo?: () => Promise<void>;
@@ -52,7 +51,6 @@ export function DashboardView({
   clientsCount = 0,
   auditLogs,
   onCreateJob,
-  onGoToProperties,
   onOpenJob,
   onLoadDemo,
   onClearDemo,
@@ -157,20 +155,10 @@ export function DashboardView({
           </span>
         }
         actions={
-          <>
-            <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
-              <Scale className="h-4 w-4" aria-hidden="true" />
-              Nova avaliação
-            </Button>
-            <Button variant="secondary" onClick={() => onCreateJob('vistoria_constatacao')}>
-              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-              Nova vistoria
-            </Button>
-            <Button variant="secondary" onClick={onGoToProperties}>
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-              Ver imóveis
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => onCreateJob(null)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nova operação
+          </Button>
         }
       />
 
@@ -224,7 +212,7 @@ export function DashboardView({
                   demoSeedResult.created.properties +
                   demoSeedResult.created.jobs}
               </span>
-              <span className="text-[var(--text-muted)]">registros novos</span>
+              <span className="text-[var(--text-muted)]">novos principais</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-secondary)] font-mono tabular-nums">
@@ -232,15 +220,19 @@ export function DashboardView({
                   demoSeedResult.existing.properties +
                   demoSeedResult.existing.jobs}
               </span>
-              <span className="text-[var(--text-muted)]">ja existiam</span>
+              <span className="text-[var(--text-muted)]">principais já existiam</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-secondary)] font-mono tabular-nums">
                 {demoSeedResult.created.documents +
                   demoSeedResult.created.evidence +
                   demoSeedResult.created.samples}
+                {' / '}
+                {demoSeedResult.existing.documents +
+                  demoSeedResult.existing.evidence +
+                  demoSeedResult.existing.samples}
               </span>
-              <span className="text-[var(--text-muted)]">docs./evid./amostras</span>
+              <span className="text-[var(--text-muted)]">docs/evid/amostras (novos/exist.)</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[var(--text-muted)] font-mono tabular-nums">
@@ -252,7 +244,7 @@ export function DashboardView({
           {demoSeedResult.failures.length > 0 && (
             <div className="mb-4 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-3 text-[12px] text-[var(--status-error-fg)]">
               {demoSeedResult.failures.map((f: string, i: number) => (
-                <div key={i} className="break-all">
+                <div key={i} className="break-words">
                   {f}
                 </div>
               ))}
@@ -292,12 +284,12 @@ export function DashboardView({
         <EmptyState
           icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
           title="Sua organização está pronta para operar"
-          description="Os 6 modelos nativos de documentos já estão ativos. Cadastre seu primeiro imóvel ou trabalho técnico, ou carregue um conjunto identificado como [DEMO] para explorar os fluxos de avaliação e perícia."
+          description="Comece cadastrando um cliente ou imóvel, inicie uma avaliação ou vistoria, ou anexe documentos a um dossiê. Todas as operações começam pela mesma central de criação."
           action={
             <>
-              <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
+              <Button variant="primary" onClick={() => onCreateJob(null)}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Criar primeiro trabalho
+                Começar configuração
               </Button>
               <Button variant="secondary" disabled={loadingDemo} onClick={onLoadDemo}>
                 {loadingDemo ? 'Carregando...' : 'Carregar dados [DEMO]'}

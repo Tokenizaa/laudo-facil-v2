@@ -56,6 +56,13 @@ export interface Organization {
   cnpj?: string;
   city?: string;
   state?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  technicalResponsible?: string;
+  professionalRegistration?: string;
+  onboardingCompleted?: boolean;
+  onboardingStep?: number;
   ownerUid: string;
   /** Marca a organização como cenário de demonstração. Somente definido na criação; atualizações comuns não podem alterá-lo. */
   isDemo?: boolean;
@@ -389,6 +396,8 @@ export interface TechnicalJob {
   reviewerName?: string;
   purpose?: string;
   objective?: string;
+  marketInfo?: string;
+  restrictions?: string;
   referenceDate?: string;
   dueDate?: string;
   artRrtNumber?: string;
