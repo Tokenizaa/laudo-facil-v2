@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
+import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -124,6 +125,11 @@ export default function App() {
   const [allEvidence, setAllEvidence] = useState<PropertyEvidence[]>([]);
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [loadingOrgData, setLoadingOrgData] = useState(false);
+  const [hasLoadedOrgData, setHasLoadedOrgData] = useState(false);
+  const [initialCreationPrompted, setInitialCreationPrompted] = useState(false);
+  const [showCreationFlow, setShowCreationFlow] = useState(false);
+  const [clientCreateRequest, setClientCreateRequest] = useState(0);
+  const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [showJobOnboarding, setShowJobOnboarding] = useState(false);
   const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
@@ -197,6 +203,7 @@ export default function App() {
   const refreshOrgData = useCallback(async () => {
     if (!activeOrg || !user) return;
     setLoadingOrgData(true);
+    setHasLoadedOrgData(false);
     try {
       const [cli, prop, jbs, profs, mems, tpls] = await Promise.all([
         listClients(activeOrg.id),
@@ -249,6 +256,7 @@ export default function App() {
       console.error('Erro ao atualizar dados da organização:', err);
     } finally {
       setLoadingOrgData(false);
+      setHasLoadedOrgData(true);
     }
   }, [activeOrg, user, selectedJob?.id, selectedProperty?.id, refreshQueue]);
 
@@ -293,7 +301,40 @@ export default function App() {
 
   const handleCreateJob = (modality?: JobModality | null) => {
     setOnboardingInitialModality(modality ?? null);
+    setShowCreationFlow(true);
+  };
+
+  const startWorkCreation = (modality: JobModality | null, propertyId?: string | null) => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(modality);
+    setOnboardingInitialPropertyId(propertyId ?? null);
     setShowJobOnboarding(true);
+  };
+
+  const startClientCreation = () => {
+    setShowCreationFlow(false);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('clients');
+    setClientCreateRequest((value) => value + 1);
+  };
+
+  const startPropertyCreation = () => {
+    setShowCreationFlow(false);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('properties');
+    setPropertyCreateRequest((value) => value + 1);
+  };
+
+  const startDocumentCreation = (propertyId: string) => {
+    const property = properties.find((item) => item.id === propertyId);
+    if (!property) return;
+    setShowCreationFlow(false);
+    setSelectedJob(null);
+    setSelectedProperty(property);
+    setDossierTab('documentacao');
+    setNav('properties');
   };
 
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
@@ -309,10 +350,21 @@ export default function App() {
   ) => {
     setShowJobOnboarding(false);
     setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
     await refreshOrgData();
     setSelectedProperty(null);
     setSelectedJob(job);
   };
+
+  useEffect(() => {
+    if (
+      activeOrg && hasLoadedOrgData && !loadingOrgData && !initialCreationPrompted &&
+      clients.length === 0 && properties.length === 0 && jobs.length === 0
+    ) {
+      setInitialCreationPrompted(true);
+      setShowCreationFlow(true);
+    }
+  }, [activeOrg?.id, hasLoadedOrgData, loadingOrgData, initialCreationPrompted, clients.length, properties.length, jobs.length]);
 
   const openPropertyDossier = (property: Property) => {
     setSelectedJob(null);
@@ -603,6 +655,7 @@ export default function App() {
                 onCloseDemoResult={() => setDemoSeedResult(null)}
                 onLoadDemo={handleLoadDemo}
                 onClearDemo={handleClearDemo}
+                clientsCount={clients.length}
                 onGoToProperties={() => navigateTo('properties')}
                 onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
@@ -617,6 +670,8 @@ export default function App() {
                 documents={allDocuments}
                 evidence={allEvidence}
                 onOpenDossier={openPropertyDossier}
+                openCreateRequest={propertyCreateRequest}
+                onRequestCreate={handleCreateJob}
                 onPropertyCreated={async (created, options) => {
                   openPropertyDossier(created);
                   if (options.startAutoResearch) {
@@ -657,6 +712,8 @@ export default function App() {
                 role={role}
                 clients={clients}
                 jobs={jobs}
+                openCreateRequest={clientCreateRequest}
+                onRequestCreate={handleCreateJob}
                 onRefresh={refreshOrgData}
               />
             ) : nav === 'jobs' ? (
@@ -701,6 +758,23 @@ export default function App() {
               />
             )}
           </main>
+
+          {showCreationFlow && (
+            <CreationFlow
+              properties={properties}
+              initialModality={onboardingInitialModality}
+              initialPropertyId={onboardingInitialPropertyId}
+              onClose={() => {
+                setShowCreationFlow(false);
+                setOnboardingInitialModality(null);
+                setOnboardingInitialPropertyId(null);
+              }}
+              onCreateClient={startClientCreation}
+              onCreateProperty={startPropertyCreation}
+              onCreateWork={startWorkCreation}
+              onAddDocument={startDocumentCreation}
+            />
+          )}
 
           {showJobOnboarding && (
             <JobCreationOnboarding
