@@ -147,13 +147,14 @@ export function JobCreationOnboarding({
   const [referenceDate, setReferenceDate] = useState(new Date().toISOString().slice(0, 10));
 
   const fillStep1 = useCallback(() => {
-    setJobTitle(scenario.job.title);
-    setModality(scenario.job.modality);
-    setPurpose('Garantia / Alienação fiduciária');
-    setJobDescription(scenario.job.objective || '');
-    setReferenceDate(scenario.job.referenceDate || new Date().toISOString().slice(0, 10));
-    markDemoFilled(1, ['jobTitle', 'modality', 'purpose', 'jobDescription', 'referenceDate']);
-  }, [scenario]);
+    const isValuation = modality.startsWith('avaliacao');
+    const demoJob = isValuation ? scenario.job : scenario.inspectionJob;
+    setJobTitle(demoJob.title);
+    setPurpose(isValuation ? 'Garantia / Alienação fiduciária' : 'Vistoria / Diagnóstico técnico');
+    setJobDescription(demoJob.objective || '');
+    setReferenceDate(demoJob.referenceDate || new Date().toISOString().slice(0, 10));
+    markDemoFilled(1, ['jobTitle', 'purpose', 'jobDescription', 'referenceDate']);
+  }, [scenario, modality]);
 
   const clearStep1 = useCallback(() => {
     clearDemoStep(1, [
@@ -304,14 +305,18 @@ export function JobCreationOnboarding({
   const [restrictions, setRestrictions] = useState('');
 
   const fillStep6 = useCallback(() => {
-    setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
-    setObjective(scenario.job.objective || '');
-    setDueDate(scenario.job.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    const isValuation = modality.startsWith('avaliacao');
+    const demoJob = isValuation ? scenario.job : scenario.inspectionJob;
+    if (isValuation) setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
+    setObjective(demoJob.objective || '');
+    setDueDate(demoJob.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
     setArtRrtNumber(scenario.technicalResponsible.artRrtPlaceholder);
-    setMarketInfo('Comparáveis de imóveis similares na mesma região (dados de teste).');
+    setMarketInfo(isValuation
+      ? 'Comparáveis de imóveis similares na mesma região (dados de teste).'
+      : 'Ambientes, elementos e condições a verificar no local (dados de teste).');
     setRestrictions('Acesso ao imóvel a combinar com o contratante.');
-    markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'artRrtNumber', 'marketInfo', 'restrictions']);
-  }, [scenario]);
+    markDemoFilled(6, ['objective', 'dueDate', 'artRrtNumber', 'marketInfo', 'restrictions', ...(isValuation ? ['valuationMethod'] : [])]);
+  }, [scenario, modality]);
 
   const clearStep6 = useCallback(() => {
     clearDemoStep(6, [
@@ -363,7 +368,7 @@ export function JobCreationOnboarding({
       case 5:
         return null; // documentos são opcionais
       case 6:
-        if (!objective.trim()) return 'Informe o objetivo da avaliação.';
+        if (!objective.trim()) return `Informe o objetivo ${modality.startsWith('avaliacao') ? 'da avaliação' : modality.startsWith('vistoria') ? 'da vistoria' : 'técnico'}.`;
         return null;
       case 7:
         return null;
@@ -457,12 +462,14 @@ export function JobCreationOnboarding({
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
         purpose: purpose.trim() || undefined,
-        objective: jobDescription.trim() || objective.trim() || undefined,
+        objective: objective.trim() || jobDescription.trim() || undefined,
+        marketInfo: marketInfo.trim() || undefined,
+        restrictions: restrictions.trim() || undefined,
         referenceDate,
         dueDate: dueDate || undefined,
         artRrtNumber: artRrtNumber.trim() || undefined,
-        valuationMethod,
-        notes: `${(jobDescription.trim() || objective.trim() || '').slice(0, 300)}${demoDataUsed ? ' [Demonstração]' : ''}`,
+        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        notes: `${jobDescription.trim() ? `Contexto inicial: ${jobDescription.trim().slice(0, 300)}` : ''}${demoDataUsed ? ' [Demonstração]' : ''}`.trim() || undefined,
         isDemo,
       });
 
@@ -475,10 +482,14 @@ export function JobCreationOnboarding({
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
         purpose: purpose.trim() || undefined,
-        objective: jobDescription.trim() || objective.trim() || undefined,
+        objective: objective.trim() || jobDescription.trim() || undefined,
+        marketInfo: marketInfo.trim() || undefined,
+        restrictions: restrictions.trim() || undefined,
         referenceDate,
         dueDate: dueDate || undefined,
-        valuationMethod,
+        artRrtNumber: artRrtNumber.trim() || undefined,
+        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        notes: `${jobDescription.trim() ? `Contexto inicial: ${jobDescription.trim().slice(0, 300)}` : ''}${demoDataUsed ? ' [Demonstração]' : ''}`.trim() || undefined,
         createdBy: '',
         createdAt: new Date().toISOString(),
       };
@@ -496,7 +507,7 @@ export function JobCreationOnboarding({
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
     apparentAge, parkingSpaces, bedrooms, bathrooms, floors, topography, infrastructure,
     surroundings, purpose, jobDescription, objective, modality, referenceDate, dueDate,
-    artRrtNumber, valuationMethod, demoDataUsed,
+    artRrtNumber, valuationMethod, marketInfo, restrictions, demoDataUsed,
   ]);
 
   // ---------------- Resumo da revisao ----------------
@@ -505,7 +516,7 @@ export function JobCreationOnboarding({
     items.push({ label: 'Trabalho', value: jobTitle.trim() || '(não informado)' });
     items.push({ label: 'Modalidade', value: MODALITY_LABELS[modality] });
     if (purpose.trim()) items.push({ label: 'Finalidade', value: purpose.trim() });
-    if (jobDescription.trim()) items.push({ label: 'Descrição / objetivo', value: jobDescription.trim() });
+    if (jobDescription.trim()) items.push({ label: 'Contexto inicial', value: jobDescription.trim() });
     const clientLabel =
       clients.find((c) => c.id === clientId)?.name ||
       (newClientName.trim() || '(não definido)');
@@ -524,9 +535,9 @@ export function JobCreationOnboarding({
     if (newPropPrivateArea.trim()) items.push({ label: 'Área privativa (m²)', value: newPropPrivateArea.trim() });
     if (newPropBuiltArea.trim()) items.push({ label: 'Área construída (m²)', value: newPropBuiltArea.trim() });
     if (parkingSpaces.trim()) items.push({ label: 'Vagas de garagem', value: parkingSpaces.trim() });
-    if (objective.trim()) items.push({ label: 'Objetivo da avaliação', value: objective.trim() });
-    items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
-    if (marketInfo.trim()) items.push({ label: 'Pesquisa de mercado', value: marketInfo.trim() });
+    if (objective.trim()) items.push({ label: modality.startsWith('avaliacao') ? 'Objetivo da avaliação' : modality.startsWith('vistoria') ? 'Objetivo da vistoria' : 'Objetivo técnico', value: objective.trim() });
+    if (modality.startsWith('avaliacao')) items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
+    if (marketInfo.trim()) items.push({ label: modality.startsWith('avaliacao') ? 'Pesquisa de mercado' : 'Informações técnicas complementares', value: marketInfo.trim() });
     if (restrictions.trim()) items.push({ label: 'Restrições', value: restrictions.trim() });
     if (demoDataUsed) items.push({ label: 'Tipo', value: 'Demonstração (fictício)' });
     return items;
@@ -763,7 +774,7 @@ export function JobCreationOnboarding({
           </select>
         </div>
         <div>
-          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Descrição / objetivo inicial</label>
+          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Contexto inicial / informações de referência</label>
           <textarea
             rows={3}
             value={jobDescription}
@@ -1173,10 +1184,12 @@ export function JobCreationOnboarding({
 
   function renderStep6() {
     const err = validateStep(6);
+    const isValuation = modality.startsWith('avaliacao');
+    const objectiveLabel = isValuation ? 'Objetivo da avaliação *' : modality.startsWith('vistoria') ? 'Objetivo da vistoria *' : 'Objetivo técnico *';
     return (
       <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
+          {isValuation && <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Metodo inicialmente considerado</label>
             <select
               value={valuationMethod}
@@ -1187,7 +1200,7 @@ export function JobCreationOnboarding({
                 <option key={m} value={m}>{METHOD_LABELS[m]}</option>
               ))}
             </select>
-          </div>
+          </div>}
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Prazo de entrega</label>
             <input
@@ -1199,7 +1212,7 @@ export function JobCreationOnboarding({
           </div>
         </div>
         <div>
-          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Objetivo da avaliacao *</label>
+          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">{objectiveLabel}</label>
           <textarea
             rows={3}
             value={objective}
@@ -1219,7 +1232,7 @@ export function JobCreationOnboarding({
             />
           </div>
           <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Informacoes para pesquisa de mercado</label>
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">{isValuation ? 'Informações para pesquisa de mercado' : 'Informações técnicas complementares'}</label>
             <input
               value={marketInfo}
               onChange={(e) => setMarketInfo(e.target.value)}
