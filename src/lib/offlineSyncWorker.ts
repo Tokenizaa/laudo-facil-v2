@@ -81,7 +81,7 @@ export async function syncPendingOfflineItems(orgId: string): Promise<{ synced: 
             await savePhoto(
               item.orgId,
               item.jobId,
-              item.payload as Parameters<typeof savePhoto>[2],
+              item.payload as unknown as Parameters<typeof savePhoto>[2],
               item.entityId,
             );
           }

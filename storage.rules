@@ -50,5 +50,14 @@ service firebase.storage {
         && kind in ['documents', 'evidence']
         && isActiveAdmin(orgId);
     }
+
+    // --- Catalogo de imagens de demonstracao (somente leitura para usuários autenticados) ---
+    match /demo/catalogo_imagens/{allPaths=**} {
+      allow read: if request.auth != null;
+      // Uploads do catalogo sao feitos por rotina administrativa; nao permitimos escrita direta via cliente.
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
   }
 }

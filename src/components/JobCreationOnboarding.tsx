@@ -38,6 +38,7 @@ import {
   DEMO_NOTE,
   DEMO_PREFIX,
   type DemoScenario,
+  type DemoScenarioType,
 } from '../data/demoFixtures';
 import {
   saveClient,
@@ -79,6 +80,8 @@ interface JobCreationOnboardingProps {
   initialModality?: JobModality | null;
   /** Imóvel pré-selecionado (ex.: ao abrir a partir do dossiê de um imóvel). */
   initialPropertyId?: string | null;
+  /** Tipo de cenário de demonstração pré-selecionado. */
+  initialScenarioType?: DemoScenarioType | null;
   onClose: () => void;
   onCreated: (job: TechnicalJob, createdProperty?: Property, createdClient?: Client) => void;
 }
@@ -90,10 +93,15 @@ export function JobCreationOnboarding({
   professionals,
   initialModality,
   initialPropertyId,
+  initialScenarioType,
   onClose,
   onCreated,
 }: JobCreationOnboardingProps) {
-  const scenario: DemoScenario = useMemo(() => buildDemoScenario(orgId, ''), [orgId]);
+  const scenarioType: DemoScenarioType = initialScenarioType ?? 'urbano';
+  const scenario: DemoScenario = useMemo(
+    () => buildDemoScenario(orgId, '', scenarioType),
+    [orgId, scenarioType],
+  );
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [saving, setSaving] = useState(false);
@@ -151,7 +159,7 @@ export function JobCreationOnboarding({
     setPurpose(scenario.job.purpose || '');
     setJobDescription(scenario.job.objective || '');
     setReferenceDate(scenario.job.referenceDate || new Date().toISOString().slice(0, 10));
-    markDemoFilled(1, ['jobTitle', 'modality', 'purpose', 'jobDescription', 'referenceDate']);
+    markDemoFilled(1, ['jobTitle', 'modality', 'purpose', 'jobDescription', 'referenceDate', 'scenarioType']);
   }, [scenario]);
 
   const clearStep1 = useCallback(() => {

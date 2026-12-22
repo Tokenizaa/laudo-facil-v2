@@ -166,7 +166,7 @@ export function ReportWorkspace({
     }
   };
 
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     const tpl = templates.find((t) => t.id === selectedTemplateId) || defaultTemplate;
     const reportObj: TechnicalReport = existing ?? {
       id: 'preview',
@@ -184,7 +184,7 @@ export function ReportWorkspace({
       conclusions,
       createdBy: '',
     };
-    const pdf = generateTechnicalReportPdf({
+    const pdf = await generateTechnicalReportPdf({
       organization: org,
       job,
       report: reportObj,

@@ -7,7 +7,7 @@ import {
   saveInspection,
   savePhoto,
 } from '../lib/dataService';
-import { compressImageFile, enqueueOfflineItem } from '../lib/offlineSync';
+import { enqueueOfflineItem } from '../lib/offlineSync';
 import {
   SEVERITY_LABELS,
   type ChecklistItem,
@@ -184,15 +184,14 @@ export function InspectionWorkspace({
     setSaving(true);
     setFeedback(null);
     try {
-      const dataUrl = await compressImageFile(file);
       const payload = {
         number: photos.length + 1,
         room: photoRoom.trim() || 'Ambiente não especificado',
         caption: photoCaption.trim() || file.name,
         takenDate: new Date().toISOString().slice(0, 10),
         findingId: linkedFindingId || undefined,
-        dataUrl,
-        mimeType: 'image/jpeg',
+        file,
+        propertyId: job.propertyId || job.id,
       };
       if (!isOnline) {
         await enqueueOfflineItem({
@@ -205,10 +204,10 @@ export function InspectionWorkspace({
           baseSyncVersion: 0,
         });
         await onQueueChanged();
-        setFeedback('Offline: foto comprimida salva na fila local.');
+        setFeedback('Offline: foto salva na fila local para upload.');
       } else {
         await savePhoto(orgId, job.id, payload);
-        setFeedback('Fotografia numerada e vinculada ao trabalho.');
+        setFeedback('Fotografia enviada para o Storage e vinculada ao trabalho.');
         await onRefresh();
       }
       setPhotoRoom('');

@@ -60,7 +60,7 @@ describe('Health check — readiness com dependencias indisponíveis', () => {
     );
     const nvidia = findDep(ready.dependencies, 'nvidia_nim');
     expect(nvidia?.status).toBe('degraded');
-    expect(nvidia?.code).toBe('NVIDIA_API_KEY_MISSING');
+    expect(nvidia?.code).toBe('NVIDIA_CONFIG_MISSING');
   });
 
   it('nao expoe segredos nas dependencias', async () => {

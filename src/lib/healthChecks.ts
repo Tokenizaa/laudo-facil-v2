@@ -138,8 +138,8 @@ async function checkNvidiaHealth(nvidiaInfo?: NvidiaInfoFn): Promise<DependencyH
       return {
         name: 'nvidia_nim',
         status: 'degraded',
-        code: 'NVIDIA_API_KEY_MISSING',
-        detail: 'NVIDIA_API_KEY nao configurada; sintese de texto indisponível.',
+        code: 'NVIDIA_CONFIG_MISSING',
+        detail: 'Credencial de provedor de IA nao configurada; sintese de texto indisponível.',
       };
     }
     return {

@@ -15,6 +15,7 @@ import {
   type TechnicalReport,
 } from '../types/domain.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
+import { loadOriginalFileBlob, blobToDataUrl } from '../lib/fileStorage.ts';
 
 export interface PdfBuildPayload {
   organization: Organization;
@@ -28,7 +29,7 @@ export interface PdfBuildPayload {
   photos: JobPhoto[];
 }
 
-export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
+export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
   const { organization, job, report, client, property, samples, calculations, findings, photos } = payload;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -124,14 +125,13 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
   doc.addPage();
   y = 26;
 
-  sections.forEach((sec) => {
+  for (const sec of sections) {
     ensureSpace(28);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12.5);
     doc.setTextColor(15, 23, 42);
     doc.text(`${sec.number}. ${sec.title}`, margin, y);
-    y += 2;
-    doc.setDrawColor(29, 78, 216);
+    y += 2;    doc.setDrawColor(29, 78, 216);
     doc.setLineWidth(0.5);
     doc.line(margin, y, margin + 28, y);
     y += 6;
@@ -238,23 +238,42 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
 
     // Auto-insert Photo Annex
     if (sec.autoSource === 'photos' && photos.length > 0) {
-      photos.forEach((p, idx) => {
+      for (const p of photos) {
         ensureSpace(72);
         doc.setDrawColor(226, 232, 240);
         doc.rect(margin, y, usableWidth, 62);
-        if (p.dataUrl && p.dataUrl.startsWith('data:image/')) {
+        let imageDataUrl: string | undefined;
+        // Nova foto com arquivo no Storage: carrega o binario e converte para data URL.
+        if (p.storagePath && p.storageBackend !== 'metadata_only') {
           try {
-            const fmt = p.dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
-            doc.addImage(p.dataUrl, fmt, margin + 4, y + 4, 72, 54);
+            const blob = await loadOriginalFileBlob({
+              storageBackend: p.storageBackend,
+              storagePath: p.storagePath,
+            });
+            imageDataUrl = await blobToDataUrl(blob);
+          } catch {
+            imageDataUrl = undefined;
+          }
+        } else if (p.dataUrl && p.dataUrl.startsWith('data:image/')) {
+          // Registro legado com dataUrl (Base64) — mantido para compatibilidade.
+          imageDataUrl = p.dataUrl;
+        }
+        if (imageDataUrl) {
+          try {
+            const fmt = imageDataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+            doc.addImage(imageDataUrl, fmt, margin + 4, y + 4, 72, 54);
           } catch {
             doc.setFontSize(8);
             doc.text('[Imagem não renderizável]', margin + 12, y + 32);
           }
+        } else {
+          doc.setFontSize(8);
+          doc.text('[Arquivo da foto não disponível]', margin + 12, y + 32);
         }
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9.5);
         doc.setTextColor(15, 23, 42);
-        doc.text(`Foto ${String(p.number ?? idx + 1).padStart(2, '0')} — ${p.room}`, margin + 82, y + 12);
+        doc.text(`Foto ${String(p.number ?? 0).padStart(2, '0')} — ${p.room}`, margin + 82, y + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.8);
         doc.setTextColor(51, 65, 85);
@@ -263,7 +282,7 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
         doc.setTextColor(100, 116, 139);
         doc.text(`Data do registro: ${p.takenDate || 'Não informada'}`, margin + 82, y + 52);
         y += 68;
-      });
+      }
     }
 
     // Conclusion block highlight
@@ -280,7 +299,7 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
     }
 
     y += 4;
-  });
+  }
 
   // Signature block
   ensureSpace(32);

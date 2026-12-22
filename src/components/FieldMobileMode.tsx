@@ -9,7 +9,6 @@ import {
   savePhoto,
 } from '../lib/dataService';
 import {
-  compressImageFile,
   detectSyncConflict,
   enqueueOfflineItem,
   removeOfflineItem,
@@ -18,7 +17,12 @@ import {
   type OfflineQueueItem,
 } from '../lib/offlineSync';
 import { toUserFriendlyError } from '../lib/userMessages';
-import { MODALITY_LABELS, type Property, type TechnicalJob } from '../types/domain';
+import {
+  MODALITY_LABELS,
+  type CreateJobPhotoInput,
+  type Property,
+  type TechnicalJob,
+} from '../types/domain';
 import { useOnlineStatus } from './PWAInstallButton';
 
 interface FieldMobileModeProps {
@@ -144,14 +148,13 @@ export function FieldMobileMode({
     if (!file || !selectedJobId) return;
     const localPhotoId = makeLocalId('pho');
     try {
-      const dataUrl = await compressImageFile(file);
-      const payload = {
+      const payload: CreateJobPhotoInput = {
         number: Date.now() % 1000,
         room: room.trim() || 'Campo',
         caption: note.trim() || `Foto de campo — ${new Date().toLocaleTimeString('pt-BR')}`,
         takenDate: new Date().toISOString().slice(0, 10),
-        dataUrl,
-        mimeType: 'image/jpeg',
+        file,
+        propertyId: selectedJobId,
       };
       if (isOnline) {
         try {
@@ -164,7 +167,7 @@ export function FieldMobileMode({
             jobId: selectedJobId,
             entityType: 'photo',
             entityId: localPhotoId,
-            payload,
+            payload: { ...payload } as Record<string, unknown>,
             baseSyncVersion: 0,
           });
           await onRefreshQueue();
@@ -177,7 +180,7 @@ export function FieldMobileMode({
           jobId: selectedJobId,
           entityType: 'photo',
           entityId: localPhotoId,
-          payload,
+          payload: { ...payload } as Record<string, unknown>,
           baseSyncVersion: 0,
         });
         await onRefreshQueue();
@@ -255,7 +258,7 @@ export function FieldMobileMode({
           await savePhoto(
             item.orgId,
             item.jobId,
-            item.payload as Parameters<typeof savePhoto>[2],
+            item.payload as unknown as Parameters<typeof savePhoto>[2],
             item.entityId,
           );
         }
