@@ -6,6 +6,7 @@ import {
   Camera,
   ChevronDown,
   FileText,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -32,7 +33,9 @@ import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
+import { TutorialsView } from './components/TutorialsView';
 import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
+import { isEmailVerificationPending } from './lib/authValidation';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
 import {
   determineInitialOnboardingStep,
@@ -84,6 +87,7 @@ type NavKey =
   | 'jobs'
   | 'field'
   | 'intelligence'
+  | 'tutorials'
   | 'documents'
   | 'team'
   | 'settings';
@@ -94,6 +98,7 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
   { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
+  { key: 'tutorials', label: 'Tutoriais', icon: GraduationCap },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
@@ -110,6 +115,7 @@ const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDa
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(false);
   const [availableOrgs, setAvailableOrgs] = useState<Organization[]>([]);
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
@@ -145,49 +151,62 @@ export default function App() {
   const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
   const [demoSeedResult, setDemoSeedResult] = useState<DemoSeedResult | null>(null);
 
+  const loadVerifiedUserOrgs = useCallback(async () => {
+    try {
+      const profile = await getOrCreateUserProfile();
+      const orgIds = Array.from(
+        new Set([
+          ...(profile?.orgIds ?? []),
+          ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+        ]),
+      );
+      const loadedOrgs: Organization[] = [];
+      for (const oid of orgIds) {
+        try {
+          const o = await fetchOrganization(oid);
+          if (o) loadedOrgs.push(o);
+        } catch {
+          // ignore inaccessible org id
+        }
+      }
+      setAvailableOrgs(loadedOrgs);
+      if (loadedOrgs.length > 0) {
+        const preferred =
+          loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+        setActiveOrg(preferred);
+      }
+    } catch (err) {
+      console.error('Erro ao carregar perfil:', err);
+    }
+  }, []);
+
   useEffect(() => {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
-        try {
-          const profile = await getOrCreateUserProfile();
-          const orgIds = Array.from(
-            new Set([
-              ...(profile?.orgIds ?? []),
-              ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
-            ]),
-          );
-          const loadedOrgs: Organization[] = [];
-          for (const oid of orgIds) {
-            try {
-              const o = await fetchOrganization(oid);
-              if (o) loadedOrgs.push(o);
-            } catch {
-              // ignore inaccessible org id
-            }
-          }
-          setAvailableOrgs(loadedOrgs);
-          if (loadedOrgs.length > 0) {
-            const preferred =
-              loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
-            setActiveOrg(preferred);
-          }
-        } catch (err) {
-          console.error('Erro ao carregar perfil:', err);
+        if (isEmailVerificationPending(u)) {
+          setActiveOrg(null);
+          setAvailableOrgs([]);
+          setMembershipStatus('unknown');
+          setHasLoadedOrgData(false);
+          setAuthReady(true);
+          return;
         }
+        await loadVerifiedUserOrgs();
       } else {
         setActiveOrg(null);
         setAvailableOrgs([]);
+        setEmailVerifiedOverride(false);
         setMembershipStatus('unknown');
         setOnboardingStepOverride(null);
         setOnboardingPausedForSession(false);
         setHasLoadedOrgData(false);
       }
-        setAuthReady(true);
+      setAuthReady(true);
     });
     return unsub;
-  }, []);
+  }, [loadVerifiedUserOrgs]);
 
   const refreshQueue = useCallback(async () => {
     if (!activeOrg) return;
@@ -453,6 +472,23 @@ export default function App() {
     );
   }
 
+  if (isEmailVerificationPending(user) && !emailVerifiedOverride) {
+    return (
+      <ErrorBoundary>
+        <AuthGate
+          mode="verify_email"
+          pendingUser={user}
+          onVerified={(verifiedUser) => {
+            setEmailVerifiedOverride(true);
+            setUser(verifiedUser);
+            void loadVerifiedUserOrgs();
+          }}
+          onOrgReady={(org) => setActiveOrg(org)}
+        />
+      </ErrorBoundary>
+    );
+  }
+
   if (!activeOrg) {
     return (
       <ErrorBoundary>
@@ -711,7 +747,20 @@ export default function App() {
           {/* Mobile utility strip. Primary mobile navigation stays in the bottom bar. */}
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('tutorials')}
+                aria-label="Abrir Tutoriais"
+                title="Tutoriais"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'tutorials'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              </button>
               <ThemeSwitcher variant="compact" />
               <PWAInstallButton />
               <button
@@ -886,6 +935,12 @@ export default function App() {
                 jobs={jobs}
                 initialPropertyId={null}
                 onOpenPropertyDossier={openPropertyDossier}
+              />
+            ) : nav === 'tutorials' ? (
+              <TutorialsView
+                org={activeOrg}
+                userId={user.uid}
+                onNavigateToSection={(target) => navigateTo(target)}
               />
             ) : nav === 'team' ? (
               <TeamAndAuditView

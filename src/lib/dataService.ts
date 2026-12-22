@@ -260,6 +260,8 @@ export async function verifyActiveOrgAccess(
   return member;
 }
 
+const inFlightOrgCreations = new Map<string, Promise<Organization>>();
+
 export async function createOrganization(input: OrganizationCreateInput): Promise<Organization> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
@@ -267,75 +269,91 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
   if (trimmedName.length < 2) {
     throw new Error('Informe o nome da empresa ou atuação profissional (mínimo de 2 caracteres).');
   }
-  const orgId = makeId('org');
-  const batch = writeBatch(db);
-  const orgRef = doc(db, 'organizations', orgId);
-  const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
-  const userRef = doc(db, 'users', user.uid);
 
-  const userSnap = await getDoc(userRef);
-  const currentOrgIds = Array.isArray(userSnap.data()?.orgIds)
-    ? (userSnap.data()?.orgIds as string[])
-    : [];
-  const nextOrgIds = Array.from(new Set([...currentOrgIds, orgId])).slice(0, 10);
+  const dedupeKey = `${user.uid}:${trimmedName.toLowerCase()}`;
+  const pending = inFlightOrgCreations.get(dedupeKey);
+  if (pending) {
+    return pending;
+  }
 
-  const sanitizedOrg = sanitizeOrganizationFields({
-    ...input,
-    name: trimmedName,
-    onboardingCompleted: input.onboardingCompleted ?? false,
-    onboardingStep: input.onboardingStep ?? 2,
-  });
+  const run = (async (): Promise<Organization> => {
+    const orgId = makeId('org');
+    const batch = writeBatch(db);
+    const orgRef = doc(db, 'organizations', orgId);
+    const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
+    const userRef = doc(db, 'users', user.uid);
 
-  batch.set(orgRef, {
-    ...sanitizedOrg,
-    ownerUid: user.uid,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  batch.set(memberRef, {
-    uid: user.uid,
-    displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
-    email: (user.email || '').slice(0, 180),
-    role: 'admin',
-    status: 'ativo',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+    const userSnap = await getDoc(userRef);
+    const currentOrgIds = Array.isArray(userSnap.data()?.orgIds)
+      ? (userSnap.data()?.orgIds as string[])
+      : [];
+    const nextOrgIds = Array.from(new Set([...currentOrgIds, orgId])).slice(0, 10);
 
-  if (userSnap.exists()) {
-    batch.update(userRef, {
-      defaultOrgId: orgId,
-      orgIds: nextOrgIds,
-      updatedAt: serverTimestamp(),
+    const sanitizedOrg = sanitizeOrganizationFields({
+      ...input,
+      name: trimmedName,
+      onboardingCompleted: input.onboardingCompleted ?? false,
+      onboardingStep: input.onboardingStep ?? 2,
     });
-  } else {
-    batch.set(userRef, {
-      uid: user.uid,
-      displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
-      email: (user.email || '').slice(0, 180),
-      defaultOrgId: orgId,
-      orgIds: nextOrgIds,
+
+    batch.set(orgRef, {
+      ...sanitizedOrg,
+      ownerUid: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-  }
+    batch.set(memberRef, {
+      uid: user.uid,
+      displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
+      email: (user.email || '').slice(0, 180),
+      role: 'admin',
+      status: 'ativo',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
 
-  try {
-    await batch.commit();
-    // Confirm active membership immediately so downstream onboarding steps never fail silently
-    const memberSnap = await getDoc(memberRef);
-    if (!memberSnap.exists() || memberSnap.data()?.status !== 'ativo') {
-      throw new Error('Organização criada, mas não foi possível confirmar seu vínculo ativo.');
+    if (userSnap.exists()) {
+      batch.update(userRef, {
+        defaultOrgId: orgId,
+        orgIds: nextOrgIds,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(userRef, {
+        uid: user.uid,
+        displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
+        email: (user.email || '').slice(0, 180),
+        defaultOrgId: orgId,
+        orgIds: nextOrgIds,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
     }
-    await logAudit(orgId, 'create', 'organization', orgId, `Organização "${trimmedName}" criada.`);
-    return {
-      id: orgId,
-      ...(sanitizedOrg as Omit<Organization, 'id' | 'ownerUid'>),
-      name: trimmedName,
-      ownerUid: user.uid,
-    };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `organizations/${orgId}`);
+
+    try {
+      await batch.commit();
+      // Confirm active membership immediately so downstream onboarding steps never fail silently
+      const memberSnap = await getDoc(memberRef);
+      if (!memberSnap.exists() || memberSnap.data()?.status !== 'ativo') {
+        throw new Error('Organização criada, mas não foi possível confirmar seu vínculo ativo.');
+      }
+      await logAudit(orgId, 'create', 'organization', orgId, `Organização "${trimmedName}" criada.`);
+      return {
+        id: orgId,
+        ...(sanitizedOrg as Omit<Organization, 'id' | 'ownerUid'>),
+        name: trimmedName,
+        ownerUid: user.uid,
+      };
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `organizations/${orgId}`);
+    }
+  })();
+
+  inFlightOrgCreations.set(dedupeKey, run);
+  try {
+    return await run;
+  } finally {
+    inFlightOrgCreations.delete(dedupeKey);
   }
 }
 
