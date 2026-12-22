@@ -630,7 +630,7 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex w-full h-full min-h-0 bg-canvas overflow-hidden relative">
+    <div className="flex w-full h-full min-h-0 max-h-full bg-canvas overflow-hidden relative">
       {/* Column 1: Conversations list (collapsible on tablet/desktop, standalone screen on mobile) */}
       <div
         className={`${
@@ -641,7 +641,7 @@ export function ChatWorkspace({
             : desktopListOpen
               ? 'block w-full'
               : 'block w-full md:hidden'
-        } md:w-[290px] lg:w-[304px] shrink-0 h-full`}
+        } md:w-[270px] lg:w-[280px] shrink-0 h-full min-h-0`}
       >
         <ConversationSidebar
           conversations={conversations}
@@ -785,9 +785,9 @@ export function ChatWorkspace({
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 lg:px-10 py-5"
         >
-          <div className="max-w-[920px] w-full mx-auto space-y-4">
+          <div className="w-full max-w-[1180px] mx-auto space-y-7">
             {hasMore && (
               <div className="flex justify-center">
                 <button
@@ -851,7 +851,7 @@ export function ChatWorkspace({
         {/* Interactive Confirmation / Disambiguation Card */}
         {pendingAction && (
           <div className="px-3 sm:px-6 lg:px-8 pb-2 shrink-0">
-            <div className="max-w-[920px] w-full mx-auto rounded-xl border border-[var(--accent-primary)]/40 bg-surface p-3 shadow-sm space-y-2.5">
+            <div className="w-full max-w-[1180px] mx-auto rounded-xl border border-[var(--accent-primary)]/40 bg-surface p-3 shadow-sm space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-semibold text-ink">
                   {pendingAction.kind === 'confirm'
@@ -912,7 +912,7 @@ export function ChatWorkspace({
 
         {/* Sticky bottom composer */}
         <div className="shrink-0 bg-surface border-t border-line">
-          <div className="max-w-[920px] w-full mx-auto">
+          <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-7 lg:px-10">
             <MessageComposer
               agents={hiredAgents}
               disabled={!canWrite}
