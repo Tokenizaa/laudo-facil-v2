@@ -222,6 +222,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Cliente cadastrado durante a criação do trabalho.`");
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Imóvel cadastrado durante a criação do trabalho.`");
     expect(code).toContain('setDemoDocumentsPreview(true)');
+    expect(code.match(/}, \\[demoFilled\\]\\);/g)?.length).toBe(6);
   });
 
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
