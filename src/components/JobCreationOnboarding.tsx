@@ -104,6 +104,7 @@ export function JobCreationOnboarding({
 
   // Campos preenchidos com dados de teste, por etapa. Deriva se dados de teste foram usados.
   const [demoFilled, setDemoFilled] = useState<Map<OnboardingStep, Set<string>>>(new Map());
+  const [demoDocumentsPreview, setDemoDocumentsPreview] = useState(false);
   const demoDataUsed = useMemo(
     () => Array.from(demoFilled.values()).some((fields) => fields.size > 0),
     [demoFilled],
@@ -148,7 +149,7 @@ export function JobCreationOnboarding({
   const fillStep1 = useCallback(() => {
     setJobTitle(scenario.job.title);
     setModality(scenario.job.modality);
-    setPurpose(scenario.job.purpose || '');
+    setPurpose('Garantia / Alienação fiduciária');
     setJobDescription(scenario.job.objective || '');
     setReferenceDate(scenario.job.referenceDate || new Date().toISOString().slice(0, 10));
     markDemoFilled(1, ['jobTitle', 'modality', 'purpose', 'jobDescription', 'referenceDate']);
@@ -175,6 +176,7 @@ export function JobCreationOnboarding({
 
   const fillStep2 = useCallback(() => {
     // Cadastra um cliente ficticio novo (nao seleciona um real existente).
+    setClientId('');
     setNewClientType('PF');
     setNewClientName(scenario.client.name);
     setNewClientDocument(scenario.client.document || '');
@@ -209,6 +211,7 @@ export function JobCreationOnboarding({
   const [newPropUsefulArea, setNewPropUsefulArea] = useState('');
 
   const fillStep3 = useCallback(() => {
+    setPropertyId('');
     setNewPropCategory(scenario.property.category);
     setNewPropType(scenario.property.propertyType);
     setNewPropTitle(scenario.property.title);
@@ -252,7 +255,7 @@ export function JobCreationOnboarding({
   const [surroundings, setSurroundings] = useState('');
 
   const fillStep4 = useCallback(() => {
-    setConstructiveStandard(scenario.property.constructiveStandard || '');
+    setConstructiveStandard(scenario.property.constructiveStandard === 'Médio' ? 'Medio' : scenario.property.constructiveStandard || '');
     setConservationState(scenario.property.conservationState || '');
     setApparentAge(String(scenario.property.apparentAge ?? ''));
     setParkingSpaces(String(scenario.property.parkingSpaces ?? ''));
@@ -283,10 +286,12 @@ export function JobCreationOnboarding({
   // ---------------- Etapa 5 - Documentos e evidencias ----------------
   // Os documentos de demonstracao sao exemplos ilustrativos (metadata_only), sem arquivo real.
   const fillStep5 = useCallback(() => {
+    setDemoDocumentsPreview(true);
     markDemoFilled(5, ['documents']);
   }, []);
 
   const clearStep5 = useCallback(() => {
+    setDemoDocumentsPreview(false);
     clearDemoStep(5, [{ field: 'documents', run: () => {} }]);
   }, []);
 
@@ -302,9 +307,10 @@ export function JobCreationOnboarding({
     setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
     setObjective(scenario.job.objective || '');
     setDueDate(scenario.job.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    setArtRrtNumber(scenario.technicalResponsible.artRrtPlaceholder);
     setMarketInfo('Comparáveis de imóveis similares na mesma região (dados de teste).');
     setRestrictions('Acesso ao imóvel a combinar com o contratante.');
-    markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'marketInfo', 'restrictions']);
+    markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'artRrtNumber', 'marketInfo', 'restrictions']);
   }, [scenario]);
 
   const clearStep6 = useCallback(() => {
@@ -395,7 +401,7 @@ export function JobCreationOnboarding({
           phone: newClientPhone.trim() || undefined,
           city: newPropCity.trim() || undefined,
           state: newPropState.trim() || undefined,
-          notes: `${DEMO_NOTE} Cliente cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
+          notes: demoDataUsed ? `${DEMO_NOTE} Cliente cadastrado durante a criação do trabalho.` : 'Cliente cadastrado durante a criação do trabalho.',
           isDemo: demoDataUsed,
         });
         resolvedClientId = id;
@@ -413,6 +419,7 @@ export function JobCreationOnboarding({
           propertyType: newPropType.trim() || 'Apartamento',
           purpose,
           clientId: resolvedClientId,
+          requesterName: requesterName.trim() || newClientName.trim() || undefined,
           address: newPropAddress.trim() || undefined,
           street: newPropAddress.trim() || undefined,
           neighborhood: newPropNeighborhood.trim() || undefined,
@@ -433,7 +440,7 @@ export function JobCreationOnboarding({
           topography: topography.trim() || undefined,
           infrastructure: infrastructure.trim() || undefined,
           surroundings: surroundings.trim() || undefined,
-          notes: `${DEMO_NOTE} Imovel cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
+          notes: demoDataUsed ? `${DEMO_NOTE} Imóvel cadastrado durante a criação do trabalho.` : 'Imóvel cadastrado durante a criação do trabalho.',
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
@@ -783,7 +790,10 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cliente cadastrado</label>
             <select
               value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
+              onChange={(e) => {
+              setClientId(e.target.value);
+              if (e.target.value) clearStep2();
+            }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar cliente existente</option>
@@ -809,7 +819,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Nome *</label>
             <input
               value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
+              onChange={(e) => { setNewClientName(e.target.value); if (e.target.value.trim()) setClientId(''); }}
               placeholder={newClientType === 'PF' ? 'Maria Silva Santos' : 'Construtora Exemplo Ltda.'}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -870,7 +880,10 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Imóvel cadastrado</label>
             <select
               value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
+              onChange={(e) => {
+              setPropertyId(e.target.value);
+              if (e.target.value) clearStep3();
+            }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar imóvel existente</option>
@@ -895,7 +908,7 @@ export function JobCreationOnboarding({
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Identificação / título do imóvel *</label>
           <input
             value={newPropTitle}
-            onChange={(e) => setNewPropTitle(e.target.value)}
+            onChange={(e) => { setNewPropTitle(e.target.value); if (e.target.value.trim()) setPropertyId(''); }}
             placeholder="Ex.: Apartamento Residencial — Jardim Paulista"
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
           />
@@ -944,7 +957,7 @@ export function JobCreationOnboarding({
               onChange={(e) => setNewPropState(e.target.value)}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono bg-[var(--bg-surface)]"
             >
-              {['SP','RJ','MG','RS','PR','SC','BA','GO','DF'].map((uf) => (
+              {['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map((uf) => (
                 <option key={uf} value={uf}>{uf}</option>
               ))}
             </select>
@@ -1115,37 +1128,44 @@ export function JobCreationOnboarding({
     return (
       <div className="space-y-4">
         <p className="text-[14px] text-[var(--text-muted)]">
-          Nesta etapa de demonstracao os documentos sao exemplos ilustrativos (registro apenas,
-          sem arquivo real). Em um trabalho real, anexe os documentos originais no dossie.
+          Os documentos e evidências abaixo são registros ilustrativos de demonstração, sem arquivos oficiais.
+          Clique em preencher para carregar a prévia; nada será persistido nesta etapa.
         </p>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
-          <p className="font-medium text-[14px] text-[var(--text-primary)]">Documentos de exemplo vinculados ao imóvel:</p>
-          {scenario.documents.map((d) => (
-            <div key={d.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
-              <div className="min-w-0">
-                <p className="font-medium text-[var(--text-primary)] truncate">{d.name}</p>
-                <p className="text-[12px] text-[var(--text-muted)]">{d.category} · {d.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : d.storageBackend}</p>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+        {demoDocumentsPreview ? (
+          <>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
+              <p className="font-medium text-[14px] text-[var(--text-primary)]">Documentos de exemplo vinculados ao imóvel:</p>
+              {scenario.documents.map((d) => (
+                <div key={d.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)] truncate">{d.name}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">{d.category} · {d.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : d.storageBackend}</p>
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
-          <p className="font-medium text-[14px] text-[var(--text-primary)]">Evidências de exemplo:</p>
-          {scenario.evidence.map((e) => (
-            <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
-              <div className="min-w-0">
-                <p className="font-medium text-[var(--text-primary)] truncate">{e.title}</p>
-                <p className="text-[12px] text-[var(--text-muted)]">{e.kind} · {e.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : e.storageBackend}</p>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
+              <p className="font-medium text-[14px] text-[var(--text-primary)]">Evidências de exemplo:</p>
+              {scenario.evidence.map((e) => (
+                <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)] truncate">{e.title}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">{e.kind} · {e.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : e.storageBackend}</p>
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="text-[13px] text-[var(--text-muted)]">
-          Nenhum arquivo real e simulado. Os documentos acima sao identificados como ficticios e
-          nao constituem documentos oficiais.
-        </p>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Nenhum arquivo real é simulado. Os itens são metadados ilustrativos e não constituem documentos oficiais.
+            </p>
+          </>
+        ) : (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-5 text-[13px] text-[var(--text-muted)]">
+            A prévia de documentos e evidências de demonstração ainda não foi carregada.
+          </div>
+        )}
         {demoButtons(fillStep5, clearStep5, 'documentos')}
       </div>
     );
