@@ -1,8 +1,9 @@
-import { Building2, LogIn, Plus } from 'lucide-react';
+import { Building2, LogIn, Mail, Plus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { createOrganization } from '../lib/dataService';
 import { signInWithGoogle } from '../lib/firebase';
 import type { Organization } from '../types/domain';
+import { EmailRegistrationForm } from './EmailVerificationScreen';
 import { PWAInstallButton } from './PWAInstallButton';
 import { AlertBanner, Button, Field, Input, ThemeSwitcher } from './ui/DesignSystem';
 
@@ -21,6 +22,7 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
   const [city, setCity] = useState('São Paulo');
   const [stateCode, setStateCode] = useState('SP');
   const [creating, setCreating] = useState(false);
+  const [showRegistration, setShowRegistration] = useState(false);
 
   const handleLogin = async () => {
     setError(null);
@@ -73,6 +75,13 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
     } finally {
       setCreating(false);
     }
+  };
+
+  const handleRegistered = (email: string) => {
+    setError(null);
+    setShowRegistration(false);
+    // O fluxo de verificação de e-mail é gerenciado pelo App.tsx via onAuthStateChanged.
+    // Apenas sinaliza que o cadastro foi iniciado.
   };
 
   return (
@@ -135,33 +144,61 @@ export function AuthGate({ mode, onOrgReady, availableOrgs = [], onSelectOrg }: 
         <div className="my-auto py-8 max-w-md w-full mx-auto">
           {mode === 'login' ? (
             <>
-              <h2 className="font-display text-[28px] sm:text-[30px] font-bold text-[var(--text-primary)] tracking-tight">
-                Acesso profissional
-              </h2>
-              <p className="mt-3 text-[16px] text-[var(--text-secondary)] leading-relaxed">
-                Entre com sua conta Google para acessar sua organização, trabalhos técnicos, pesquisas de mercado e laudos versionados.
-              </p>
+              {showRegistration ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setShowRegistration(false)}
+                    className="w-full text-left text-sm text-[var(--text-muted)] mb-4"
+                  >
+                    ← Voltar ao login
+                  </Button>
+                  <EmailRegistrationForm onRegistered={handleRegistered} />
+                </>
+              ) : (
+                <>
+                  <h2 className="font-display text-[28px] sm:text-[30px] font-bold text-[var(--text-primary)] tracking-tight">
+                    Acesso profissional
+                  </h2>
+                  <p className="mt-3 text-[16px] text-[var(--text-secondary)] leading-relaxed">
+                    Entre com sua conta Google ou crie uma nova conta com e-mail e senha para acessar
+                    sua organização, trabalhos técnicos, pesquisas de mercado e laudos versionados.
+                  </p>
 
-              {error && (
-                <AlertBanner tone="error" className="mt-5">
-                  {error}
-                </AlertBanner>
+                  {error && (
+                    <AlertBanner tone="error" className="mt-5">
+                      {error}
+                    </AlertBanner>
+                  )}
+
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={signingIn}
+                    onClick={handleLogin}
+                    className="mt-4 w-full"
+                  >
+                    <LogIn className="h-5 w-5" aria-hidden="true" />
+                    {signingIn ? 'Autenticando...' : 'Entrar com Google'}
+                  </Button>
+
+                  <div className="mt-5 flex items-center gap-3 w-full">
+                    <Button
+                      variant="ghost"
+                      size="lg"
+                      onClick={() => setShowRegistration(true)}
+                      className="w-full"
+                    >
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />
+                      Criar conta com e-mail
+                    </Button>
+                  </div>
+
+                  <p className="mt-6 text-[15px] text-[var(--text-muted)] leading-relaxed">
+                    Isolamento rigoroso por organização (multi-tenant), registro de auditoria imutável e proteção de dados conforme LGPD.
+                  </p>
+                </>
               )}
-
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={signingIn}
-                onClick={handleLogin}
-                className="mt-7 w-full"
-              >
-                <LogIn className="h-5 w-5" aria-hidden="true" />
-                {signingIn ? 'Autenticando...' : 'Entrar com Google'}
-              </Button>
-
-              <p className="mt-6 text-[15px] text-[var(--text-muted)] leading-relaxed">
-                Isolamento rigoroso por organização (multi-tenant), registro de auditoria imutável e proteção de dados conforme LGPD.
-              </p>
             </>
           ) : (
             <>

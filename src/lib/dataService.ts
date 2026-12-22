@@ -13,6 +13,7 @@ import {
   writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
+
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import {
   buildDemoScenario,
@@ -33,6 +34,7 @@ import type {
   InspectionFinding,
   InspectionRecord,
   JobPhoto,
+  CreateJobPhotoInput,
   MarketListingCandidate,
   MarketResearchLifecycleStatus,
   MarketSample,
@@ -40,6 +42,8 @@ import type {
   MemberRole,
   OrgMember,
   Organization,
+  OrganizationCreateInput,
+  OrganizationUpdatePatch,
   Professional,
   Property,
   PropertyDocument,
@@ -55,7 +59,7 @@ import type {
   UserProfile,
   ValuationEvidenceLink,
 } from '../types/domain.ts';
-import { removeOriginalFile } from './fileStorage.ts';
+import { removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
 import { auth, db, handleFirestoreError, OperationType } from './firebase.ts';
 import { evaluateMemberChange } from './governance.ts';
 
@@ -164,72 +168,111 @@ export async function getOrCreateUserProfile(): Promise<UserProfile | null> {
   }
 }
 
-export async function createOrganization(input: {
-  name: string;
-  cnpj?: string;
-  city?: string;
-  state?: string;
-}): Promise<Organization> {
+export async function createOrganization(input: OrganizationCreateInput): Promise<Organization> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
-  const orgId = makeId('org');
-  const batch = writeBatch(db);
-  const orgRef = doc(db, 'organizations', orgId);
-  const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
-  const userRef = doc(db, 'users', user.uid);
 
-  const userSnap = await getDoc(userRef);
-  const currentOrgIds = Array.isArray(userSnap.data()?.orgIds)
-    ? (userSnap.data()?.orgIds as string[])
-    : [];
-  const nextOrgIds = Array.from(new Set([...currentOrgIds, orgId])).slice(0, 10);
-
-  const orgPayload = stripUndefined({
+  const orgPayloadBase = stripUndefined({
     name: input.name.trim().slice(0, 160),
     cnpj: input.cnpj?.trim().slice(0, 32),
     city: input.city?.trim().slice(0, 100),
     state: input.state?.trim().slice(0, 10),
     ownerUid: user.uid,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    ...(input.isDemo !== undefined ? { isDemo: Boolean(input.isDemo) } : {}),
   });
 
-  batch.set(orgRef, orgPayload);
-  batch.set(memberRef, {
-    uid: user.uid,
-    displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
-    email: (user.email || '').slice(0, 180),
-    role: 'admin',
-    status: 'ativo',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  // Idempotente: se o usuário já tem uma organização padrão e ela existe, reutiliza.
+  const existingProfile = await getOrCreateUserProfile();
+  if (existingProfile?.defaultOrgId) {
+    const existingOrg = await fetchOrganization(existingProfile.defaultOrgId);
+    if (existingOrg) return existingOrg;
+  }
 
-  if (userSnap.exists()) {
-    batch.update(userRef, {
-      defaultOrgId: orgId,
-      orgIds: nextOrgIds,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    batch.set(userRef, {
+  const orgId = makeId('org');
+  const orgRef = doc(db, 'organizations', orgId);
+  const memberRef = doc(db, 'organizations', orgId, 'members', user.uid);
+  const userRef = doc(db, 'users', user.uid);
+
+  const displayName = (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120);
+  const email = (user.email || '').slice(0, 180);
+
+  // Transação atômica: organização + vínculo fundador + perfil de usuário, tudo ou nada.
+  await runTransaction(db, async (tx) => {
+    const userSnap = await tx.get(userRef);
+    const currentOrgIds = Array.isArray(userSnap.data()?.orgIds)
+      ? (userSnap.data()?.orgIds as string[])
+      : [];
+    const nextOrgIds = Array.from(new Set([...currentOrgIds, orgId])).slice(0, 10);
+
+    const orgPayload = { ...orgPayloadBase, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+
+    tx.set(orgRef, orgPayload);
+    tx.set(memberRef, {
       uid: user.uid,
-      displayName: (user.displayName || user.email?.split('@')[0] || 'Administrador').slice(0, 120),
-      email: (user.email || '').slice(0, 180),
-      defaultOrgId: orgId,
-      orgIds: nextOrgIds,
+      displayName,
+      email,
+      role: 'admin',
+      status: 'ativo',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    if (userSnap.exists()) {
+      tx.update(userRef, {
+        defaultOrgId: orgId,
+        orgIds: nextOrgIds,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      tx.set(userRef, {
+        uid: user.uid,
+        displayName,
+        email,
+        defaultOrgId: orgId,
+        orgIds: nextOrgIds,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  });
+
+  // Confirma existência dos três registros e consistência das referências.
+  const [orgSnap, memberSnap, userSnap] = await Promise.all([
+    getDoc(orgRef),
+    getDoc(memberRef),
+    getDoc(userRef),
+  ]);
+
+  if (!orgSnap.exists() || !memberSnap.exists() || !userSnap.exists()) {
+    throw new Error('Falha ao verificar a criação da organização. Tente novamente.');
   }
 
-  try {
-    await batch.commit();
-    await logAudit(orgId, 'create', 'organization', orgId, `Organização "${input.name}" criada.`);
-    return { id: orgId, name: input.name, cnpj: input.cnpj, city: input.city, state: input.state, ownerUid: user.uid };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `organizations/${orgId}`);
+  const memberData = memberSnap.data() as OrgMember;
+  if (memberData.role !== 'admin' || memberData.status !== 'ativo') {
+    throw new Error('O vínculo de administrador fundador não foi criado com status ativo.');
   }
+
+  const userData = userSnap.data() as UserProfile;
+  if (!userData.defaultOrgId || userData.defaultOrgId !== orgId) {
+    throw new Error('O perfil do usuário não referencia a organização recém-criada.');
+  }
+
+  // A auditoria é secundária: nunca mascara a criação principal já concluída.
+  try {
+    await logAudit(orgId, 'create', 'organization', orgId, `Organização "${input.name}" criada.`);
+  } catch {
+    console.warn('Registro de auditoria secundário ignorado após criação da organização.');
+  }
+
+  return {
+    id: orgId,
+    name: input.name,
+    cnpj: input.cnpj,
+    city: input.city,
+    state: input.state,
+    ownerUid: user.uid,
+    ...(input.isDemo !== undefined ? { isDemo: Boolean(input.isDemo) } : {}),
+  };
 }
 
 export async function fetchOrganization(orgId: string): Promise<Organization | null> {
@@ -245,12 +288,12 @@ export async function fetchOrganization(orgId: string): Promise<Organization | n
 
 export async function updateOrganization(
   orgId: string,
-  patch: Partial<Pick<Organization, 'name' | 'cnpj' | 'city' | 'state'>>,
+  patch: OrganizationUpdatePatch,
 ): Promise<void> {
   const path = `organizations/${orgId}`;
   try {
     await updateDoc(doc(db, 'organizations', orgId), {
-      ...stripUndefined(patch),
+      ...stripUndefined(patch as Record<string, unknown>),
       updatedAt: serverTimestamp(),
     });
     await logAudit(orgId, 'update', 'organization', orgId, 'Dados cadastrais da organização atualizados.');
@@ -856,7 +899,7 @@ export async function listPhotos(orgId: string, jobId: string): Promise<JobPhoto
 export async function savePhoto(
   orgId: string,
   jobId: string,
-  data: Omit<JobPhoto, 'id' | 'createdBy' | 'createdAt'>,
+  data: CreateJobPhotoInput,
   explicitId?: string,
 ): Promise<string> {
   const user = auth.currentUser;
@@ -864,9 +907,36 @@ export async function savePhoto(
   const id = explicitId || makeId('pho');
   const path = `organizations/${orgId}/jobs/${jobId}/photos/${id}`;
   try {
+    const file = data.file;
+    if (!file) {
+      throw new Error('Arquivo da fotografia não informado.');
+    }
+
+    // Upload do binário para o Firebase Storage (com fallback IndexedDB).
+    const stored = await uploadOriginalFile({
+      orgId,
+      propertyId: data.propertyId,
+      kind: 'evidence',
+      itemId: id,
+      file,
+    });
+
+    const photoPayload: Omit<JobPhoto, 'id' | 'createdBy' | 'createdAt'> = {
+      number: data.number,
+      room: data.room,
+      caption: data.caption || file.name,
+      takenDate: data.takenDate || new Date().toISOString().slice(0, 10),
+      findingId: data.findingId,
+      storagePath: stored.storagePath,
+      storageBackend: stored.storageBackend,
+      originalFileName: stored.originalFileName,
+      mimeType: stored.mimeType,
+      fileSizeBytes: stored.fileSizeBytes,
+      sha256: stored.sha256,
+    };
+
     await setDoc(doc(db, 'organizations', orgId, 'jobs', jobId, 'photos', id), {
-      ...stripUndefined(data as Record<string, unknown>),
-      dataUrl: data.dataUrl.slice(0, 340000),
+      ...stripUndefined(photoPayload as Record<string, unknown>),
       createdBy: user.uid,
       createdAt: serverTimestamp(),
     });

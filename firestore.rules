@@ -43,6 +43,31 @@ service cloud.firestore {
       return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
     }
 
+    function isValidImageCatalog(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'subcategory', 'description', 'storagePath', 'isDemo', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'subcategory', 'description', 'propertyType', 'environment', 'constructionElement', 'condition', 'tags', 'storagePath', 'thumbnailPath', 'mimeType', 'width', 'height', 'source', 'license', 'isDemo', 'downloadUrl', 'storageOk', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^img_[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 20
+        && data.subcategory is string && data.subcategory.size() <= 80
+        && data.description is string && data.description.size() <= 1000
+        && isOptStr(data, 'propertyType', 80)
+        && isOptStr(data, 'environment', 40)
+        && isOptStr(data, 'constructionElement', 80)
+        && isOptStr(data, 'condition', 40)
+        && (!( 'tags' in data ) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && data.storagePath is string && data.storagePath.size() <= 500
+        && isOptStr(data, 'thumbnailPath', 500)
+        && (!( 'mimeType' in data ) || data.mimeType is string && data.mimeType.size() <= 80)
+        && isOptNum(data, 'width') && isOptNum(data, 'height')
+        && isOptStr(data, 'source', 200)
+        && isOptStr(data, 'license', 80)
+        && data.isDemo is bool
+        && isOptStr(data, 'downloadUrl', 500)
+        && isOptBool(data, 'storageOk')
+        && data.createdAt is timestamp;
+    }
+
     function isMember(orgId) {
       return isSignedIn()
         && exists(memberPath(orgId, request.auth.uid))
@@ -86,12 +111,13 @@ service cloud.firestore {
 
     function isValidOrg(data) {
       return data.keys().hasAll(['name', 'ownerUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'cnpj', 'city', 'state', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'cnpj', 'city', 'state', 'ownerUid', 'isDemo', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
         && isOptStr(data, 'cnpj', 32)
         && isOptStr(data, 'city', 100)
         && isOptStr(data, 'state', 10)
         && data.ownerUid is string && data.ownerUid.size() <= 128
+        && isOptBool(data, 'isDemo')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1725,8 +1751,28 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Collaborative Intelligence Conversations (independent multi-thread chat with real-time sync)
-      match /agentConversations/{conversationId} {
+    // --- /imageCatalog/{imageId} (catalogo compartilhado de imagens de demonstracao) ---
+    // Leitura aberta a qualquer usuario autenticado. Escrita restrita a registros
+    // explicitamente marcados como demonstracao (isDemo == true).
+    match /imageCatalog/{imageId} {
+      allow get: if isSignedIn() && isValidId(imageId);
+      allow list: if isSignedIn();
+      allow create: if isVerified() && isValidId(imageId)
+        && isValidImageCatalog(incoming())
+        && incoming().id == imageId
+        && incoming().isDemo == true
+        && incoming().createdAt is timestamp;
+      allow update: if isVerified() && isValidId(imageId)
+        && isValidImageCatalog(incoming())
+        && incoming().id == existing().id
+        && incoming().isDemo == true
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
         allow get: if isValidId(orgId) && isValidId(conversationId) && isMember(orgId);
         allow list: if isMember(orgId);
         allow create: if isVerified() && isValidId(orgId) && isValidId(conversationId)

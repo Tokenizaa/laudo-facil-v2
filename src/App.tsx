@@ -18,6 +18,7 @@ import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
 import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
+import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
@@ -101,6 +102,7 @@ const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDa
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [availableOrgs, setAvailableOrgs] = useState<Organization[]>([]);
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
@@ -133,6 +135,7 @@ export default function App() {
     testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
+      setEmailVerified(!!u?.emailVerified);
       if (u) {
         try {
           const profile = await getOrCreateUserProfile();
@@ -164,7 +167,7 @@ export default function App() {
         setActiveOrg(null);
         setAvailableOrgs([]);
       }
-        setAuthReady(true);
+      setAuthReady(true);
     });
     return unsub;
   }, []);
@@ -345,6 +348,50 @@ export default function App() {
     return (
       <ErrorBoundary>
         <AuthGate mode="login" onOrgReady={(org) => setActiveOrg(org)} />
+      </ErrorBoundary>
+    );
+  }
+
+  // Usuário autenticado, mas e-mail ainda não verificado:
+  // bloqueia o onboarding e exibe a tela de confirmação.
+  if (!emailVerified) {
+    return (
+      <ErrorBoundary>
+        <EmailVerificationScreen
+          onVerified={async () => {
+            // Após confirmação, força recarregamento do perfil e orgs.
+            try {
+              const profile = await getOrCreateUserProfile();
+              const orgIds = Array.from(
+                new Set([
+                  ...(profile?.orgIds ?? []),
+                  ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+                ]),
+              );
+              const loadedOrgs: Organization[] = [];
+              for (const oid of orgIds) {
+                try {
+                  const o = await fetchOrganization(oid);
+                  if (o) loadedOrgs.push(o);
+                } catch {
+                  // ignore inaccessible org id
+                }
+              }
+              setAvailableOrgs(loadedOrgs);
+              if (loadedOrgs.length > 0) {
+                const preferred =
+                  loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+                setActiveOrg(preferred);
+              }
+            } catch (err) {
+              console.error('Erro ao recarregar perfil após verificação:', err);
+            }
+          }}
+          onBackToLogin={() => {
+            // Não desloga o usuário durante a confirmação de e-mail.
+            // O usuário permanece autenticado; apenas aguarda verificação.
+          }}
+        />
       </ErrorBoundary>
     );
   }

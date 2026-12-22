@@ -57,8 +57,25 @@ export interface Organization {
   city?: string;
   state?: string;
   ownerUid: string;
+  /** Marca a organização como cenário de demonstração. Somente definido na criação; atualizações comuns não podem alterá-lo. */
+  isDemo?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface OrganizationCreateInput {
+  name: string;
+  cnpj?: string;
+  city?: string;
+  state?: string;
+  isDemo?: boolean;
+}
+
+export interface OrganizationUpdatePatch {
+  name?: string;
+  cnpj?: string;
+  city?: string;
+  state?: string;
 }
 
 export interface OrgMember {
@@ -710,10 +727,28 @@ export interface JobPhoto {
   caption: string;
   takenDate?: string;
   findingId?: string;
-  dataUrl: string;
+  // Caminho do arquivo no Storage (Firebase Storage ou IndexedDB local).
+  storagePath?: string;
+  storageBackend: StorageBackend;
+  originalFileName?: string;
   mimeType?: string;
+  fileSizeBytes?: number;
+  sha256?: string;
+  // dataUrl mantido apenas para compatibilidade com registros antigos; nao usar para novas gravacoes.
+  dataUrl?: string;
   createdBy: string;
   createdAt?: unknown;
+}
+
+/** Entrada para criacao de nova foto: o storageBackend e preenchido pelo upload. */
+export interface CreateJobPhotoInput {
+  number?: number;
+  room: string;
+  caption: string;
+  takenDate?: string;
+  findingId?: string;
+  file: File;
+  propertyId: string;
 }
 
 export interface ReportSectionContent {
@@ -795,6 +830,28 @@ export interface NormativeReference {
   applicableModalities: JobModality[];
   checklistNotes: string[];
   copyrightNotice: string;
+}
+
+export interface ImageCatalogItem {
+  id: string;
+  title: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  propertyType: string;
+  environment: string;
+  constructionElement: string;
+  condition: string;
+  tags: string[];
+  storagePath: string;
+  thumbnailPath: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  source: string;
+  license: string;
+  isDemo: boolean;
+  createdAt: string;
 }
 
 export const MODALITY_LABELS: Record<JobModality, string> = {
