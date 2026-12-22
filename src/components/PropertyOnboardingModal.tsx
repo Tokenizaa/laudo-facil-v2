@@ -87,7 +87,7 @@ export function PropertyOnboardingModal({
   const [category, setCategory] = useState<'urbano' | 'rural'>('urbano');
   const [propertyType, setPropertyType] = useState('Apartamento');
   const [purpose, setPurpose] = useState<string>('');
-  const [defaultModality, setDefaultModality] = useState<JobModality | ''>('avaliacao_urbana');
+  const [defaultModality, setDefaultModality] = useState<JobModality | ''>('');
   const [clientId, setClientId] = useState('');
   const [requesterName, setRequesterName] = useState('');
   const [matricula, setMatricula] = useState('');
