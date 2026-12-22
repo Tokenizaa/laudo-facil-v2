@@ -25,6 +25,7 @@ interface PropertiesViewProps {
   onOpenDossier?: (property: Property) => void;
   openCreateRequest?: number;
   onRequestCreate?: () => void;
+  onCreateRequestHandled?: () => void;
   onPropertyCreated?: (
     property: Property,
     options: { startAutoResearch: boolean; warnings: string[] },
@@ -73,6 +74,7 @@ export function PropertiesView({
   onOpenDossier,
   openCreateRequest = 0,
   onRequestCreate,
+  onCreateRequestHandled,
   onPropertyCreated,
   onRefresh,
 }: PropertiesViewProps) {
@@ -106,8 +108,11 @@ export function PropertiesView({
   };
 
   useEffect(() => {
-    if (openCreateRequest > 0) openNew();
-  }, [openCreateRequest]);
+    if (openCreateRequest > 0) {
+      openNew();
+      onCreateRequestHandled?.();
+    }
+  }, [openCreateRequest, onCreateRequestHandled]);
 
   const openEdit = (p: Property) => {
     setEditingId(p.id);
