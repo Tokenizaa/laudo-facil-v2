@@ -207,6 +207,10 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     const draft = readProjectFile('src/lib/onboarding.ts');
     expect(draft).toContain('documentForm?:');
+    expect(draft).toContain("clientMode?: 'new' | 'existing'");
+    expect(draft).toContain("propertyMode?: 'new' | 'existing'");
+    expect(onboarding).toContain('clientMode,');
+    expect(onboarding).toContain('propertyMode,');
     expect(onboarding).toContain('documentForm: { scope: docScope, category: docCategory, label: docLabel }');
     expect(onboarding).toContain('}, item.id);');
     expect(onboarding).toContain('const byId = new Map(prev.map((doc) => [doc.id, doc]))');
