@@ -37,13 +37,19 @@ export interface ReadinessHealth {
 export type FirebaseConfigFn = () => {
   projectId?: string;
   firestoreDatabaseId?: string;
-};
+} | Promise<{
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}>;
 
 /** Tipo para a funcao de informacao do provedor NVIDIA. */
 export type NvidiaInfoFn = () => {
   configured?: boolean;
   primaryModel?: string;
-};
+} | Promise<{
+  configured?: boolean;
+  primaryModel?: string;
+}>;
 
 /** Liveness: nunca depende de servicos externos. Sempre responde ok. */
 export function livenessHealth(): { status: string; service: string; timestamp: string } {
@@ -95,7 +101,7 @@ async function checkFirebaseHealth(
   firebaseConfig?: FirebaseConfigFn,
 ): Promise<DependencyHealth> {
   try {
-    const config = (firebaseConfig ?? getDefaultFirebaseConfig)();
+    const config = await (firebaseConfig ?? getDefaultFirebaseConfig)();
     const hasProjectId = Boolean(config.projectId && config.projectId.length > 0);
     const databaseId = config.firestoreDatabaseId || '(default)';
     const usesNonDefault = databaseId !== '(default)';
@@ -133,7 +139,7 @@ async function checkFirebaseHealth(
 
 async function checkNvidiaHealth(nvidiaInfo?: NvidiaInfoFn): Promise<DependencyHealth> {
   try {
-    const info = (nvidiaInfo ?? getDefaultNvidiaInfo)();
+    const info = await (nvidiaInfo ?? getDefaultNvidiaInfo)();
     if (!info.configured) {
       return {
         name: 'nvidia_nim',
