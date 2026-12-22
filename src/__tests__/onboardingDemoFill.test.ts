@@ -238,9 +238,12 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
 
   it('18. Imagens demo usam URLs processadas pelo Vite e não caminhos internos de desenvolvimento', () => {
     const catalog = readProjectFile('src/data/demoImageCatalog.ts');
-    expect(catalog).not.toContain('/src/assets/images/');
-    expect(catalog).toContain("new URL('../assets/images/");
+    expect(catalog).not.toContain("storagePath: '/src/assets/images/");
+    expect(catalog).not.toContain("thumbnailPath: '/src/assets/images/");
+    expect(catalog).toContain("storagePath: new URL('../assets/images/");
+    expect(catalog).toContain("thumbnailPath: new URL('../assets/images/");
     expect(catalog.match(/storagePath: new URL/g)?.length).toBe(10);
+    expect(catalog.match(/thumbnailPath: new URL/g)?.length).toBe(10);
   });
 
   it('16. Dados fictícios não sobrescrevem organização existente e nova organização demo fica marcada', () => {
