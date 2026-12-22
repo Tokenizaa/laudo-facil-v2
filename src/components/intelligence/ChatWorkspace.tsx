@@ -662,7 +662,7 @@ export function ChatWorkspace({
       <div
         className={`${
           mobileShowThread ? 'flex' : 'hidden md:flex'
-        } flex-1 min-w-0 flex-col h-full bg-canvas`}
+        } flex-1 min-w-0 flex-col h-full min-h-0 overflow-hidden bg-canvas`}
       >
         {/* Compact Conversation Header */}
         <header className="h-14 shrink-0 px-3 sm:px-4 border-b border-line bg-surface flex items-center justify-between gap-2">
