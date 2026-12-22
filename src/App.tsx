@@ -672,6 +672,7 @@ export default function App() {
                 onOpenDossier={openPropertyDossier}
                 openCreateRequest={propertyCreateRequest}
                 onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setPropertyCreateRequest(0)}
                 onPropertyCreated={async (created, options) => {
                   openPropertyDossier(created);
                   if (options.startAutoResearch) {
@@ -714,6 +715,7 @@ export default function App() {
                 jobs={jobs}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setClientCreateRequest(0)}
                 onRefresh={refreshOrgData}
               />
             ) : nav === 'jobs' ? (
