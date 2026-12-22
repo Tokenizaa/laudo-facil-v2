@@ -84,6 +84,7 @@ export interface OnboardingDraft {
     professionalRegistration: string;
   };
   clientId?: string;
+  clientMode?: 'new' | 'existing';
   clientForm?: {
     type: 'PF' | 'PJ';
     name: string;
@@ -94,6 +95,7 @@ export interface OnboardingDraft {
     notes: string;
   };
   propertyId?: string;
+  propertyMode?: 'new' | 'existing';
   propertyForm?: {
     category: 'urbano' | 'rural';
     propertyType: string;
