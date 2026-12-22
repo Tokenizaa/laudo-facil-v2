@@ -221,7 +221,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain("setClientId('')");
     expect(code).toContain("setPropertyId('')");
     expect(code).toContain("setArtRrtNumber(scenario.technicalResponsible.artRrtPlaceholder)");
-    expect(code).toContain("setPurpose('Garantia / Alienação fiduciária')");
+    expect(code).toContain("setPurpose(isValuation ? 'Garantia / Alienação fiduciária' : 'Vistoria / Diagnóstico técnico')");
     expect(code).toContain("scenario.property.constructiveStandard === 'Médio' ? 'Medio'");
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Cliente cadastrado durante a criação do trabalho.`");
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Imóvel cadastrado durante a criação do trabalho.`");
