@@ -340,7 +340,7 @@ export default function App() {
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
     setOnboardingInitialPropertyId(propertyId);
     setOnboardingInitialModality(modality);
-    setShowJobOnboarding(true);
+    setShowCreationFlow(true);
   };
 
   const handleJobCreated = async (
