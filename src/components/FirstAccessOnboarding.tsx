@@ -264,9 +264,9 @@ export function FirstAccessOnboarding({
   );
 
   // Step 6: Documents
-  const [docScope, setDocScope] = useState<'cliente' | 'imovel' | 'trabalho'>('imovel');
-  const [docCategory, setDocCategory] = useState<PropertyDocumentCategory>('matricula_registro');
-  const [docLabel, setDocLabel] = useState('');
+  const [docScope, setDocScope] = useState<'imovel' | 'trabalho'>(initialDraft.documentForm?.scope === 'trabalho' ? 'trabalho' : 'imovel');
+  const [docCategory, setDocCategory] = useState<PropertyDocumentCategory>(initialDraft.documentForm?.category ?? 'matricula_registro');
+  const [docLabel, setDocLabel] = useState(initialDraft.documentForm?.label ?? '');
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [attachedDocs, setAttachedDocs] = useState<OnboardingAttachedDocSummary[]>(
     initialDraft.attachedDocs ?? [],
@@ -346,6 +346,7 @@ export function FirstAccessOnboarding({
       jobId: savedJobRecord?.id || savedJobId || undefined,
       jobForm,
       attachedDocs,
+      documentForm: { scope: docScope, category: docCategory, label: docLabel },
       demoFilledSteps: Array.from(demoFilledSteps),
       guideSession: {
         messages: guideMessages.slice(-30),
@@ -367,6 +368,9 @@ export function FirstAccessOnboarding({
     savedJobRecord?.id,
     jobForm,
     attachedDocs,
+    docScope,
+    docCategory,
+    docLabel,
     demoFilledSteps,
     guideMessages,
     guideOpen,
@@ -652,6 +656,7 @@ export function FirstAccessOnboarding({
         matricula: propertyForm.matricula.trim() || undefined,
         notes: propertyForm.notes.trim() || undefined,
         clientId: activeClient?.id || undefined,
+        requesterName: activeClient?.name || undefined,
         onboardingCompleted: true,
         onboardingStep: 5,
         ...(isDemoProperty ? { isDemo: true } : {}),
@@ -769,12 +774,7 @@ export function FirstAccessOnboarding({
         itemId: tempItemId,
         file,
       });
-      const scopeLabel =
-        docScope === 'cliente'
-          ? 'Cliente'
-          : docScope === 'trabalho'
-            ? 'Trabalho técnico'
-            : 'Imóvel';
+      const scopeLabel = docScope === 'trabalho' ? 'Trabalho técnico' : 'Imóvel';
       const displayName = (docLabel.trim() || file.name).slice(0, 200);
       const docId = await createPropertyDocument(org.id, activeProperty.id, {
         name: displayName,
@@ -938,10 +938,14 @@ export function FirstAccessOnboarding({
           storageBackend: 'metadata_only',
           notes: `${DEMO_DOCUMENT_BANNER}. Registro ilustrativo de metadados sem arquivo oficial.`,
           isDemo: true,
-        });
+        }, item.id);
         persisted.push({ ...item, id: docId });
       }
-      setAttachedDocs((prev) => [...prev, ...persisted]);
+      setAttachedDocs((prev) => {
+        const byId = new Map(prev.map((doc) => [doc.id, doc]));
+        for (const doc of persisted) byId.set(doc.id, doc);
+        return Array.from(byId.values());
+      });
       setStagedDemoDocs([]);
       setInfoMessage(`${persisted.length} documento(s) de demonstração (metadata_only) registrado(s) com isDemo: true.`);
     } catch (err) {
@@ -1923,7 +1927,7 @@ export function FirstAccessOnboarding({
                         }
                       >
                         <option value="imovel">Imóvel</option>
-                        <option value="cliente">Cliente</option>
+
                         <option value="trabalho">Trabalho técnico</option>
                       </Select>
                     </Field>
