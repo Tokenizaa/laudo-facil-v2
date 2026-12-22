@@ -516,7 +516,7 @@ export function FirstAccessOnboarding({
         setOrg(created);
         onOrgCreatedOrUpdated(created);
       }
-      if (!propertyForm.city && orgForm.city) {
+      if (!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city) {
         setPropertyForm((p) => ({
           ...p,
           city: orgForm.city,
