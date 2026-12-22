@@ -525,7 +525,7 @@ export function IntelligenceCenterView({
   // Compact overlay or full-height Conversas workspace (edge-to-edge, ZERO redundant outer tabs/cards)
   if (compact || currentSection === 'chat') {
     return (
-      <div className="flex flex-col w-full h-full min-h-0">
+      <div className="flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden">
         {banner && (
           <div
             className={`px-4 py-2 border-b text-xs flex items-center justify-between gap-2 shrink-0 ${
@@ -548,7 +548,7 @@ export function IntelligenceCenterView({
             <span>{busyMessage}</span>
           </div>
         )}
-        <div className="flex-1 min-h-0">
+        <div className="flex min-h-0 flex-1 h-full max-h-full overflow-hidden">
           <ChatWorkspace
             orgId={org.id}
             currentUserName={currentUserName}
