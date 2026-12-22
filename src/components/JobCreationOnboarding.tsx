@@ -163,7 +163,7 @@ export function JobCreationOnboarding({
       { field: 'jobDescription', run: () => setJobDescription('') },
       { field: 'referenceDate', run: () => setReferenceDate(new Date().toISOString().slice(0, 10)) },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 2 - Cliente / contratante ----------------
   const [clientId, setClientId] = useState('');
@@ -195,7 +195,7 @@ export function JobCreationOnboarding({
       { field: 'newClientPhone', run: () => setNewClientPhone('') },
       { field: 'requesterName', run: () => setRequesterName('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 3 - Imovel ----------------
   const [newPropCategory, setNewPropCategory] = useState<'urbano' | 'rural'>('urbano');
@@ -240,7 +240,7 @@ export function JobCreationOnboarding({
       { field: 'newPropBuiltArea', run: () => setNewPropBuiltArea('') },
       { field: 'newPropUsefulArea', run: () => setNewPropUsefulArea('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 4 - Caracteristicas tecnicas ----------------
   const [constructiveStandard, setConstructiveStandard] = useState('');
@@ -281,7 +281,7 @@ export function JobCreationOnboarding({
       { field: 'infrastructure', run: () => setInfrastructure('') },
       { field: 'surroundings', run: () => setSurroundings('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 5 - Documentos e evidencias ----------------
   // Os documentos de demonstracao sao exemplos ilustrativos (metadata_only), sem arquivo real.
@@ -293,7 +293,7 @@ export function JobCreationOnboarding({
   const clearStep5 = useCallback(() => {
     setDemoDocumentsPreview(false);
     clearDemoStep(5, [{ field: 'documents', run: () => {} }]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 6 - Parametros da avaliacao ----------------
   const [valuationMethod, setValuationMethod] = useState<ValuationMethod>('comparativo_direto');
@@ -322,7 +322,7 @@ export function JobCreationOnboarding({
       { field: 'marketInfo', run: () => setMarketInfo('') },
       { field: 'restrictions', run: () => setRestrictions('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // Preenche todas as etapas de uma vez (usado na revisao para popular o cenario de teste completo).
   const fillAllSteps = useCallback(() => {
