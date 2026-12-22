@@ -1,5 +1,5 @@
 import { Plus, Search, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { deleteClient, saveClient } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import type { Client, MemberRole, TechnicalJob } from '../types/domain';
@@ -9,6 +9,8 @@ interface ClientsViewProps {
   role: MemberRole;
   clients: Client[];
   jobs: TechnicalJob[];
+  openCreateRequest?: number;
+  onRequestCreate?: () => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -24,7 +26,7 @@ const emptyForm = {
   notes: '',
 };
 
-export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsViewProps) {
+export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0, onRequestCreate, onRefresh }: ClientsViewProps) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'PF' | 'PJ'>('all');
   const [showModal, setShowModal] = useState(false);
@@ -53,6 +55,10 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
     setError(null);
     setShowModal(true);
   };
+
+  useEffect(() => {
+    if (openCreateRequest > 0) openNew();
+  }, [openCreateRequest]);
 
   const openEdit = (c: Client) => {
     setEditingId(c.id);
@@ -124,7 +130,7 @@ export function ClientsView({ orgId, role, clients, jobs, onRefresh }: ClientsVi
         {canWrite && (
           <button
             type="button"
-            onClick={openNew}
+            onClick={() => (onRequestCreate ? onRequestCreate() : openNew())}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
