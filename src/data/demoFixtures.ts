@@ -243,6 +243,7 @@ export function buildDemoScenario(orgId: string, createdBy: string): DemoScenari
     professionalRegistration: technicalResponsible.registrationNumber,
     onboardingCompleted: false,
     onboardingStep: 1,
+    isDemo: true,
     ownerUid: demoUser.uid,
     createdAt: now,
     updatedAt: now,
