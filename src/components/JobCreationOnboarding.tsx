@@ -318,6 +318,16 @@ export function JobCreationOnboarding({
     ]);
   }, []);
 
+  // Preenche todas as etapas de uma vez (usado na revisao para popular o cenario de teste completo).
+  const fillAllSteps = useCallback(() => {
+    fillStep1();
+    fillStep2();
+    fillStep3();
+    fillStep4();
+    fillStep5();
+    fillStep6();
+  }, [fillStep1, fillStep2, fillStep3, fillStep4, fillStep5, fillStep6]);
+
   // ---------------- Validacao por etapa ----------------
   const validateStep = useCallback((stepNum: OnboardingStep): string | null => {
     switch (stepNum) {
@@ -1223,6 +1233,18 @@ export function JobCreationOnboarding({
             Revise as informacoes. Vode voltar a qualquer etapa para editar. O trabalho so sera
             persistido ao confirmar abaixo.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fillAllSteps}
+            disabled={saving}
+            className="flex items-center gap-1.5 text-[13px]"
+          >
+            <FlaskConical className="h-3.5 w-3.5" /> Preencher com dados de teste (todas as etapas)
+          </Button>
         </div>
 
         <div className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)]">
