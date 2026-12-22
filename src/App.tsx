@@ -656,7 +656,6 @@ export default function App() {
                 onLoadDemo={handleLoadDemo}
                 onClearDemo={handleClearDemo}
                 clientsCount={clients.length}
-                onGoToProperties={() => navigateTo('properties')}
                 onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
               />
