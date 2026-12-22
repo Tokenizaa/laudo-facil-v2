@@ -379,6 +379,8 @@ export interface TechnicalJob {
   reviewerName?: string;
   purpose?: string;
   objective?: string;
+  marketInfo?: string;
+  restrictions?: string;
   referenceDate?: string;
   dueDate?: string;
   artRrtNumber?: string;
