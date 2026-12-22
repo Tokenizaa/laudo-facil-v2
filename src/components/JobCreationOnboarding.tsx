@@ -106,7 +106,7 @@ export function JobCreationOnboarding({
   const [demoFilled, setDemoFilled] = useState<Map<OnboardingStep, Set<string>>>(new Map());
   const [demoDocumentsPreview, setDemoDocumentsPreview] = useState(false);
   const demoDataUsed = useMemo(
-    () => Array.from(demoFilled.values()).some((fields) => fields.size > 0),
+    () => Array.from(demoFilled.entries()).some(([stepNum, fields]) => stepNum !== 5 && fields.size > 0),
     [demoFilled],
   );
 
@@ -817,7 +817,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo do novo cliente</label>
             <select
               value={newClientType}
-              onChange={(e) => setNewClientType(e.target.value as 'PF' | 'PJ')}
+              onChange={(e) => { setNewClientType(e.target.value as 'PF' | 'PJ'); setClientId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
             >
               <option value="PF">Pessoa física</option>
@@ -830,7 +830,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Nome *</label>
             <input
               value={newClientName}
-              onChange={(e) => { setNewClientName(e.target.value); if (e.target.value.trim()) setClientId(''); }}
+              onChange={(e) => { setNewClientName(e.target.value); setClientId(''); }}
               placeholder={newClientType === 'PF' ? 'Maria Silva Santos' : 'Construtora Exemplo Ltda.'}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -839,7 +839,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Documento (CPF/CNPJ) *</label>
             <input
               value={newClientDocument}
-              onChange={(e) => setNewClientDocument(e.target.value)}
+              onChange={(e) => { setNewClientDocument(e.target.value); setClientId(''); }}
               placeholder="111.222.333-44 ou 00.000.000/0001-00"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
             />
@@ -850,7 +850,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">E-mail</label>
             <input
               value={newClientEmail}
-              onChange={(e) => setNewClientEmail(e.target.value)}
+              onChange={(e) => { setNewClientEmail(e.target.value); setClientId(''); }}
               placeholder="maria@exemplo.local"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -859,7 +859,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Telefone</label>
             <input
               value={newClientPhone}
-              onChange={(e) => setNewClientPhone(e.target.value)}
+              onChange={(e) => { setNewClientPhone(e.target.value); setClientId(''); }}
               placeholder="(11) 98765-4321"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -869,7 +869,7 @@ export function JobCreationOnboarding({
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Solicitante / contratante (se diferente do cliente)</label>
           <input
             value={requesterName}
-            onChange={(e) => setRequesterName(e.target.value)}
+            onChange={(e) => { setRequesterName(e.target.value); setClientId(''); }}
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
           />
         </div>
@@ -907,7 +907,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Categoria</label>
             <select
               value={newPropCategory}
-              onChange={(e) => setNewPropCategory(e.target.value as 'urbano' | 'rural')}
+              onChange={(e) => { setNewPropCategory(e.target.value as 'urbano' | 'rural'); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
             >
               <option value="urbano">Urbano</option>
@@ -919,7 +919,7 @@ export function JobCreationOnboarding({
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Identificação / título do imóvel *</label>
           <input
             value={newPropTitle}
-            onChange={(e) => { setNewPropTitle(e.target.value); if (e.target.value.trim()) setPropertyId(''); }}
+            onChange={(e) => { setNewPropTitle(e.target.value); setPropertyId(''); }}
             placeholder="Ex.: Apartamento Residencial — Jardim Paulista"
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
           />
@@ -929,7 +929,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipologia</label>
             <input
               value={newPropType}
-              onChange={(e) => setNewPropType(e.target.value)}
+              onChange={(e) => { setNewPropType(e.target.value); setPropertyId(''); }}
               placeholder="Apartamento, Casa, Terreno..."
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -938,7 +938,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Endereço</label>
             <input
               value={newPropAddress}
-              onChange={(e) => setNewPropAddress(e.target.value)}
+              onChange={(e) => { setNewPropAddress(e.target.value); setPropertyId(''); }}
               placeholder="Alameda Exemplo, 420, apto 82"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -949,7 +949,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Bairro / distrito</label>
             <input
               value={newPropNeighborhood}
-              onChange={(e) => setNewPropNeighborhood(e.target.value)}
+              onChange={(e) => { setNewPropNeighborhood(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
           </div>
@@ -957,7 +957,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Município *</label>
             <input
               value={newPropCity}
-              onChange={(e) => setNewPropCity(e.target.value)}
+              onChange={(e) => { setNewPropCity(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
           </div>
@@ -965,7 +965,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">UF *</label>
             <select
               value={newPropState}
-              onChange={(e) => setNewPropState(e.target.value)}
+              onChange={(e) => { setNewPropState(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono bg-[var(--bg-surface)]"
             >
               {['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map((uf) => (
@@ -977,7 +977,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">CEP</label>
             <input
               value={newPropZip}
-              onChange={(e) => setNewPropZip(e.target.value)}
+              onChange={(e) => { setNewPropZip(e.target.value); setPropertyId(''); }}
               placeholder="01426-000"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
             />
@@ -988,7 +988,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área privativa (m²)</label>
             <input
               value={newPropPrivateArea}
-              onChange={(e) => setNewPropPrivateArea(e.target.value)}
+              onChange={(e) => { setNewPropPrivateArea(e.target.value); setPropertyId(''); }}
               placeholder="80"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
@@ -997,7 +997,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área construída (m²)</label>
             <input
               value={newPropBuiltArea}
-              onChange={(e) => setNewPropBuiltArea(e.target.value)}
+              onChange={(e) => { setNewPropBuiltArea(e.target.value); setPropertyId(''); }}
               placeholder="142"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
@@ -1006,7 +1006,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área útil (m²)</label>
             <input
               value={newPropUsefulArea}
-              onChange={(e) => setNewPropUsefulArea(e.target.value)}
+              onChange={(e) => { setNewPropUsefulArea(e.target.value); setPropertyId(''); }}
               placeholder="75"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
