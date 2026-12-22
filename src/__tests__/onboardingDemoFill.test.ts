@@ -213,6 +213,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(onboarding).toContain('propertyMode,');
     expect(onboarding).toContain('documentForm: { scope: docScope, category: docCategory, label: docLabel }');
     expect(onboarding).toContain('}, item.id);');
+    expect(onboarding).toContain('stagedDemoDocs.filter((item) => !existingDemoDocIds.has(item.id))');
     expect(onboarding).toContain('const byId = new Map(prev.map((doc) => [doc.id, doc]))');
   });
 
