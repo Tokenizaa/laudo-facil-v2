@@ -1923,7 +1923,7 @@ export function FirstAccessOnboarding({
                         id="onb-doc-scope"
                         value={docScope}
                         onChange={(e) =>
-                          setDocScope(e.target.value as 'cliente' | 'imovel' | 'trabalho')
+                          setDocScope(e.target.value as 'imovel' | 'trabalho')
                         }
                       >
                         <option value="imovel">Imóvel</option>
