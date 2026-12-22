@@ -992,7 +992,7 @@ export default function App() {
         </aside>
 
         {/* Main Column */}
-        <div className="flex-1 lg:pl-60 flex flex-col min-h-screen min-w-0">
+        <div className={nav === 'intelligence' && !selectedJob && !selectedProperty ? 'flex-1 lg:pl-60 flex flex-col h-dvh min-h-0 min-w-0 overflow-hidden' : 'flex-1 lg:pl-60 flex flex-col min-h-screen min-w-0'}>
           {/* Mobile utility strip. Primary mobile navigation stays in the bottom bar. */}
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
