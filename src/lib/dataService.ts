@@ -418,23 +418,15 @@ export async function saveClient(
   orgId: string,
   data: Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
-  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('cli');
   const path = `organizations/${orgId}/clients/${id}`;
-  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
-  const clean = stripUndefined(data as Record<string, unknown>);
-  delete clean.id;
-  delete clean.createdBy;
-  delete clean.createdAt;
-  delete clean.updatedAt;
   try {
-    if (isUpdate) {
-      delete clean.isDemo;
+    if (existingId) {
       await updateDoc(doc(db, 'organizations', orgId, 'clients', id), {
-        ...clean,
+        ...stripUndefined(data as Record<string, unknown>),
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'client', id, `Cliente "${data.name}" atualizado.`);
@@ -470,23 +462,15 @@ export async function saveProperty(
   orgId: string,
   data: Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
-  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('prop');
   const path = `organizations/${orgId}/properties/${id}`;
-  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
-  const clean = stripUndefined(data as Record<string, unknown>);
-  delete clean.id;
-  delete clean.createdBy;
-  delete clean.createdAt;
-  delete clean.updatedAt;
   try {
-    if (isUpdate) {
-      delete clean.isDemo;
+    if (existingId) {
       await updateDoc(doc(db, 'organizations', orgId, 'properties', id), {
-        ...clean,
+        ...stripUndefined(data as Record<string, unknown>),
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'property', id, `Imóvel "${data.title}" atualizado.`);
@@ -538,23 +522,15 @@ export async function saveJob(
   orgId: string,
   data: Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
-  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('job');
   const path = `organizations/${orgId}/jobs/${id}`;
-  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
-  const clean = stripUndefined(data as Record<string, unknown>);
-  delete clean.id;
-  delete clean.createdBy;
-  delete clean.createdAt;
-  delete clean.updatedAt;
   try {
-    if (isUpdate) {
-      delete clean.isDemo;
+    if (existingId) {
       await updateDoc(doc(db, 'organizations', orgId, 'jobs', id), {
-        ...clean,
+        ...stripUndefined(data as Record<string, unknown>),
         updatedAt: serverTimestamp(),
       });
       await logAudit(orgId, 'update', 'job', id, `Trabalho "${data.title}" atualizado (${data.status}).`);
@@ -619,29 +595,21 @@ export async function saveSample(
   jobId: string,
   data: Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
-  options?: { idempotentCreate?: boolean },
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
   const id = existingId || makeId('smp');
   const path = `organizations/${orgId}/jobs/${jobId}/samples/${id}`;
   const unitPrice = data.area > 0 ? data.totalPrice / data.area : 0;
-  const isUpdate = Boolean(existingId) && !options?.idempotentCreate;
-  const clean = stripUndefined({ ...data, unitPrice } as Record<string, unknown>);
-  delete clean.id;
-  delete clean.createdBy;
-  delete clean.createdAt;
-  delete clean.updatedAt;
   try {
-    if (isUpdate) {
-      delete clean.isDemo;
+    if (existingId) {
       await updateDoc(doc(db, 'organizations', orgId, 'jobs', jobId, 'samples', id), {
-        ...clean,
+        ...stripUndefined({ ...data, unitPrice } as Record<string, unknown>),
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(doc(db, 'organizations', orgId, 'jobs', jobId, 'samples', id), {
-        ...clean,
+        ...stripUndefined({ ...data, unitPrice } as Record<string, unknown>),
         createdBy: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1298,14 +1266,6 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     return result;
   }
 
-  // Verifica se leitura de documentos da organização está disponível (detecta permission-denied).
-  try {
-    await getDoc(doc(db, 'organizations', orgId, 'clients', '__read_check__'));
-  } catch (err) {
-    result.failures.push(`Erro de leitura: ${err instanceof Error ? err.message : String(err)}`);
-    return result;
-  }
-
   const scenario = buildDemoScenario(orgId, user.uid);
   const { client, property, job, documents, evidence, samples } = scenario;
 
@@ -1325,7 +1285,6 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   } catch (err) {
     result.failures.push(`cliente: ${err instanceof Error ? err.message : String(err)}`);
-    if (isPermissionError(err)) return result;
   }
 
   // --- Imóvel ---
@@ -1341,10 +1300,9 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   } catch (err) {
     result.failures.push(`imóvel: ${err instanceof Error ? err.message : String(err)}`);
-    if (isPermissionError(err)) return result;
   }
 
-  // --- Trabalho técnico ---
+  // --- Trabalho tecnico ---
   try {
     if (result.failures.length > 0) return result;
     const jobExists = await exists('organizations', orgId, 'jobs', DEMO_IDS.job);
@@ -1356,8 +1314,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
       result.existing.jobs++;
     }
   } catch (err) {
-    result.failures.push(`trabalho técnico: ${err instanceof Error ? err.message : String(err)}`);
-    if (isPermissionError(err)) return result;
+    result.failures.push(`trabalho tecnico: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // --- Documentos de exemplo (metadata_only, sem arquivo real) ---
@@ -1384,7 +1341,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  // --- Evidências de exemplo (imutáveis por regra: apenas contabiliza quando já existem) ---
+  // --- Evidencias de exemplo (metadata_only, sem arquivo real) ---
   for (const evData of evidence) {
     try {
       if (result.failures.length > 0) return result;
@@ -1408,7 +1365,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     }
   }
 
-  // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demonstração) ---
+  // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demostracao) ---
   for (const sample of samples) {
     try {
       if (result.failures.length > 0) return result;

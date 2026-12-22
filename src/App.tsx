@@ -25,7 +25,6 @@ import { DocumentCenterView } from './components/DocumentCenterView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
-import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
 import {
   IntelligenceCenterView,
@@ -744,98 +743,6 @@ export default function App() {
             if (createdClient && !clients.some((c) => c.id === createdClient.id)) {
               // client was created, refresh data
             }
-          }}
-          onOrgCreatedOrUpdated={(org) => {
-            setAvailableOrgs((prev) =>
-              prev.some((item) => item.id === org.id)
-                ? prev.map((item) => (item.id === org.id ? org : item))
-                : [...prev, org],
-            );
-            setOnboardingStepOverride(2);
-            setMembershipStatus('ativo');
-            setRole('admin');
-            setActiveOrg(org);
-          }}
-          onPauseToDashboard={(org) => {
-            setOnboardingPausedForSession(true);
-            setOnboardingStepOverride(null);
-            setActiveOrg(org);
-          }}
-          onComplete={async (org, createdJob) => {
-            setOnboardingPausedForSession(true);
-            setOnboardingStepOverride(null);
-            setActiveOrg(org);
-            if (createdJob) setSelectedJob(createdJob);
-            await refreshOrgData();
-          }}
-        />
-      </ErrorBoundary>
-    );
-  }
-
-  if (membershipStatus === 'ausente' || membershipStatus === 'suspenso') {
-    return (
-      <ErrorBoundary>
-        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
-          <Card className="max-w-lg w-full p-6 sm:p-8 space-y-5">
-            <h1 className="font-display text-[24px] font-bold">
-              {membershipStatus === 'suspenso'
-                ? 'Vínculo temporariamente suspenso'
-                : 'Acesso ainda não confirmado'}
-            </h1>
-            <AlertBanner tone="warning">
-              {membershipStatus === 'suspenso'
-                ? 'Seu acesso à organização está suspenso. Solicite a reativação ao administrador para continuar.'
-                : 'Não localizamos seu vínculo ativo nesta organização. Verifique novamente ou saia e entre com outra conta.'}
-            </AlertBanner>
-            <div className="flex flex-wrap gap-2.5 justify-end">
-              <Button variant="secondary" onClick={() => logOutUser()}>
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Sair
-              </Button>
-              <Button variant="primary" onClick={() => void refreshOrgData()}>
-                Verificar novamente
-              </Button>
-            </div>
-          </Card>
-        </div>
-      </ErrorBoundary>
-    );
-  }
-
-  if (
-    hasLoadedOrgData &&
-    !loadingOrgData &&
-    membershipStatus === 'ativo' &&
-    !onboardingPausedForSession &&
-    (onboardingStepOverride !== null || recommendedOnboardingStep !== null)
-  ) {
-    return (
-      <ErrorBoundary>
-        <FirstAccessOnboarding
-          user={user}
-          existingOrg={activeOrg}
-          existingClients={clients}
-          existingProperties={properties}
-          existingJobs={jobs}
-          initialStep={onboardingStepOverride ?? recommendedOnboardingStep ?? 3}
-          onOrgCreatedOrUpdated={(updatedOrg) => {
-            setAvailableOrgs((prev) =>
-              prev.map((item) => (item.id === updatedOrg.id ? updatedOrg : item)),
-            );
-            setActiveOrg(updatedOrg);
-          }}
-          onPauseToDashboard={(updatedOrg) => {
-            setOnboardingPausedForSession(true);
-            setOnboardingStepOverride(null);
-            setActiveOrg(updatedOrg);
-          }}
-          onComplete={async (updatedOrg, createdJob) => {
-            setOnboardingPausedForSession(true);
-            setOnboardingStepOverride(null);
-            setActiveOrg(updatedOrg);
-            if (createdJob) setSelectedJob(createdJob);
-            await refreshOrgData();
           }}
         />
       </ErrorBoundary>

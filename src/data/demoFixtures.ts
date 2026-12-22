@@ -3,9 +3,7 @@
  *
  * Única fonte da verdade para dados fictícios usados:
  *  - pelo botão global "Carregar dados [DEMO]" do Dashboard;
- *  - pelos botões "Preencher com dados de teste" das 7 etapas do FirstAccessOnboarding;
- *  - pelos botões "Preencher com dados de teste" do onboarding de criação de trabalho;
- *  - pelos geradores e testes de documentos/PDFs de demonstração.
+ *  - pelos botoes "Preencher com dados de teste" de cada etapa do onboarding de criação de trabalho.
  *
  * Regras obrigatórias:
  *  - Todo registro e' marcado com isDemo: true e codigo/titulo com o prefixo "[DEMO]".
@@ -18,17 +16,14 @@
  */
 
 import type {
-  CalculationRecord,
   Client,
-  EvidenceKind,
-  InspectionFinding,
-  JobModality,
-  MarketSample,
-  Organization,
   Property,
+  TechnicalJob,
   PropertyDocument,
-  PropertyDocumentCategory,
   PropertyEvidence,
+  MarketSample,
+  PropertyDocumentCategory,
+  EvidenceKind,
   StatementNature,
   StorageBackend,
   JobModality,
@@ -36,28 +31,16 @@ import type {
 import { IMAGE_CATALOG } from './imageCatalog.ts';
 
 export const DEMO_PREFIX = '[DEMO]';
-export const DEMO_DATA_ORIGIN = 'demo_seed' as const;
 export const DEMO_NOTE = 'Registro fictício de demonstração. Não é um dado real.';
-export const DEMO_ORG_NOTE = 'Cenário fictício usado apenas para testar fluxos da plataforma.';
-export const DEMO_DOCUMENT_BANNER =
-  'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS — SEM VALIDADE OFICIAL';
+export const DEMO_ORG_NOTE = 'Cenario ficticio usado apenas para testar fluxos da plataforma.';
 
 export type DemoScenarioType = 'urbano' | 'comercial' | 'rural';
 
 /** Identificadores determinísticos (por organizacao) para tornarmos a operacao idempotente. */
 export const DEMO_IDS = {
-  organization: 'demo_org_01',
-  user: 'demo_user_01',
   client: 'demo_cli_01',
-  clientPJ: 'demo_cli_pj_01',
   property: 'demo_prop_01',
-  commercialProperty: 'demo_prop_com_01',
   job: 'demo_job_01',
-  inspectionJob: 'demo_job_vistoria_01',
-  report: 'demo_rep_01',
-  calculation: 'demo_calc_01',
-  finding01: 'demo_find_01',
-  finding02: 'demo_find_02',
   documentMatricula: 'demo_doc_matricula_01',
   documentIptu: 'demo_doc_iptu_01',
   documentEscritura: 'demo_doc_escritura_01',
@@ -73,37 +56,10 @@ export const DEMO_IDS = {
   sample06: 'demo_smp_06',
 } as const;
 
-export interface DemoTechnicalResponsible {
-  name: string;
-  formation: string;
-  councilType: 'CREA' | 'CAU' | 'OUTRO';
-  registrationNumber: string;
-  artRrtPlaceholder: string;
-  email: string;
-  phone: string;
-}
-
-export interface DemoUserSummary {
-  uid: string;
-  displayName: string;
-  email: string;
-  role: 'admin';
-  status: 'ativo';
-}
-
 export interface DemoScenario {
-  origin: typeof DEMO_DATA_ORIGIN;
-  bannerText: string;
-  organization: Organization;
-  technicalResponsible: DemoTechnicalResponsible;
-  demoUser: DemoUserSummary;
-  ownerName: string;
   client: Client;
-  clientPJ: Client;
   property: Property;
-  commercialProperty: Property;
   job: TechnicalJob;
-  inspectionJob: TechnicalJob;
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
   samples: MarketSample[];
@@ -111,7 +67,7 @@ export interface DemoScenario {
   imageIds: string[];
 }
 
-/** Resultado da operação global de carga de dados de demonstração. */
+/** Resultado da operacao global de carga de dados de demonstracao. */
 export interface DemoSeedResult {
   created: {
     clients: number;
@@ -141,7 +97,7 @@ export const emptySeedResult = (): DemoSeedResult => ({
   warnings: [],
 });
 
-/** Resultado da operação de remoção de dados de demonstração. */
+/** Resultado da operacao de remocao de dados de demonstracao. */
 export interface DemoClearResult {
   removed: {
     clients: number;
@@ -242,14 +198,14 @@ function buildUrbanoScenario(
   const client: Client = {
     id: DEMO_IDS.client,
     type: 'PF',
-    name: `${DEMO_PREFIX} Maria Almeida Campos`,
-    document: '000.000.000-00',
-    email: 'maria.almeida@example.invalid',
-    phone: '(00) 00000-0001',
-    address: 'Rua Fictícia das Acácias, 000, Apto 00, Bairro Modelo — São Paulo/SP',
+    name: `${DEMO_PREFIX} Maria Silva Santos`,
+    document: '111.222.333-44',
+    email: 'maria.silva@exemplo-demo.local',
+    phone: '(11) 98765-4321',
+    address: 'Rua Fictícia das Flores, 123, apto 82, Jardim Paulista',
     city: 'São Paulo',
     state: 'SP',
-    notes: `${DEMO_NOTE} Origem: ${DEMO_DATA_ORIGIN}. CPF, endereço e contatos exclusivamente fictícios para demonstração.`,
+    notes: `${DEMO_NOTE} Contratante fictício usado apenas em cenários de teste.`,
     isDemo: true,
     createdBy,
     createdAt: now,
@@ -262,24 +218,23 @@ function buildUrbanoScenario(
     title: `${DEMO_PREFIX} Apartamento Residencial — Jardim Paulista (80 m²)`,
     category: 'urbano',
     propertyType: 'Apartamento',
-    purpose: 'Garantia / Alienação fiduciária (Demonstração)',
+    purpose: 'Garantia / Alienação fiduciária',
     requesterName: client.name,
-    ownerName,
-    address: 'Alameda Exemplo Técnico, 000, Apto 82 (Endereço Fictício)',
-    street: 'Alameda Exemplo Técnico',
-    streetNumber: '000',
+    address: 'Alameda Exemplo, 420, apto 82',
+    street: 'Alameda Exemplo',
+    streetNumber: '420',
     complement: 'Apto 82',
-    neighborhood: 'Jardim Paulista (Modelo)',
+    neighborhood: 'Jardim Paulista',
     city: 'São Paulo',
     state: 'SP',
-    zipCode: '00000-000',
+    zipCode: '01426-000',
     latitude: -23.5642,
     longitude: -46.6548,
     geocodeSource: 'demo',
     geocodePrecision: 'manual',
-    matricula: `${DEMO_PREFIX} MAT-000.001 (Fictícia)`,
-    cartorio: `${DEMO_PREFIX} Ofício de Registro Fictício`,
-    inscricaoImobiliaria: `${DEMO_PREFIX} IPTU-000.000-0`,
+    matricula: `${DEMO_PREFIX} 123.456/SP`,
+    cartorio: `${DEMO_PREFIX} 2º Oficial de Registro de Imóveis`,
+    inscricaoImobiliaria: `${DEMO_PREFIX} 12.345.678-0`,
     landArea: 0,
     builtArea: 142,
     privateArea: 80,
@@ -289,20 +244,14 @@ function buildUrbanoScenario(
     parkingSpaces: 2,
     floors: 12,
     constructiveStandard: 'Médio',
-    structuralSystem: 'Concreto armado e alvenaria de vedação (cenário fictício)',
-    roofType: 'Laje impermeabilizada (cenário fictício)',
-    facadeMaterial: 'Pastilha cerâmica e pintura acrílica (cenário fictício)',
-    windowFrames: 'Alumínio anodizado (cenário fictício)',
-    finishes: 'Piso laminado e porcelanato (cenário fictício)',
-    installations: 'Elétrica, hidráulica e gás encanado (cenário fictício)',
     conservationState: 'Bom (C)',
     apparentAge: 10,
     topography: 'Plano',
-    infrastructure: 'Pavimentação, rede de água, esgoto, energia elétrica e fibra óptica (cenário fictício).',
-    surroundings: 'Bairro consolidado com comércio, serviços e transporte coletivo (cenário fictício).',
-    regionCharacteristics: 'Região residencial urbana usada exclusivamente para simulação técnica.',
+    infrastructure: 'Pavimentação, rede de água, esgoto, energia elétrica e fibra óptica.',
+    surroundings: 'Bairro consolidado com comércio, serviços e transporte coletivo.',
+    regionCharacteristics: 'Zona residencial nobre, proximidade com avenidas e metrô.',
     clientId: client.id,
-    notes: `${DEMO_NOTE} Origem: ${DEMO_DATA_ORIGIN}. Imóvel fictício usado apenas em cenários de teste.`,
+    notes: `${DEMO_NOTE} Imóvel fictício usado apenas em cenários de teste.`,
     isDemo: true,
     createdBy,
     createdAt: now,
@@ -319,14 +268,11 @@ function buildUrbanoScenario(
     propertyId: property.id,
     purpose: 'Garantia / Alienação fiduciária (Demonstração)',
     objective:
-      'Determinação estimativa do valor de mercado em cenário fictício, utilizando o método comparativo direto de dados de mercado para validação da plataforma.',
+      'Determinação do valor de mercado do imóvel na data de referência, com base no método comparativo direto de dados de mercado.',
     referenceDate: refDate,
     dueDate,
     valuationMethod: 'comparativo_direto',
-    normativeEdition: 'ABNT NBR 14653 (referência estrutural — demonstração)',
-    artRrtNumber: technicalResponsible.artRrtPlaceholder,
-    estimatedValue: 924_000,
-    notes: `${DEMO_NOTE} Origem: ${DEMO_DATA_ORIGIN}. Trabalho fictício criado apenas para testar o onboarding e os fluxos da plataforma.`,
+    notes: `${DEMO_NOTE} Trabalho fictício criado apenas para testar o onboarding e os fluxos da plataforma.`,
     isDemo: true,
     createdBy,
     createdAt: now,
@@ -342,7 +288,6 @@ function buildUrbanoScenario(
       issueDate: refDate,
       conferenceStatus: 'pendente',
       statementNature: 'informacao_documental' as StatementNature,
-      sourceOrigin: DEMO_DATA_ORIGIN,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'matricula-exemplo-demo.pdf',
       mimeType: 'application/pdf',
@@ -360,7 +305,6 @@ function buildUrbanoScenario(
       issueDate: refDate,
       conferenceStatus: 'pendente',
       statementNature: 'informacao_documental' as StatementNature,
-      sourceOrigin: DEMO_DATA_ORIGIN,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'iptu-exemplo-demo.pdf',
       mimeType: 'application/pdf',
@@ -378,7 +322,6 @@ function buildUrbanoScenario(
       issueDate: refDate,
       conferenceStatus: 'pendente',
       statementNature: 'informacao_documental' as StatementNature,
-      sourceOrigin: DEMO_DATA_ORIGIN,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'escritura-exemplo-demo.pdf',
       mimeType: 'application/pdf',
@@ -396,7 +339,6 @@ function buildUrbanoScenario(
       issueDate: refDate,
       conferenceStatus: 'pendente',
       statementNature: 'informacao_documental' as StatementNature,
-      sourceOrigin: DEMO_DATA_ORIGIN,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'planta-exemplo-demo.pdf',
       mimeType: 'application/pdf',
@@ -414,7 +356,6 @@ function buildUrbanoScenario(
       issueDate: refDate,
       conferenceStatus: 'pendente',
       statementNature: 'informacao_documental' as StatementNature,
-      sourceOrigin: DEMO_DATA_ORIGIN,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'habite-se-exemplo-demo.pdf',
       mimeType: 'application/pdf',
@@ -433,8 +374,6 @@ function buildUrbanoScenario(
       title: `${DEMO_PREFIX} Fotografia da fachada externa (ilustrativa)`,
       kind: 'fotografia' as EvidenceKind,
       description: 'Registro ilustrativo da fachada do edifício. Não constitui prova técnica.',
-      origin: DEMO_DATA_ORIGIN,
-      recordedDate: refDate,
       statementNature: 'observacao_direta' as StatementNature,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'fachada-exemplo-demo.jpg',
@@ -449,8 +388,6 @@ function buildUrbanoScenario(
       title: `${DEMO_PREFIX} Fotografia do ambiente interno (ilustrativa)`,
       kind: 'fotografia' as EvidenceKind,
       description: 'Registro ilustrativo do ambiente interno do apartamento.',
-      origin: DEMO_DATA_ORIGIN,
-      recordedDate: refDate,
       statementNature: 'observacao_direta' as StatementNature,
       storageBackend: 'metadata_only' as StorageBackend,
       originalFileName: 'interna-exemplo-demo.jpg',
@@ -467,7 +404,7 @@ function buildUrbanoScenario(
       code: 'DEMO-AM-01',
       source: `${DEMO_PREFIX} Portal Imobiliário A`,
       collectionDate: refDate,
-      address: 'Alameda Modelo A, 001, São Paulo/SP (Fictício)',
+      address: 'Alameda Exemplo, 300, São Paulo/SP',
       latitude: -23.562,
       longitude: -46.658,
       transactionType: 'oferta',
@@ -491,9 +428,9 @@ function buildUrbanoScenario(
     {
       id: DEMO_IDS.sample02,
       code: 'DEMO-AM-02',
-      source: `${DEMO_PREFIX} Referência Fictícia B`,
+      source: `${DEMO_PREFIX} Cartório / Registro (ref.)`,
       collectionDate: refDate,
-      address: 'Rua Modelo B, 002, São Paulo/SP (Fictício)',
+      address: 'Rua Fictícia das Flores, 80, São Paulo/SP',
       latitude: -23.565,
       longitude: -46.653,
       transactionType: 'transacao',
@@ -517,9 +454,9 @@ function buildUrbanoScenario(
     {
       id: DEMO_IDS.sample03,
       code: 'DEMO-AM-03',
-      source: `${DEMO_PREFIX} Imobiliária Fictícia C`,
+      source: `${DEMO_PREFIX} Imobiliária Local B`,
       collectionDate: refDate,
-      address: 'Avenida Modelo C, 003, São Paulo/SP (Fictício)',
+      address: 'Avenida Fictícia Paulista, 1500, São Paulo/SP',
       latitude: -23.561,
       longitude: -46.656,
       transactionType: 'oferta',
@@ -543,9 +480,9 @@ function buildUrbanoScenario(
     {
       id: DEMO_IDS.sample04,
       code: 'DEMO-AM-04',
-      source: `${DEMO_PREFIX} Portal Imobiliário D`,
+      source: `${DEMO_PREFIX} Portal Imobiliário C`,
       collectionDate: refDate,
-      address: 'Rua Modelo D, 004, São Paulo/SP (Fictício)',
+      address: 'Rua Exemplo das Rosas, 210, São Paulo/SP',
       latitude: -23.568,
       longitude: -46.651,
       transactionType: 'oferta',
@@ -569,9 +506,9 @@ function buildUrbanoScenario(
     {
       id: DEMO_IDS.sample05,
       code: 'DEMO-AM-05',
-      source: `${DEMO_PREFIX} Imobiliária Fictícia E`,
+      source: `${DEMO_PREFIX} Imobiliária Local D`,
       collectionDate: refDate,
-      address: 'Alameda Modelo E, 005, São Paulo/SP (Fictício)',
+      address: 'Alameda Exemplo, 560, São Paulo/SP',
       latitude: -23.563,
       longitude: -46.655,
       transactionType: 'oferta',
@@ -595,9 +532,9 @@ function buildUrbanoScenario(
     {
       id: DEMO_IDS.sample06,
       code: 'DEMO-AM-06',
-      source: `${DEMO_PREFIX} Referência Fictícia F`,
+      source: `${DEMO_PREFIX} Transação informada E`,
       collectionDate: refDate,
-      address: 'Rua Modelo F, 006, São Paulo/SP (Fictício)',
+      address: 'Rua Fictícia das Flores, 310, São Paulo/SP',
       latitude: -23.566,
       longitude: -46.652,
       transactionType: 'transacao',
