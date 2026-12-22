@@ -82,7 +82,7 @@ export interface DemoImageCatalogItem {
   constructionElement: string;
   condition: DemoImageCondition;
   tags: string[];
-  /** Caminho público estável servido a partir de `/src/assets/images/...`. */
+  /** URL pública processada pelo Vite a partir do arquivo de origem. */
   storagePath: string;
   thumbnailPath: string;
   /** Caminho relativo ao repositório para verificação de integridade em scripts/testes. */
@@ -121,7 +121,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['fachada', 'edifício', 'residencial', 'apartamento', 'acesso', 'entorno', 'bom estado'],
     storagePath: new URL('../assets/images/property_urban_demo_1797737135782.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/property_urban_demo_1797737135782.jpg',
+    thumbnailPath: new URL('../assets/images/property_urban_demo_1797737135782.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/property_urban_demo_1797737135782.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -150,7 +150,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['sala', 'estar', 'piso laminado', 'varanda', 'esquadria', 'apartamento', 'bom estado'],
     storagePath: new URL('../assets/images/demo_living_room_1797948430761.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_living_room_1797948430761.jpg',
+    thumbnailPath: new URL('../assets/images/demo_living_room_1797948430761.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_living_room_1797948430761.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -179,7 +179,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['cozinha', 'porcelanato', 'granito', 'bancada', 'acabamento', 'apartamento', 'bom estado'],
     storagePath: new URL('../assets/images/demo_kitchen_modern_1797948430932.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_kitchen_modern_1797948430932.jpg',
+    thumbnailPath: new URL('../assets/images/demo_kitchen_modern_1797948430932.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_kitchen_modern_1797948430932.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -208,7 +208,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['quarto', 'dormitório', 'porta', 'janela', 'laminado', 'apartamento', 'bom estado'],
     storagePath: new URL('../assets/images/demo_bedroom_clean_1797948431859.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_bedroom_clean_1797948431859.jpg',
+    thumbnailPath: new URL('../assets/images/demo_bedroom_clean_1797948431859.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_bedroom_clean_1797948431859.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -237,7 +237,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['banheiro', 'box', 'cerâmica', 'granito', 'instalações', 'apartamento', 'bom estado'],
     storagePath: new URL('../assets/images/demo_bathroom_tiled_1797948431132.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_bathroom_tiled_1797948431132.jpg',
+    thumbnailPath: new URL('../assets/images/demo_bathroom_tiled_1797948431132.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_bathroom_tiled_1797948431132.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -266,7 +266,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['comercial', 'escritório', 'sala comercial', 'forro modular', 'piso elevado', 'bom estado'],
     storagePath: new URL('../assets/images/demo_commercial_office_1797948432074.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_commercial_office_1797948432074.jpg',
+    thumbnailPath: new URL('../assets/images/demo_commercial_office_1797948432074.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_commercial_office_1797948432074.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -295,7 +295,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['rural', 'fazenda', 'terreno', 'vista aérea', 'galpão', 'benfeitorias', 'acesso'],
     storagePath: new URL('../assets/images/property_rural_demo_1797737137336.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/property_rural_demo_1797737137336.jpg',
+    thumbnailPath: new URL('../assets/images/property_rural_demo_1797737137336.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/property_rural_demo_1797737137336.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -324,7 +324,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'manifestacao_patologica',
     tags: ['fissura', 'trinca', 'verga', 'esquadria', 'fachada', 'patologia', 'atenção técnica'],
     storagePath: new URL('../assets/images/inspection_facade_demo_1797737137078.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/inspection_facade_demo_1797737137078.jpg',
+    thumbnailPath: new URL('../assets/images/inspection_facade_demo_1797737137078.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/inspection_facade_demo_1797737137078.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -353,7 +353,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'manifestacao_patologica',
     tags: ['umidade', 'infiltração', 'descascamento', 'pintura', 'fissura', 'rodapé', 'patologia'],
     storagePath: new URL('../assets/images/demo_pathology_crack_moisture_1797948432022.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/demo_pathology_crack_moisture_1797948432022.jpg',
+    thumbnailPath: new URL('../assets/images/demo_pathology_crack_moisture_1797948432022.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/demo_pathology_crack_moisture_1797948432022.jpg',
     mimeType: 'image/jpeg',
     width: 1200,
@@ -382,7 +382,7 @@ export const DEMO_IMAGE_CATALOG: ReadonlyArray<DemoImageCatalogItem> = [
     condition: 'bom',
     tags: ['escritório', 'engenharia', 'institucional', 'capa', 'referência'],
     storagePath: new URL('../assets/images/hero_engineering_studio_1797737137403.jpg', import.meta.url).href,
-    thumbnailPath: '/src/assets/images/hero_engineering_studio_1797737137403.jpg',
+    thumbnailPath: new URL('../assets/images/hero_engineering_studio_1797737137403.jpg', import.meta.url).href,
     repoFilePath: 'src/assets/images/hero_engineering_studio_1797737137403.jpg',
     mimeType: 'image/jpeg',
     width: 1376,
