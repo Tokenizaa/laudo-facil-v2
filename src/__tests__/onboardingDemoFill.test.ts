@@ -236,6 +236,24 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code.split('}, [demoFilled]);').length - 1).toBe(6);
   });
 
+  it('16. Dados fictícios não sobrescrevem organização existente e nova organização demo fica marcada', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const domain = readProjectFile('src/types/domain.ts');
+    const dataService = readProjectFile('src/lib/dataService.ts');
+    expect(onboarding).toContain('if (demoFilledSteps.has(1))');
+    expect(onboarding).toContain('Sua organização existente foi preservada sem alterações.');
+    expect(onboarding).toContain('isDemo: demoFilledSteps.has(1) || undefined');
+    expect(onboarding).toContain('!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city');
+    expect(domain).toContain('isDemo?: boolean;');
+    expect(dataService).toContain("isDemo: typeof input.isDemo === 'boolean' ? input.isDemo : undefined");
+  });
+
+  it('17. Trocar para novo cliente ou imóvel limpa o vínculo anterior para impedir atualização acidental', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(onboarding).toContain("setClientMode('new');\n                      setSelectedClientId('');");
+    expect(onboarding).toContain("setPropertyMode('new');\n                      setSelectedPropertyId('');");
+  });
+
   it('15. Prévia documental isolada não transforma cliente, imóvel e trabalho reais em registros demo', () => {
     const code = readProjectFile('src/components/JobCreationOnboarding.tsx');
     expect(code).toContain('stepNum !== 5 && fields.size > 0');
