@@ -226,6 +226,12 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Cliente cadastrado durante a criação do trabalho.`");
     expect(code).toContain("demoDataUsed ? `${DEMO_NOTE} Imóvel cadastrado durante a criação do trabalho.`");
     expect(code).toContain('setDemoDocumentsPreview(true)');
+    expect(code).toContain("marketInfo: marketInfo.trim() || undefined");
+    expect(code).toContain("restrictions: restrictions.trim() || undefined");
+    expect(code).toContain("objective: objective.trim() || jobDescription.trim() || undefined");
+    expect(code).toContain("valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined");
+    expect(code).toContain("const objectiveLabel = isValuation ? 'Objetivo da avaliação *'");
+    expect(readProjectFile('src/types/domain.ts')).toContain('marketInfo?: string;');
     expect(code.split('}, [demoFilled]);').length - 1).toBe(6);
   });
 
