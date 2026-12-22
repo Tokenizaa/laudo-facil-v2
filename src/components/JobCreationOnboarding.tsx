@@ -869,7 +869,7 @@ export function JobCreationOnboarding({
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Solicitante / contratante (se diferente do cliente)</label>
           <input
             value={requesterName}
-            onChange={(e) => { setRequesterName(e.target.value); setClientId(''); }}
+            onChange={(e) => setRequesterName(e.target.value)}
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
           />
         </div>
