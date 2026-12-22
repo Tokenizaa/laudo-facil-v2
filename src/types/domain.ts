@@ -61,6 +61,7 @@ export interface Organization {
   email?: string;
   technicalResponsible?: string;
   professionalRegistration?: string;
+  isDemo?: boolean;
   onboardingCompleted?: boolean;
   onboardingStep?: number;
   ownerUid: string;
