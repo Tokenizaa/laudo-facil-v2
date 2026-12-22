@@ -32,9 +32,9 @@ describe('Auditoria de retratos e identidades dos agentes', () => {
     }
   });
 
-  it('mapeia 12 retratos fotográficos únicos, existentes em disco e cobrindo 100% da liderança e líderes de departamento', () => {
+  it('mapeia 18 retratos fotográficos únicos, existentes em disco e cobrindo 100% da liderança e líderes de departamento', () => {
     const entries = extractPortraitImports();
-    expect(entries.length).toBe(12);
+    expect(entries.length).toBe(18);
 
     const uniqueFiles = new Set<string>();
     const portraitAgentIds = new Set<string>();

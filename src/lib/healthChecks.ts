@@ -158,22 +158,38 @@ async function checkNvidiaHealth(nvidiaInfo?: NvidiaInfoFn): Promise<DependencyH
   }
 }
 
-function getDefaultFirebaseConfig(): {
+export interface FirebaseConfigSummary {
   projectId?: string;
   firestoreDatabaseId?: string;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getFirebaseServerConfig } = require('../server/aiSecurity.ts');
-  return getFirebaseServerConfig();
+  storageBucket?: string;
 }
 
-function getDefaultNvidiaInfo(): {
+async function getDefaultFirebaseConfig(): Promise<FirebaseConfigSummary> {
+  const mod = await import('../server/aiSecurity.ts');
+  const cfg = mod.getFirebaseServerConfig();
+  let storageBucket = process.env.FIREBASE_STORAGE_BUCKET || '';
+  if (!storageBucket) {
+    try {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (fs.existsSync(configPath)) {
+        const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { storageBucket?: string };
+        storageBucket = parsed.storageBucket || '';
+      }
+    } catch {
+      // ignore missing file
+    }
+  }
+  return { ...cfg, storageBucket };
+}
+
+async function getDefaultNvidiaInfo(): Promise<{
   configured?: boolean;
   primaryModel?: string;
-} {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getNvidiaProviderInfo } = require('../server/agentNvidiaClient.ts');
-  return getNvidiaProviderInfo();
+}> {
+  const mod = await import('../server/agentNvidiaClient.ts');
+  return mod.getNvidiaProviderInfo();
 }
 
 export type { AgentDocumentScope };

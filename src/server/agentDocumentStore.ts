@@ -2,20 +2,28 @@ import {
   App as AdminApp,
   AppOptions,
   cert,
+  getApps,
   initializeApp,
 } from 'firebase-admin';
 import { getFirestore, FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import * as fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
+const __storeDir = path.dirname(fileURLToPath(import.meta.url));
 let firebaseConfig: { firestoreDatabaseId?: string; projectId?: string } = {};
-try {
-  const configPath = path.resolve(
-    new URL('../../firebase-applet-config.json', import.meta.url).pathname
-  );
-  firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-} catch {
-  // Arquivo de configuração não disponível neste ambiente; valores padrão serão usados.
+for (const candidate of [
+  path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  path.resolve(__storeDir, '../../firebase-applet-config.json'),
+]) {
+  if (fs.existsSync(candidate)) {
+    try {
+      firebaseConfig = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      break;
+    } catch {
+      // try next candidate
+    }
+  }
 }
 import { computeDocumentSha256, makeDocumentId } from '../lib/agentDocuments.ts';
 import type {
@@ -28,12 +36,13 @@ import type {
 } from '../types/agents.ts';
 
 export const FIRESTORE_DATABASE_ID: string =
-  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ??
-  'ai-studio-laudofcilavaliae-29f73241-2cd4-47d0-9bc5-9a1f13106e46';
+  process.env.FIRESTORE_DATABASE_ID ||
+  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+  '';
 
 export class AdminFirestoreUnavailable extends Error {
-  constructor() {
-    super('Firebase Admin SDK nao inicializado: credenciais de servico nao configuradas neste ambiente.');
+  constructor(message = 'Firebase Admin SDK nao inicializado: credenciais de servico nao configuradas neste ambiente.') {
+    super(message);
     this.name = 'AdminFirestoreUnavailable';
   }
 }
@@ -47,6 +56,12 @@ function ensureAdminFirestore(): Firestore {
   if (adminInitializationError) throw adminInitializationError;
 
   try {
+    if (!FIRESTORE_DATABASE_ID || FIRESTORE_DATABASE_ID === '(default)') {
+      throw new AdminFirestoreUnavailable(
+        'Database ID nomeado do Firestore obrigatorio no Admin SDK; (default) nao e permitido.',
+      );
+    }
+
     let credentialOpts: AppOptions = {};
     const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
     const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -58,9 +73,16 @@ function ensureAdminFirestore(): Firestore {
       credentialOpts = { credential: cert(keyFile) };
     }
 
-    credentialOpts.projectId = (firebaseConfig as { projectId?: string }).projectId as string;
+    const projectId =
+      process.env.FIREBASE_PROJECT_ID ||
+      (firebaseConfig as { projectId?: string }).projectId;
+    if (!projectId) {
+      throw new AdminFirestoreUnavailable('FIREBASE_PROJECT_ID ausente para inicializar o Admin SDK.');
+    }
+    credentialOpts.projectId = projectId;
 
-    adminApp = initializeApp(credentialOpts, 'laudo-facil-admin');
+    const existing = getApps().find((a) => a.name === 'laudo-facil-admin');
+    adminApp = existing ?? initializeApp(credentialOpts, 'laudo-facil-admin');
     adminDb = getFirestore(adminApp, FIRESTORE_DATABASE_ID);
     return adminDb;
   } catch (err) {
@@ -206,7 +228,14 @@ export async function createDocumentVersion(
       migratedAt: current?.migratedAt,
     };
 
-    tx.set(docRef, stripUndefined(documentRecord), { merge: true });
+    tx.set(
+      docRef,
+      stripUndefined({
+        ...documentRecord,
+        ...(!existingSnap.exists ? { createdAt: serverTs } : {}),
+      }),
+      { merge: true },
+    );
 
     const versionId = `adv_${orgId}_${input.documentId}_v${nextVersion}`;
     const versionRecord: AgentDocumentVersion = {
@@ -225,7 +254,7 @@ export async function createDocumentVersion(
       .doc(orgId)
       .collection('agentDocumentVersions')
       .doc(versionId);
-    tx.set(versionRef, stripUndefined(versionRecord));
+    tx.set(versionRef, stripUndefined({ ...versionRecord, createdAt: serverTs }));
 
     return { document: documentRecord, version: versionRecord, _conflict: conflict };
   });

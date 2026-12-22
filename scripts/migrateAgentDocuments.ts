@@ -23,8 +23,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = join(__filename, '..');
 
 const DATABASE_ID: string =
-  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ??
-  '(default)';
+  process.env.FIRESTORE_DATABASE_ID ||
+  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+  '';
+if (!DATABASE_ID || DATABASE_ID === '(default)') {
+  throw new Error('Database ID nomeado do Firestore é obrigatório; (default) não é permitido.');
+}
 
 const REPO_ROOT = join(__dirname, '..');
 const WORKSPACES_DIR = join(REPO_ROOT, 'docs', 'agent-workspaces');

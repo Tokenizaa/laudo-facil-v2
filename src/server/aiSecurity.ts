@@ -70,11 +70,16 @@ export function getFirebaseServerConfig(): FirebaseServerConfig {
   }
 
   const projectId = process.env.FIREBASE_PROJECT_ID || fileProjectId;
-  const firestoreDatabaseId =
-    process.env.FIRESTORE_DATABASE_ID || fileDatabaseId || '(default)';
+  const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID || fileDatabaseId;
 
   if (!projectId) {
     throw new Error('Configuração do projeto Firebase ausente no servidor.');
+  }
+
+  if (!firestoreDatabaseId || firestoreDatabaseId === '(default)') {
+    throw new Error(
+      'Database ID nomeado do Firestore é obrigatório no servidor; o banco (default) não é permitido.',
+    );
   }
 
   cachedConfig = { projectId, firestoreDatabaseId };

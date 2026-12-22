@@ -18,7 +18,9 @@ service firebase.storage {
     }
 
     function isActiveMember(orgId) {
-      return isSignedIn() && memberDoc(orgId).status == 'ativo';
+      return isSignedIn()
+        && firestore.exists(/databases/ai-studio-laudofcilavaliae-29f73241-2cd4-47d0-9bc5-9a1f13106e46/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && memberDoc(orgId).status == 'ativo';
     }
 
     function canUploadOriginal(orgId) {
@@ -30,20 +32,26 @@ service firebase.storage {
       return isActiveMember(orgId) && memberDoc(orgId).role == 'admin';
     }
 
+    // Catálogo global de imagens técnicas de demonstração (somente leitura para autenticados; gravação apenas via Admin/script).
+    match /demo-catalog/{fileName} {
+      allow read: if request.auth != null && fileName.size() <= 160;
+      allow write: if false;
+    }
+
     match /organizations/{orgId}/properties/{propertyId}/{kind}/{fileName} {
       allow read: if isValidId(orgId)
         && isValidId(propertyId)
-        && kind in ['documents', 'evidence']
+        && kind in ['documents', 'evidence', 'reports']
         && isActiveMember(orgId);
       allow create: if isValidId(orgId)
         && isValidId(propertyId)
-        && kind in ['documents', 'evidence']
+        && kind in ['documents', 'evidence', 'reports']
         && resource == null
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size < 50 * 1024 * 1024
         && canUploadOriginal(orgId);
-      // Documentos e evidências originais são imutáveis: novas versões exigem novo arquivo/registro.
+      // Documentos, evidências e laudos originais são imutáveis: novas versões exigem novo arquivo/registro.
       allow update: if false;
       allow delete: if isValidId(orgId)
         && isValidId(propertyId)
