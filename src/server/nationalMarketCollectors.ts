@@ -1,4 +1,4 @@
-import type { MarketProviderExecutionResult, MarketSearchCriteria } from '../types/domain';
+import type { MarketProviderExecutionResult, MarketSearchCriteria } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 import { collectNationalPortalListings } from './portalCollectors.ts';

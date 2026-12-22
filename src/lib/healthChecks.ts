@@ -11,7 +11,7 @@
  * testes, evitando depender de vi.mock interceptar require CommonJS.
  */
 
-import type { AgentDocumentScope } from '../types/agents';
+import type { AgentDocumentScope } from '../types/agents.ts';
 
 /** Estado de uma dependencia individual. */
 export interface DependencyHealth {
@@ -163,7 +163,7 @@ function getDefaultFirebaseConfig(): {
   firestoreDatabaseId?: string;
 } {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getFirebaseServerConfig } = require('../server/aiSecurity');
+  const { getFirebaseServerConfig } = require('../server/aiSecurity.ts');
   return getFirebaseServerConfig();
 }
 
@@ -172,7 +172,7 @@ function getDefaultNvidiaInfo(): {
   primaryModel?: string;
 } {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getNvidiaProviderInfo } = require('../server/agentNvidiaClient');
+  const { getNvidiaProviderInfo } = require('../server/agentNvidiaClient.ts');
   return getNvidiaProviderInfo();
 }
 

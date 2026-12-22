@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import type {
   AgentDocumentComposition,
   AgentDocumentScope,
-} from '../types/agents';
+} from '../types/agents.ts';
 
 /**
  * Guardrails globais, inegociaveis. Sempre sao a primeira camada da composicao

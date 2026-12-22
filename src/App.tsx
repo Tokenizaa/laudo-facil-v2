@@ -20,6 +20,7 @@ import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
+import { JobCreationOnboarding } from './components/JobCreationOnboarding';
 import { IntelligenceCenterView } from './components/IntelligenceCenterView';
 import { JobDetailView } from './components/JobDetailView';
 import { JobsListView } from './components/JobsListView';
@@ -32,6 +33,7 @@ import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { ThemeSwitcher } from './components/ui/DesignSystem';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
 import {
+  clearDemoData,
   fetchOrganization,
   getOrCreateUserProfile,
   listAllOrgDocuments,
@@ -44,6 +46,8 @@ import {
   listProfessionals,
   listProperties,
   seedExplicitDemoData,
+  emptySeedResult,
+  type DemoSeedResult,
 } from './lib/dataService';
 import { auth, logOutUser, testFirestoreConnection } from './lib/firebase';
 import { listOfflineItems, type OfflineQueueItem } from './lib/offlineSync';
@@ -104,8 +108,7 @@ export default function App() {
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const [initialCreateModality, setInitialCreateModality] = useState<JobModality | null>(null);
-  const [initialJobPropertyId, setInitialJobPropertyId] = useState<string | null>(null);
+  const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
@@ -122,6 +125,9 @@ export default function App() {
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [loadingOrgData, setLoadingOrgData] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
+  const [showJobOnboarding, setShowJobOnboarding] = useState(false);
+  const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
+  const [demoSeedResult, setDemoSeedResult] = useState<DemoSeedResult | null>(null);
 
   useEffect(() => {
     testFirestoreConnection();
@@ -255,14 +261,57 @@ export default function App() {
   const handleLoadDemo = async () => {
     if (!activeOrg) return;
     setLoadingDemo(true);
+    setDemoSeedResult(null);
     try {
-      await seedExplicitDemoData(activeOrg.id);
+      const result = await seedExplicitDemoData(activeOrg.id);
+      setDemoSeedResult(result);
       await refreshOrgData();
     } catch (err) {
       console.error('Erro ao carregar exemplos:', err);
+      setDemoSeedResult({
+        ...emptySeedResult(),
+        failures: [err instanceof Error ? err.message : 'Falha desconhecida ao carregar dados de demonstracao.'],
+      });
     } finally {
       setLoadingDemo(false);
     }
+  };
+
+  const handleClearDemo = async () => {
+    if (!activeOrg) return;
+    setLoadingDemo(true);
+    try {
+      await clearDemoData(activeOrg.id);
+      setDemoSeedResult(null);
+      await refreshOrgData();
+    } catch (err) {
+      console.error('Erro ao limpar dados de demonstracao:', err);
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  const handleCreateJob = (modality?: JobModality | null) => {
+    setOnboardingInitialModality(modality ?? null);
+    setShowJobOnboarding(true);
+  };
+
+  const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
+    setOnboardingInitialPropertyId(propertyId);
+    setOnboardingInitialModality(modality);
+    setShowJobOnboarding(true);
+  };
+
+  const handleJobCreated = async (
+    job: TechnicalJob,
+    createdProperty?: Property,
+    createdClient?: Client,
+  ) => {
+    setShowJobOnboarding(false);
+    setOnboardingInitialModality(null);
+    await refreshOrgData();
+    setSelectedProperty(null);
+    setSelectedJob(job);
   };
 
   const openPropertyDossier = (property: Property) => {
@@ -535,9 +584,7 @@ export default function App() {
                 onOpenJob={openJobDetail}
                 onCreateJobForProperty={(propId, mod) => {
                   setSelectedProperty(null);
-                  setInitialJobPropertyId(propId);
-                  setInitialCreateModality(mod);
-                  setNav('jobs');
+                  handleCreateJobForProperty(propId, mod);
                 }}
                 activeTab={dossierTab}
                 onTabChange={setDossierTab}
@@ -552,12 +599,12 @@ export default function App() {
                 professionals={professionals}
                 auditLogs={auditLogs}
                 loadingDemo={loadingDemo}
+                demoSeedResult={demoSeedResult}
+                onCloseDemoResult={() => setDemoSeedResult(null)}
                 onLoadDemo={handleLoadDemo}
+                onClearDemo={handleClearDemo}
                 onGoToProperties={() => navigateTo('properties')}
-                onQuickCreateJob={(mod) => {
-                  setInitialCreateModality(mod);
-                  setNav('jobs');
-                }}
+                onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
               />
             ) : nav === 'properties' ? (
@@ -620,12 +667,7 @@ export default function App() {
                 clients={clients}
                 properties={properties}
                 professionals={professionals}
-                initialCreateModality={initialCreateModality}
-                initialPropertyId={initialJobPropertyId}
-                onClearInitialCreate={() => {
-                  setInitialCreateModality(null);
-                  setInitialJobPropertyId(null);
-                }}
+                onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
                 onOpenPropertyDossier={openPropertyDossier}
                 onRefresh={refreshOrgData}
@@ -659,6 +701,23 @@ export default function App() {
               />
             )}
           </main>
+
+          {showJobOnboarding && (
+            <JobCreationOnboarding
+              orgId={activeOrg.id}
+              clients={clients}
+              properties={properties}
+              professionals={professionals}
+              initialModality={onboardingInitialModality}
+              initialPropertyId={onboardingInitialPropertyId}
+              onClose={() => {
+                setShowJobOnboarding(false);
+                setOnboardingInitialModality(null);
+                setOnboardingInitialPropertyId(null);
+              }}
+              onCreated={handleJobCreated}
+            />
+          )}
         </div>
 
         {/* Compact icon-only global shortcut to Intelligence chat */}

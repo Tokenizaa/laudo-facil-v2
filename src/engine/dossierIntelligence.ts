@@ -17,7 +17,7 @@ import type {
   PropertyResearchRun,
   TechnicalJob,
   TechnicalReport,
-} from '../types/domain';
+} from '../types/domain.ts';
 
 export interface AdaptiveFieldSpec {
   family: PropertyFamily;

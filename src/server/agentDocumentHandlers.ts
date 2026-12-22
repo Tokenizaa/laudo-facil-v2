@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
-import type { AiAuthContext } from '../server/aiSecurity';
+import type { AiAuthContext } from '../server/aiSecurity.ts';
 import type {
   AgentDocumentEditInput,
   AgentWorkspaceDocument,
-} from '../types/agents';
+} from '../types/agents.ts';
 import {
   createDocumentVersion,
   getAgentDocument,
@@ -12,7 +12,7 @@ import {
   listAgentDocuments,
   listDocumentVersions,
   restoreDocumentVersion,
-} from './agentDocumentStore';
+} from './agentDocumentStore.ts';
 
 function requireAdmin(authCtx: { role?: string } | undefined): { ok: true } | { ok: false; status: number; error: string } {
   if (!authCtx) {

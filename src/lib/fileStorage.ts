@@ -1,6 +1,6 @@
 import { deleteObject, getBlob, ref, uploadBytes } from 'firebase/storage';
-import type { StorageBackend } from '../types/domain';
-import { storage } from './firebase';
+import type { StorageBackend } from '../types/domain.ts';
+import { storage } from './firebase.ts';
 
 const IDB_NAME = 'basetecnica_files_v1';
 const IDB_STORE = 'blobs';

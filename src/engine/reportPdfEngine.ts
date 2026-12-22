@@ -13,8 +13,8 @@ import {
   type Property,
   type TechnicalJob,
   type TechnicalReport,
-} from '../types/domain';
-import { formatBRL, formatNumber } from './valuationEngine';
+} from '../types/domain.ts';
+import { formatBRL, formatNumber } from './valuationEngine.ts';
 
 export interface PdfBuildPayload {
   organization: Organization;

@@ -13,8 +13,17 @@ import {
   writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
-import { NATIVE_TEMPLATES } from '../data/nativeTemplates';
-import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
+import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
+import {
+  buildDemoScenario,
+  DEMO_IDS,
+  emptySeedResult,
+  type DemoClearResult,
+  type DemoSeedResult,
+} from '../data/demoFixtures.ts';
+
+export { emptySeedResult, type DemoClearResult, type DemoSeedResult };
+import { validateReportReadinessForEmission } from '../engine/dossierIntelligence.ts';
 import type {
   AiExecutionLog,
   AuditLog,
@@ -45,10 +54,10 @@ import type {
   TechnicalReport,
   UserProfile,
   ValuationEvidenceLink,
-} from '../types/domain';
-import { removeOriginalFile } from './fileStorage';
-import { auth, db, handleFirestoreError, OperationType } from './firebase';
-import { evaluateMemberChange } from './governance';
+} from '../types/domain.ts';
+import { removeOriginalFile } from './fileStorage.ts';
+import { auth, db, handleFirestoreError, OperationType } from './firebase.ts';
+import { evaluateMemberChange } from './governance.ts';
 
 function makeId(prefix = 'id'): string {
   const rand =
@@ -1143,203 +1152,293 @@ export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
   }
 }
 
-// --- Explicit Opt-In Demo Seed (clearly labeled as isDemo: true, <= 10 docs) ---
-export async function seedExplicitDemoData(orgId: string): Promise<void> {
+// --- Explicit Opt-In Demo Seed (clearly labeled as isDemo: true) ---
+//
+// Usa a fabrica centralizada de dados de demonstracao (src/data/demoFixtures.ts),
+// mantendo uma unica fonte da verdade. E idempotente: reexecutar nao duplica
+// registros (os ids sao determinísticos por organizacao). Nao dispara tarefas de
+// agentes, notificacoes externas, assinaturas, ART/RRT, laudos emitidos nem
+// uploads de arquivos reais. Todos os registros sao explicitamente identificados
+// como demonstracao (isDemo: true + prefixo "[DEMO]").
+export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResult> {
   const user = auth.currentUser;
   if (!user) throw new Error('Usuário não autenticado.');
 
-  const cli1Id = makeId('cli');
-  const cli2Id = makeId('cli');
-  const prop1Id = makeId('prop');
-  const prop2Id = makeId('prop');
-  const job1Id = makeId('job');
-  const job2Id = makeId('job');
+  const scenario = buildDemoScenario(orgId, user.uid);
+  const result = emptySeedResult();
+  const { client, property, job, documents, evidence, samples } = scenario;
 
-  const batch = writeBatch(db);
-  const now = serverTimestamp();
+  const docPath = (...segments: string[]): string => segments.join('/');
+  const exists = async (...segments: string[]): Promise<boolean> => {
+    try {
+      return (await getDoc(doc(db, docPath(...segments)))).exists();
+    } catch {
+      return false;
+    }
+  };
 
-  batch.set(doc(db, 'organizations', orgId, 'clients', cli1Id), {
-    type: 'PJ',
-    name: '[DEMO] Construtora Horizonte Ltda.',
-    document: '00.000.000/0001-00',
-    email: 'contato@exemplo-demo.local',
-    phone: '(11) 3000-0000',
-    city: 'São Paulo',
-    state: 'SP',
-    notes: 'Registro demonstrativo para validação de fluxos.',
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Cliente / contratante ---
+  try {
+    const clientExists = await exists('organizations', orgId, 'clients', DEMO_IDS.client);
+    if (clientExists) {
+      await updateDoc(doc(db, docPath('organizations', orgId, 'clients', DEMO_IDS.client)), {
+        ...stripUndefined({ ...client }),
+        updatedAt: serverTimestamp(),
+      });
+      result.existing.clients++;
+    } else {
+      await saveClient(orgId, client as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.client);
+      result.created.clients++;
+    }
+  } catch (err) {
+    result.failures.push(`cliente: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
-  batch.set(doc(db, 'organizations', orgId, 'clients', cli2Id), {
-    type: 'PF',
-    name: '[DEMO] Condomínio Edifício Parque Central',
-    document: '11.111.111/0001-11',
-    email: 'sindico@exemplo-demo.local',
-    city: 'Campinas',
-    state: 'SP',
-    notes: 'Registro demonstrativo para fluxo de perícia.',
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Imóvel ---
+  try {
+    const propertyExists = await exists('organizations', orgId, 'properties', DEMO_IDS.property);
+    if (propertyExists) {
+      await updateDoc(doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property)), {
+        ...stripUndefined({ ...property }),
+        updatedAt: serverTimestamp(),
+      });
+      result.existing.properties++;
+    } else {
+      await saveProperty(orgId, property as Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.property);
+      result.created.properties++;
+    }
+  } catch (err) {
+    result.failures.push(`imóvel: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
-  batch.set(doc(db, 'organizations', orgId, 'properties', prop1Id), {
-    code: 'DEMO-U01',
-    title: '[DEMO] Apartamento Residencial Jardim Paulista',
-    category: 'urbano',
-    propertyType: 'Apartamento',
-    address: 'Alameda Exemplo, 420 — Apto 82',
-    neighborhood: 'Jardim Paulista',
-    city: 'São Paulo',
-    state: 'SP',
-    latitude: -23.5642,
-    longitude: -46.6548,
-    matricula: '123.456 (Demo)',
-    cartorio: '4º Oficial de Registro de Imóveis',
-    landArea: 0,
-    builtArea: 142,
-    privateArea: 118,
-    constructiveStandard: 'Alto',
-    apparentAge: 12,
-    conservationState: 'Bom (C)',
-    bedrooms: 3,
-    bathrooms: 3,
-    parkingSpaces: 2,
-    floors: 12,
-    infrastructure: 'Pavimentação, rede de água, esgoto, energia, gás canalizado e fibra.',
-    surroundings: 'Bairro consolidado com comércio, serviços e transporte coletivo.',
-    clientId: cli1Id,
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Trabalho tecnico ---
+  try {
+    const jobExists = await exists('organizations', orgId, 'jobs', DEMO_IDS.job);
+    if (jobExists) {
+      await updateDoc(doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job)), {
+        ...stripUndefined({ ...job }),
+        updatedAt: serverTimestamp(),
+      });
+      result.existing.jobs++;
+    } else {
+      await saveJob(orgId, job as Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, DEMO_IDS.job);
+      result.created.jobs++;
+    }
+  } catch (err) {
+    result.failures.push(`trabalho tecnico: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
-  batch.set(doc(db, 'organizations', orgId, 'properties', prop2Id), {
-    code: 'DEMO-R01',
-    title: '[DEMO] Fazenda Santa Clara (Gleba Demonstrativa)',
-    category: 'rural',
-    propertyType: 'Fazenda',
-    address: 'Estrada Municipal Km 14',
-    city: 'Ribeirão Preto',
-    state: 'SP',
-    latitude: -21.1704,
-    longitude: -47.8103,
-    landArea: 420000,
-    builtArea: 680,
-    constructiveStandard: 'Médio',
-    apparentAge: 18,
-    conservationState: 'Regular (E)',
-    infrastructure: 'Energia rural trifásica, poço artesiano e galpão metálico.',
-    clientId: cli1Id,
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Documentos de exemplo (metadata_only, sem arquivo real) ---
+  for (const docData of documents) {
+    try {
+      const docExistsFlag = await exists(
+        'organizations',
+        orgId,
+        'properties',
+        DEMO_IDS.property,
+        'documents',
+        docData.id,
+      );
+      const { id, propertyId: _pid, createdBy: _cb, createdAt: _ca, updatedAt: _ua, ...rest } = docData;
+      if (docExistsFlag) {
+        await updateDoc(
+          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'documents', docData.id)),
+          stripUndefined({ ...rest }),
+        );
+        result.existing.documents++;
+      } else {
+        await createPropertyDocument(orgId, DEMO_IDS.property, rest as Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>, docData.id);
+        result.created.documents++;
+      }
+    } catch (err) {
+      result.failures.push(`documento "${docData.name}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
-  batch.set(doc(db, 'organizations', orgId, 'jobs', job1Id), {
-    code: 'DEMO-AV-01',
-    title: '[DEMO] Avaliação de Mercado — Apto Jardim Paulista',
-    modality: 'avaliacao_urbana',
-    status: 'analise',
-    clientId: cli1Id,
-    propertyId: prop1Id,
-    purpose: 'Garantia / Referência patrimonial (Demonstração)',
-    objective: 'Determinação do valor de mercado na data de referência.',
-    referenceDate: new Date().toISOString().slice(0, 10),
-    dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-    templateId: 'tpl-avaliacao-urbana',
-    templateVersion: '1.0.0',
-    normativeEdition: 'ABNT NBR 14653-1 (ref. 2019) · NBR 14653-2 (ref. 2011)',
-    valuationMethod: 'comparativo_direto',
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Evidencias de exemplo (metadata_only, sem arquivo real) ---
+  for (const evData of evidence) {
+    try {
+      const evExistsFlag = await exists(
+        'organizations',
+        orgId,
+        'properties',
+        DEMO_IDS.property,
+        'evidence',
+        evData.id,
+      );
+      const { id, propertyId: _pid2, createdBy: _cb2, createdAt: _ca2, ...restEv } = evData;
+      if (evExistsFlag) {
+        await updateDoc(
+          doc(db, docPath('organizations', orgId, 'properties', DEMO_IDS.property, 'evidence', evData.id)),
+          stripUndefined({ ...restEv }),
+        );
+        result.existing.evidence++;
+      } else {
+        await createPropertyEvidence(orgId, DEMO_IDS.property, restEv as Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>, evData.id);
+        result.created.evidence++;
+      }
+    } catch (err) {
+      result.failures.push(`evidência "${evData.title}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
-  batch.set(doc(db, 'organizations', orgId, 'jobs', job2Id), {
-    code: 'DEMO-PE-01',
-    title: '[DEMO] Vistoria e Perícia de Fissuras em Fachada',
-    modality: 'pericia',
-    status: 'campo',
-    clientId: cli2Id,
-    propertyId: prop1Id,
-    purpose: 'Diagnóstico técnico de manifestações patológicas (Demonstração)',
-    objective: 'Constatar fissuras e investigar hipóteses causais em fachada.',
-    referenceDate: new Date().toISOString().slice(0, 10),
-    dueDate: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
-    templateId: 'tpl-pericia-engenharia',
-    templateVersion: '1.0.0',
-    normativeEdition: 'ABNT NBR 13752 (ref. 2024)',
-    isDemo: true,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+  // --- Amostras de mercado de exemplo (vinculadas ao trabalho de demostracao) ---
+  for (const sample of samples) {
+    try {
+      const sampleExistsFlag = await exists(
+        'organizations',
+        orgId,
+        'jobs',
+        DEMO_IDS.job,
+        'samples',
+        sample.id,
+      );
+      const { id, createdBy: _cb3, createdAt: _ca3, updatedAt: _ua3, ...restSample } = sample;
+      if (sampleExistsFlag) {
+        await updateDoc(
+          doc(db, docPath('organizations', orgId, 'jobs', DEMO_IDS.job, 'samples', sample.id)),
+          stripUndefined({ ...restSample }),
+        );
+        result.existing.samples++;
+      } else {
+        await saveSample(orgId, DEMO_IDS.job, restSample as Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>, sample.id);
+        result.created.samples++;
+      }
+    } catch (err) {
+      result.failures.push(`amostra "${sample.code}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
-  // Add 6 illustrative market samples to job1 so OLS regression works right away!
-  const demoSamples = [
-    { code: 'AM-01', source: '[DEMO] Portal Imobiliário A', totalPrice: 1290000, area: 112, loc: 1.0, age: 14, offer: 0.9 },
-    { code: 'AM-02', source: '[DEMO] Cartório / Registro (ref)', totalPrice: 1380000, area: 124, loc: 1.05, age: 10, offer: 1.0 },
-    { code: 'AM-03', source: '[DEMO] Imobiliária Local B', totalPrice: 1180000, area: 102, loc: 0.98, age: 15, offer: 0.9 },
-    { code: 'AM-04', source: '[DEMO] Portal Imobiliário C', totalPrice: 1520000, area: 132, loc: 1.08, age: 8, offer: 0.92 },
-    { code: 'AM-05', source: '[DEMO] Imobiliária Local D', totalPrice: 1345000, area: 116, loc: 1.02, age: 11, offer: 0.9 },
-    { code: 'AM-06', source: '[DEMO] Transação informada E', totalPrice: 1410000, area: 120, loc: 1.03, age: 9, offer: 1.0 },
-  ];
+  try {
+    await logAudit(
+      orgId,
+      'seed_demo',
+      'organization',
+      orgId,
+      `Dados demonstrativos explicitamente carregados pelo usuario (${result.created.clients + result.created.properties + result.created.jobs} registros novos, ${result.existing.clients + result.existing.properties + result.existing.jobs} ja existentes).`,
+    );
+    result.created.auditLogs = 1;
+  } catch {
+    // Falha na auditoria nao invalida a carga de demonstracao.
+    result.warnings.push('Registro de auditoria da carga demonstracao nao foi gravado.');
+  }
 
-  demoSamples.forEach((s) => {
-    const sid = makeId('smp');
-    batch.set(doc(db, 'organizations', orgId, 'jobs', job1Id, 'samples', sid), {
-      code: s.code,
-      source: s.source,
-      collectionDate: new Date().toISOString().slice(0, 10),
-      transactionType: s.offer === 1.0 ? 'transacao' : 'oferta',
-      totalPrice: s.totalPrice,
-      area: s.area,
-      unitPrice: s.totalPrice / s.area,
-      standard: 'Alto',
-      conservation: 'Bom',
-      locationIndex: s.loc,
-      ageYears: s.age,
-      factorOffer: s.offer,
-      factorLocation: 1.0,
-      factorConservation: 1.0,
-      factorArea: 1.0,
-      excluded: false,
-      isDemo: true,
-      createdBy: user.uid,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
+  return result;
+}
 
-  // Add 1 illustrative finding to job2
-  const fndId = makeId('fnd');
-  batch.set(doc(db, 'organizations', orgId, 'jobs', job2Id, 'findings', fndId), {
-    number: 1,
-    room: 'Fachada Leste — Junto ao vão da janela',
-    element: 'Verga / Revestimento em argamassa',
-    category: 'Fissura / Trinca',
-    severity: 'media',
-    statementType: 'constatacao',
-    description: '[DEMO] Fissura diagonal com abertura estimada de 0,4 mm partindo do canto superior direito da esquadria.',
-    technicalNote: 'Hipótese em avaliação (não definitiva): concentração de tensões no canto de abertura por ausência/insuficiência de verga.',
-    recommendation: 'Monitorar evolução com selo de gesso ou fissurômetro por 30 dias antes de reparo definitivo.',
-    measurements: 'Comprimento ~42 cm; abertura média ~0,4 mm',
-    syncVersion: 1,
-    createdBy: user.uid,
-    createdAt: now,
-    updatedAt: now,
-  });
+/**
+ * Remove todos os registros de demonstracao da organizacao sem tocar em registros
+ * reais. E idempotente e parcial: remove o que encontrar e reporta falhas sem
+ * deixar o estado inconsistente para registros reais.
+ */
+export async function clearDemoData(orgId: string): Promise<DemoClearResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Usuário não autenticado.');
 
-  await batch.commit();
-  await logAudit(orgId, 'seed_demo', 'organization', orgId, 'Dados demonstrativos explicitamente carregados pelo usuário.');
+  const result: DemoClearResult = {
+    removed: { clients: 0, properties: 0, jobs: 0, documents: 0, evidence: 0, samples: 0, auditLogs: 0, historyEvents: 0 },
+    failures: [],
+  };
+
+  const docPath = (...segments: string[]): string => segments.join('/');
+  const del = async (...segments: string[]): Promise<boolean> => {
+    try {
+      await deleteDoc(doc(db, docPath(...segments)));
+      return true;
+    } catch (err) {
+      result.failures.push(`${segments.join('/')}: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  };
+
+  const listIds = async (...segments: string[]): Promise<string[]> => {
+    try {
+      const snap = await getDocs(collection(db, docPath(...segments)));
+      return snap.docs.map((d) => d.id);
+    } catch {
+      return [];
+    }
+  };
+
+  // Subcolecoes dos imoveis de demonstracao (documentos e evidencias)
+  for (const propertyId of [DEMO_IDS.property]) {
+    const docIds = await listIds('organizations', orgId, 'properties', propertyId, 'documents');
+    for (const id of docIds) {
+      const ok = await del('organizations', orgId, 'properties', propertyId, 'documents', id);
+      if (ok) result.removed.documents++;
+    }
+    const evIds = await listIds('organizations', orgId, 'properties', propertyId, 'evidence');
+    for (const id of evIds) {
+      const ok = await del('organizations', orgId, 'properties', propertyId, 'evidence', id);
+      if (ok) result.removed.evidence++;
+    }
+    const hisIds = await listIds('organizations', orgId, 'properties', propertyId, 'history');
+    for (const id of hisIds) {
+      const ok = await del('organizations', orgId, 'properties', propertyId, 'history', id);
+      if (ok) result.removed.historyEvents++;
+    }
+  }
+
+  // Subcolecoes do trabalho de demonstracao (amostras, ocorrencias, fotos)
+  for (const jobId of [DEMO_IDS.job]) {
+    const smpIds = await listIds('organizations', orgId, 'jobs', jobId, 'samples');
+    for (const id of smpIds) {
+      const ok = await del('organizations', orgId, 'jobs', jobId, 'samples', id);
+      if (ok) result.removed.samples++;
+    }
+    const fndIds = await listIds('organizations', orgId, 'jobs', jobId, 'findings');
+    for (const id of fndIds) {
+      const ok = await del('organizations', orgId, 'jobs', jobId, 'findings', id);
+      if (ok) result.removed.historyEvents++; // nao ha contador dedicado; agrupado em eventos
+    }
+    const phoIds = await listIds('organizations', orgId, 'jobs', jobId, 'photos');
+    for (const id of phoIds) {
+      const ok = await del('organizations', orgId, 'jobs', jobId, 'photos', id);
+      if (ok) result.removed.historyEvents++;
+    }
+  }
+
+  // Registros principais de demonstracao (idempotentes por id determinístico)
+  for (const id of [DEMO_IDS.client]) {
+    const ok = await del('organizations', orgId, 'clients', id);
+    if (ok) result.removed.clients++;
+  }
+  for (const id of [DEMO_IDS.property]) {
+    const ok = await del('organizations', orgId, 'properties', id);
+    if (ok) result.removed.properties++;
+  }
+  for (const id of [DEMO_IDS.job]) {
+    const ok = await del('organizations', orgId, 'jobs', id);
+    if (ok) result.removed.jobs++;
+  }
+
+  // Auditoria relacionada a demonstracao (acao seed_demo ou entidades de demo)
+  try {
+    const auditSnap = await getDocs(collection(db, 'organizations', orgId, 'auditLogs'));
+    for (const d of auditSnap.docs) {
+      const data = d.data() as AuditLog;
+      const isDemoAudit =
+        data.action === 'seed_demo' ||
+        data.entityId === DEMO_IDS.client ||
+        data.entityId === DEMO_IDS.property ||
+        data.entityId === DEMO_IDS.job ||
+        (data.summary ?? '').toLowerCase().includes('demonstra');
+      if (isDemoAudit) {
+        const ok = await del('organizations', orgId, 'auditLogs', d.id);
+        if (ok) result.removed.auditLogs++;
+      }
+    }
+  } catch (err) {
+    result.failures.push(`auditLogs: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  try {
+    await logAudit(orgId, 'clear_demo', 'organization', orgId, 'Dados demonstrativos removidos pelo usuario.');
+  } catch {
+    /* auditoria de limpeza nao e critica */
+  }
+
+  return result;
 }
 
 // --- Property Technical Dossier (Documents, Evidence, History, Snapshots) ---

@@ -13,7 +13,7 @@ import type {
   MarketProviderStatus,
   MarketResearchLifecycleStatus,
   MarketSearchCriteria,
-} from '../types/domain';
+} from '../types/domain.ts';
 import { findIbgeMunicipality } from './geocodeService.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;

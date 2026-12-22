@@ -1,5 +1,5 @@
-import { AGENT_TALENT_CATALOG, HUMAN_AUTHORITY_ID } from './catalog';
-import type { AgentDefinition } from '../types/agents';
+import { AGENT_TALENT_CATALOG, HUMAN_AUTHORITY_ID } from './catalog.ts';
+import type { AgentDefinition } from '../types/agents.ts';
 
 export const AGENT_CONSTITUTION_PROMPT_VERSION = 'agent-constitution-ptbr-v2.0.0';
 

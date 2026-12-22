@@ -1,4 +1,4 @@
-import type { NormativeReference } from '../types/domain';
+import type { NormativeReference } from '../types/domain.ts';
 
 export const NORMATIVE_REFERENCES: NormativeReference[] = [
   {

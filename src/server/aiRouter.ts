@@ -5,8 +5,8 @@ import type {
   AiModelAttempt,
   AiProviderId,
   AiProviderStatus,
-} from '../types/domain';
-import { validateSafeOutboundHttpsUrl } from './marketResearch';
+} from '../types/domain.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
 export const DEFAULT_NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 export const DEFAULT_NVIDIA_PRIMARY_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';

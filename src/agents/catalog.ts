@@ -5,8 +5,8 @@ import type {
   AgentRecord,
   AgentStatus,
   AgentToolId,
-} from '../types/agents';
-import { AGENT_HUMAN_IDENTITIES } from './identities';
+} from '../types/agents.ts';
+import { AGENT_HUMAN_IDENTITIES } from './identities.ts';
 
 export const GLOBAL_ORCHESTRATOR_SERVICE_ID = 'global_orchestrator';
 export const HUMAN_AUTHORITY_ID = 'human_responsible_technician';

@@ -8,13 +8,13 @@ import {
   canAgentUseTool,
   getAgentDefinition,
   validateIndependentAudit,
-} from '../agents/catalog';
-import { buildAgentSystemInstruction } from '../agents/agentConstitution';
+} from '../agents/catalog.ts';
+import { buildAgentSystemInstruction } from '../agents/agentConstitution.ts';
 import {
   buildWorkflowPlan,
   detectWorkflowTypeFromPrompt,
   verifyAgentTaskAuthorization,
-} from '../agents/orchestratorEngine';
+} from '../agents/orchestratorEngine.ts';
 import {
   getAgentDocument,
   getAgentDocumentByAgentAndFile,
@@ -23,16 +23,16 @@ import {
   listAgentDepartments,
   listAgentDocuments,
   listAgentRecords,
-} from './agentDocumentStore';
+} from './agentDocumentStore.ts';
 import {
   callNvidiaAgentModel,
   getNvidiaProviderInfo,
-} from './agentNvidiaClient';
+} from './agentNvidiaClient.ts';
 import {
   runAuthorizedAgentTool,
   type AgentToolContextSnapshot,
   type AgentToolExecutionResult,
-} from './agentTools';
+} from './agentTools.ts';
 import type {
   AgentDepartmentRecord,
   AgentMemoryLayer,
@@ -41,17 +41,17 @@ import type {
   AgentToolId,
   DataClassification,
   PlannedTaskSpec,
-} from '../types/agents';
+} from '../types/agents.ts';
 import {
   AgentDocumentCache,
   composeAgentInstructions,
   GLOBAL_GUARDRAILS,
   loadDocumentsWithCache,
-} from '../lib/agentDocuments';
+} from '../lib/agentDocuments.ts';
 import {
   AGENT_DOCUMENT_FILE_NAMES,
   SHARED_DOCUMENT_FILE_NAMES,
-} from '../types/agents';
+} from '../types/agents.ts';
 
 export const AGENT_SYSTEM_PROMPT_VERSION = 'multiagent-ptbr-v2.0.0';
 

@@ -3,7 +3,7 @@ import type {
   MarketImage,
   MarketProviderExecutionResult,
   MarketSearchCriteria,
-} from '../types/domain';
+} from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
 
 /* ============================================================================

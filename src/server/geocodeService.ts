@@ -1,5 +1,5 @@
 import { normalizeText } from '../engine/marketResearchEngine.ts';
-import type { GeocodeResult } from '../types/domain';
+import type { GeocodeResult } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
 const TIMEOUT_MS = 8_000;

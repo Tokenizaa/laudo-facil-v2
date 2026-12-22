@@ -3,7 +3,7 @@ import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import fs from 'fs';
 import path from 'path';
-import type { MemberRole } from '../types/domain';
+import type { MemberRole } from '../types/domain.ts';
 
 const VALID_ROLES: ReadonlySet<string> = new Set<MemberRole>([
   'admin',

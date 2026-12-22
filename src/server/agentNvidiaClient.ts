@@ -1,5 +1,5 @@
-import { safeParseJsonObjectStrict } from './aiRouter';
-import { validateSafeOutboundHttpsUrl } from './marketResearch';
+import { safeParseJsonObjectStrict } from './aiRouter.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
 export const NVIDIA_DEFAULT_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 export const NVIDIA_PRIMARY_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';

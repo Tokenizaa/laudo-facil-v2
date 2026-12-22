@@ -1,4 +1,4 @@
-import type { PropertyDocument, PropertyEvidence } from '../types/domain';
+import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 
 export type DesktopNavKey =
   | 'dashboard'

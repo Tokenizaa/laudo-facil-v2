@@ -5,14 +5,14 @@ import {
   saveFinding,
   saveInspection,
   savePhoto,
-} from './dataService';
+} from './dataService.ts';
 import {
   detectSyncConflict,
   listOfflineItems,
   removeOfflineItem,
   updateOfflineItem,
   type OfflineQueueItem,
-} from './offlineSync';
+} from './offlineSync.ts';
 
 const activeSyncs = new Set<string>();
 

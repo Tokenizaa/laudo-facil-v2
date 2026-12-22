@@ -1,4 +1,4 @@
-import type { MarketSample, ValuationMethod } from '../types/domain';
+import type { MarketSample, ValuationMethod } from '../types/domain.ts';
 
 export interface ResidualPoint {
   code: string;

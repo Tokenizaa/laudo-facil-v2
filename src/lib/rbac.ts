@@ -1,4 +1,4 @@
-import type { MemberRole } from '../types/domain';
+import type { MemberRole } from '../types/domain.ts';
 
 export type PermissionAction =
   | 'org.manage'

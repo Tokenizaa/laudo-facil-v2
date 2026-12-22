@@ -43,12 +43,12 @@ import type {
   AiProviderId,
   MarketSearchCriteria,
   ReferenceDataNature,
-} from './src/types/domain';
+} from './src/types/domain.ts';
 import {
   integrationsHealth,
   livenessHealth,
   readinessHealth,
-} from './src/lib/healthChecks';
+} from './src/lib/healthChecks.ts';
 
 dotenv.config();
 

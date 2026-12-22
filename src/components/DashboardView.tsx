@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   ClipboardCheck,
@@ -6,6 +7,7 @@ import {
   FolderOpen,
   Plus,
   Scale,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -20,6 +22,7 @@ import {
   type PropertyEvidence,
   type TechnicalJob,
 } from '../types/domain';
+import type { DemoSeedResult } from '../data/demoFixtures';
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from './ui/DesignSystem';
 
 interface DashboardViewProps {
@@ -30,11 +33,14 @@ interface DashboardViewProps {
   professionals: Professional[];
   clientsCount?: number;
   auditLogs: AuditLog[];
-  onQuickCreateJob: (modality: JobModality) => void;
+  onCreateJob: (modality?: JobModality | null) => void;
   onGoToProperties: () => void;
   onOpenJob: (job: TechnicalJob) => void;
   onLoadDemo: () => Promise<void>;
+  onClearDemo?: () => Promise<void>;
+  onCloseDemoResult?: () => void;
   loadingDemo: boolean;
+  demoSeedResult?: DemoSeedResult | null;
 }
 
 export function DashboardView({
@@ -45,11 +51,14 @@ export function DashboardView({
   professionals,
   clientsCount = 0,
   auditLogs,
-  onQuickCreateJob,
+  onCreateJob,
   onGoToProperties,
   onOpenJob,
   onLoadDemo,
+  onClearDemo,
+  onCloseDemoResult,
   loadingDemo,
+  demoSeedResult,
 }: DashboardViewProps) {
   const totalJobs = jobs.length;
   const jobsInProgress = jobs.filter(
@@ -149,11 +158,11 @@ export function DashboardView({
         }
         actions={
           <>
-            <Button variant="primary" onClick={() => onQuickCreateJob('avaliacao_urbana')}>
+            <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
               <Scale className="h-4 w-4" aria-hidden="true" />
               Nova avaliação
             </Button>
-            <Button variant="secondary" onClick={() => onQuickCreateJob('vistoria_constatacao')}>
+            <Button variant="secondary" onClick={() => onCreateJob('vistoria_constatacao')}>
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               Nova vistoria
             </Button>
@@ -189,6 +198,95 @@ export function DashboardView({
         </div>
       </section>
 
+      {/* Resultado da operacao global de demonstracao (quando houver) */}
+      {demoSeedResult && (
+        <Card className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                Resultado da carga de demonstracao
+              </h2>
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Registros identificados como [DEMO], isolados dos registros reais.
+              </p>
+            </div>
+            {demoSeedResult.failures.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-[var(--status-error-fg)] font-medium text-[13px]">
+                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                {demoSeedResult.failures.length} falha(s)
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px] mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--status-success-fg)] font-mono tabular-nums">
+                {demoSeedResult.created.clients +
+                  demoSeedResult.created.properties +
+                  demoSeedResult.created.jobs}
+              </span>
+              <span className="text-[var(--text-muted)]">registros novos</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--text-secondary)] font-mono tabular-nums">
+                {demoSeedResult.existing.clients +
+                  demoSeedResult.existing.properties +
+                  demoSeedResult.existing.jobs}
+              </span>
+              <span className="text-[var(--text-muted)]">ja existiam</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--text-secondary)] font-mono tabular-nums">
+                {demoSeedResult.created.documents +
+                  demoSeedResult.created.evidence +
+                  demoSeedResult.created.samples}
+              </span>
+              <span className="text-[var(--text-muted)]">docs./evid./amostras</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--text-muted)] font-mono tabular-nums">
+                {demoSeedResult.failures.length}
+              </span>
+              <span className="text-[var(--text-muted)]">falha(s)</span>
+            </div>
+          </div>
+          {demoSeedResult.failures.length > 0 && (
+            <div className="mb-4 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-3 text-[12px] text-[var(--status-error-fg)]">
+              {demoSeedResult.failures.map((f: string, i: number) => (
+                <div key={i} className="break-all">
+                  {f}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onClearDemo && (
+              <Button
+                variant="secondary"
+                disabled={loadingDemo}
+                onClick={onClearDemo}
+                className="text-[13px]"
+              >
+                {loadingDemo ? (
+                  'Limpando...'
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remover dados [DEMO]
+                  </>
+                )}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={onCloseDemoResult}
+              className="text-[12px] font-medium text-[var(--text-muted)] underline underline-offset-4 hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              Fechar
+            </button>
+          </div>
+        </Card>
+      )}
+
       {/* Empty state prompt with explicit opt-in demo loader */}
       {jobs.length === 0 && (
         <EmptyState
@@ -197,7 +295,7 @@ export function DashboardView({
           description="Os 6 modelos nativos de documentos já estão ativos. Cadastre seu primeiro imóvel ou trabalho técnico, ou carregue um conjunto identificado como [DEMO] para explorar os fluxos de avaliação e perícia."
           action={
             <>
-              <Button variant="primary" onClick={() => onQuickCreateJob('avaliacao_urbana')}>
+              <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Criar primeiro trabalho
               </Button>

@@ -6,7 +6,7 @@ import {
   formatFileSize,
   loadOriginalFileBlob,
   sanitizeFileName,
-} from '../lib/fileStorage';
+} from '../lib/fileStorage.ts';
 import {
   DOCUMENT_CATEGORY_LABELS,
   DOCUMENT_CONFERENCE_LABELS,
@@ -22,8 +22,8 @@ import {
   type PropertyDocumentCategory,
   type PropertyEvidence,
   type TechnicalJob,
-} from '../types/domain';
-import { formatBRL, formatNumber } from './valuationEngine';
+} from '../types/domain.ts';
+import { formatBRL, formatNumber } from './valuationEngine.ts';
 
 export function mapDocumentCategoryToFolder(category: PropertyDocumentCategory): string {
   switch (category) {

@@ -1,4 +1,4 @@
-import type { JobModality, ReportTemplate } from '../types/domain';
+import type { JobModality, ReportTemplate } from '../types/domain.ts';
 
 export const NATIVE_TEMPLATES: ReportTemplate[] = [
   {

@@ -23,8 +23,8 @@ import {
   TECHNICAL_DIRECTOR_ID,
   buildInitialOrgAgents,
   getAgentDefinition,
-} from '../agents/catalog';
-import { getAgentIdentity } from '../agents/identities';
+} from '../agents/catalog.ts';
+import { getAgentIdentity } from '../agents/identities.ts';
 import {
   DEFAULT_LEASE_DURATION_MS,
   DEFAULT_MAX_ATTEMPTS,
@@ -33,7 +33,7 @@ import {
   detectExpiredLeases,
   findRunnableTasks,
   promoteWaitingDependencies,
-} from '../agents/orchestratorEngine';
+} from '../agents/orchestratorEngine.ts';
 import type {
   AgentApproval,
   AgentApprovalActionType,
@@ -48,8 +48,8 @@ import type {
   AgentTaskRecord,
   ConversationAttachment,
   PlannedTaskSpec,
-} from '../types/agents';
-import { toUserFriendlyError } from './userMessages';
+} from '../types/agents.ts';
+import { toUserFriendlyError } from './userMessages.ts';
 import type {
   CalculationRecord,
   InspectionFinding,
@@ -61,8 +61,8 @@ import type {
   PropertyEvidence,
   TechnicalJob,
   TechnicalReport,
-} from '../types/domain';
-import { OperationType, auth, db, handleFirestoreError } from './firebase';
+} from '../types/domain.ts';
+import { OperationType, auth, db, handleFirestoreError } from './firebase.ts';
 
 function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);

@@ -1,16 +1,16 @@
-import { NORMATIVE_REFERENCES } from '../data/normativeReferences';
+import { NORMATIVE_REFERENCES } from '../data/normativeReferences.ts';
 import {
   evaluateDossierCompleteness,
   hasSufficientLocationForSearch,
   validateReportReadinessForEmission,
-} from '../engine/dossierIntelligence';
+} from '../engine/dossierIntelligence.ts';
 import {
   buildSearchCriteriaFromProperty,
   deduplicateCandidates,
   haversineDistanceKm,
   isCompatiblePropertyCategory,
   normalizeAndScoreCandidate,
-} from '../engine/marketResearchEngine';
+} from '../engine/marketResearchEngine.ts';
 import {
   classifyPrecision,
   computeInputHash,
@@ -19,11 +19,11 @@ import {
   runFactorHomogenization,
   runInvolutivo,
   runMultipleLinearRegression,
-} from '../engine/valuationEngine';
+} from '../engine/valuationEngine.ts';
 import type {
   AgentToolId,
   MarketPriceNature,
-} from '../types/agents';
+} from '../types/agents.ts';
 import type {
   CalculationRecord,
   InspectionFinding,
@@ -35,10 +35,10 @@ import type {
   PropertyEvidence,
   TechnicalJob,
   TechnicalReport,
-} from '../types/domain';
-import { lookupAndGeocodeBrazilianAddress } from './geocodeService';
-import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch';
-import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine';
+} from '../types/domain.ts';
+import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
+import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
+import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 
 export interface AgentToolContextSnapshot {
   property?: Property;

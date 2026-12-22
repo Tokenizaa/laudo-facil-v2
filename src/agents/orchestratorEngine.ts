@@ -5,13 +5,13 @@ import type {
   AgentTaskStatus,
   AgentToolId,
   PlannedTaskSpec,
-} from '../types/agents';
+} from '../types/agents.ts';
 import {
   CHIEF_OF_STAFF_ID,
   TECHNICAL_DIRECTOR_ID,
   canAgentUseTool,
   validateIndependentAudit,
-} from './catalog';
+} from './catalog.ts';
 
 export const DEFAULT_MAX_CONCURRENCY = 3;
 export const DEFAULT_LEASE_DURATION_MS = 90_000;

@@ -6,8 +6,18 @@ import {
 } from 'firebase-admin';
 import { getFirestore, FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import * as fs from 'fs';
-import firebaseConfig from '../../firebase-applet-config.json';
-import { computeDocumentSha256, makeDocumentId } from '../lib/agentDocuments';
+import path from 'path';
+
+let firebaseConfig: { firestoreDatabaseId?: string; projectId?: string } = {};
+try {
+  const configPath = path.resolve(
+    new URL('../../firebase-applet-config.json', import.meta.url).pathname
+  );
+  firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+} catch {
+  // Arquivo de configuração não disponível neste ambiente; valores padrão serão usados.
+}
+import { computeDocumentSha256, makeDocumentId } from '../lib/agentDocuments.ts';
 import type {
   AgentDepartmentRecord,
   AgentDocumentEditInput,
@@ -15,7 +25,7 @@ import type {
   AgentRecord,
   AgentWorkspaceDocument,
   AgentDocumentVersion,
-} from '../types/agents';
+} from '../types/agents.ts';
 
 export const FIRESTORE_DATABASE_ID: string =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ??

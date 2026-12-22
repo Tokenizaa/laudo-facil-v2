@@ -2,8 +2,8 @@ import {
   computeProgressiveRadiusPlan,
   computePropertyResearchFingerprint,
   hasSufficientLocationForSearch,
-} from '../engine/dossierIntelligence';
-import { buildSearchCriteriaFromProperty, summarizeCandidatesCounts } from '../engine/marketResearchEngine';
+} from '../engine/dossierIntelligence.ts';
+import { buildSearchCriteriaFromProperty, summarizeCandidatesCounts } from '../engine/marketResearchEngine.ts';
 import type {
   GeocodeResult,
   MarketListingCandidate,
@@ -12,14 +12,14 @@ import type {
   MarketSearchCriteria,
   Property,
   PropertyResearchRun,
-} from '../types/domain';
+} from '../types/domain.ts';
 import {
   logPropertyHistory,
   savePropertyResearchCandidatesBatch,
   savePropertyResearchRun,
   updatePropertyResearchState,
-} from './dataService';
-import { auth } from './firebase';
+} from './dataService.ts';
+import { auth } from './firebase.ts';
 
 interface AutoSearchResponse {
   runId: string;

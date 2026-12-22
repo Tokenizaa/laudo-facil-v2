@@ -1,4 +1,4 @@
-import type { MemberRole, OrgMember } from '../types/domain';
+import type { MemberRole, OrgMember } from '../types/domain.ts';
 
 export interface MemberChangeEvaluation {
   allowed: boolean;

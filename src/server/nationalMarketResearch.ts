@@ -1,4 +1,4 @@
-import type { MarketProviderStatus, MarketSearchCriteria } from '../types/domain';
+import type { MarketProviderStatus, MarketSearchCriteria } from '../types/domain.ts';
 import {
   deduplicateCandidates,
   normalizeAndScoreCandidate,

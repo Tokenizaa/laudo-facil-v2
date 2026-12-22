@@ -1,10 +1,10 @@
-import { isCompatiblePropertyCategory, normalizeText } from '../engine/marketResearchEngine';
+import { isCompatiblePropertyCategory, normalizeText } from '../engine/marketResearchEngine.ts';
 import type {
   RagEvidenceChunk,
   RagQueryResult,
   ReferenceDataNature,
-} from '../types/domain';
-import { validateSafeOutboundHttpsUrl } from './marketResearch';
+} from '../types/domain.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
 export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';

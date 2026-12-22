@@ -5,7 +5,7 @@ import type {
   MarketSearchCriteria,
   Property,
   ReferenceDataNature,
-} from '../types/domain';
+} from '../types/domain.ts';
 
 export interface RawMarketListing {
   providerId: string;
