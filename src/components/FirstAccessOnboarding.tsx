@@ -465,6 +465,12 @@ export function FirstAccessOnboarding({
     setBusy(true);
     try {
       if (org) {
+        if (demoFilledSteps.has(1)) {
+          await persistStepProgress(org.id, 2);
+          setInfoMessage('Os dados fictícios permaneceram apenas na prévia. Sua organização existente foi preservada sem alterações.');
+          setStep(2);
+          return;
+        }
         await updateOrganization(org.id, {
           name,
           cnpj: orgForm.cnpj || undefined,
@@ -505,6 +511,7 @@ export function FirstAccessOnboarding({
           professionalRegistration: orgForm.professionalRegistration || undefined,
           onboardingCompleted: false,
           onboardingStep: 2,
+          isDemo: demoFilledSteps.has(1) || undefined,
         });
         setOrg(created);
         onOrgCreatedOrUpdated(created);
@@ -872,6 +879,10 @@ export function FirstAccessOnboarding({
     }
     if (step === 3) {
       setClientMode('new');
+      setSelectedClientId('');
+      if (savedClientRecord && existingClients.some((item) => item.id === savedClientRecord.id)) {
+        setSavedClientRecord(null);
+      }
       const nextClient =
         clientForm.type === 'PJ' ? demoData.step3ClientFormPJ : demoData.step3ClientFormPF;
       setClientForm(nextClient);
@@ -883,6 +894,10 @@ export function FirstAccessOnboarding({
     }
     if (step === 4) {
       setPropertyMode('new');
+      setSelectedPropertyId('');
+      if (savedPropertyRecord && existingProperties.some((item) => item.id === savedPropertyRecord.id)) {
+        setSavedPropertyRecord(null);
+      }
       setPropertyForm(demoData.step4PropertyForm);
       markDemoStep(4);
       setInfoMessage(
@@ -1486,7 +1501,13 @@ export function FirstAccessOnboarding({
                   <Button
                     size="sm"
                     variant={clientMode === 'new' ? 'primary' : 'secondary'}
-                    onClick={() => setClientMode('new')}
+                    onClick={() => {
+                      setClientMode('new');
+                      setSelectedClientId('');
+                      if (savedClientRecord && existingClients.some((item) => item.id === savedClientRecord.id)) {
+                        setSavedClientRecord(null);
+                      }
+                    }}
                   >
                     Cadastrar novo cliente
                   </Button>
@@ -1602,7 +1623,13 @@ export function FirstAccessOnboarding({
                   <Button
                     size="sm"
                     variant={propertyMode === 'new' ? 'primary' : 'secondary'}
-                    onClick={() => setPropertyMode('new')}
+                    onClick={() => {
+                      setPropertyMode('new');
+                      setSelectedPropertyId('');
+                      if (savedPropertyRecord && existingProperties.some((item) => item.id === savedPropertyRecord.id)) {
+                        setSavedPropertyRecord(null);
+                      }
+                    }}
                   >
                     Cadastrar novo imóvel
                   </Button>
