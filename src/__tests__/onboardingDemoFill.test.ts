@@ -235,6 +235,14 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code.split('}, [demoFilled]);').length - 1).toBe(6);
   });
 
+  it('15. Prévia documental isolada não transforma cliente, imóvel e trabalho reais em registros demo', () => {
+    const code = readProjectFile('src/components/JobCreationOnboarding.tsx');
+    expect(code).toContain('stepNum !== 5 && fields.size > 0');
+    expect(code).toContain("setClientId('');");
+    expect(code).toContain("setPropertyId('');");
+    expect(code).toContain('}, [demoFilled]);');
+  });
+
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
     const dataService = readProjectFile('src/lib/dataService.ts');
     expect(dataService).toContain('const scenario = buildDemoScenario(orgId, user.uid);');
