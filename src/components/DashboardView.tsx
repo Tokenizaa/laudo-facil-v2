@@ -157,20 +157,10 @@ export function DashboardView({
           </span>
         }
         actions={
-          <>
-            <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
-              <Scale className="h-4 w-4" aria-hidden="true" />
-              Nova avaliação
-            </Button>
-            <Button variant="secondary" onClick={() => onCreateJob('vistoria_constatacao')}>
-              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-              Nova vistoria
-            </Button>
-            <Button variant="secondary" onClick={onGoToProperties}>
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-              Ver imóveis
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => onCreateJob(null)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nova operação
+          </Button>
         }
       />
 
@@ -292,12 +282,12 @@ export function DashboardView({
         <EmptyState
           icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
           title="Sua organização está pronta para operar"
-          description="Os 6 modelos nativos de documentos já estão ativos. Cadastre seu primeiro imóvel ou trabalho técnico, ou carregue um conjunto identificado como [DEMO] para explorar os fluxos de avaliação e perícia."
+          description="Comece cadastrando um cliente ou imóvel, inicie uma avaliação ou vistoria, ou anexe documentos a um dossiê. Todas as operações começam pela mesma central de criação."
           action={
             <>
-              <Button variant="primary" onClick={() => onCreateJob('avaliacao_urbana')}>
+              <Button variant="primary" onClick={() => onCreateJob(null)}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Criar primeiro trabalho
+                Começar configuração
               </Button>
               <Button variant="secondary" disabled={loadingDemo} onClick={onLoadDemo}>
                 {loadingDemo ? 'Carregando...' : 'Carregar dados [DEMO]'}
