@@ -214,6 +214,7 @@ function sanitizeOrganizationFields(
       input.professionalRegistration !== undefined
         ? input.professionalRegistration.trim().slice(0, 80)
         : undefined,
+    isDemo: typeof input.isDemo === 'boolean' ? input.isDemo : undefined,
     onboardingCompleted:
       typeof input.onboardingCompleted === 'boolean' ? input.onboardingCompleted : undefined,
     onboardingStep:
