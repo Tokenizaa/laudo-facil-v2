@@ -34,7 +34,6 @@ interface DashboardViewProps {
   clientsCount?: number;
   auditLogs: AuditLog[];
   onCreateJob: (modality?: JobModality | null) => void;
-  onGoToProperties: () => void;
   onOpenJob: (job: TechnicalJob) => void;
   onLoadDemo: () => Promise<void>;
   onClearDemo?: () => Promise<void>;
@@ -52,7 +51,6 @@ export function DashboardView({
   clientsCount = 0,
   auditLogs,
   onCreateJob,
-  onGoToProperties,
   onOpenJob,
   onLoadDemo,
   onClearDemo,
