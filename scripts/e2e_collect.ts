@@ -10,7 +10,6 @@ const criteria: MarketSearchCriteria = {
   radiusKm: 5,
   minSamples: 3,
   transactionFilter: 'todos',
-  minSamples: 3,
   allowControlledRelaxation: false,
 };
 
