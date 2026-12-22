@@ -1073,7 +1073,7 @@ export default function App() {
           <main
             className={
               nav === 'intelligence' && !selectedJob && !selectedProperty
-                ? 'flex-1 w-full max-w-none p-0 min-h-0 h-[calc(100dvh-7.25rem-3rem)] lg:h-screen overflow-hidden'
+                ? 'flex-1 w-full max-w-none p-0 min-h-0 min-w-0 overflow-hidden'
                 : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
             }
           >
