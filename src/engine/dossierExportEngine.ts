@@ -23,6 +23,7 @@ import {
   type PropertyEvidence,
   type TechnicalJob,
 } from '../types/domain.ts';
+import { DEMO_DOCUMENT_BANNER, isDemoMarked } from '../data/demoFixtures.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
 
 const DEMO_DOCUMENT_BANNER = 'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS — SEM VALIDADE OFICIAL.';

@@ -112,8 +112,9 @@ export function JobCreationOnboarding({
 
   // Campos preenchidos com dados de teste, por etapa. Deriva se dados de teste foram usados.
   const [demoFilled, setDemoFilled] = useState<Map<OnboardingStep, Set<string>>>(new Map());
+  const [demoDocumentsPreview, setDemoDocumentsPreview] = useState(false);
   const demoDataUsed = useMemo(
-    () => Array.from(demoFilled.values()).some((fields) => fields.size > 0),
+    () => Array.from(demoFilled.entries()).some(([stepNum, fields]) => stepNum !== 5 && fields.size > 0),
     [demoFilled],
   );
 
@@ -170,7 +171,7 @@ export function JobCreationOnboarding({
       { field: 'jobDescription', run: () => setJobDescription('') },
       { field: 'referenceDate', run: () => setReferenceDate(new Date().toISOString().slice(0, 10)) },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 2 - Cliente / contratante ----------------
   const [clientId, setClientId] = useState('');
@@ -183,6 +184,7 @@ export function JobCreationOnboarding({
 
   const fillStep2 = useCallback(() => {
     // Cadastra um cliente ficticio novo (nao seleciona um real existente).
+    setClientId('');
     setNewClientType('PF');
     setNewClientName(scenario.client.name);
     setNewClientDocument(scenario.client.document || '');
@@ -201,7 +203,7 @@ export function JobCreationOnboarding({
       { field: 'newClientPhone', run: () => setNewClientPhone('') },
       { field: 'requesterName', run: () => setRequesterName('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 3 - Imovel ----------------
   const [newPropCategory, setNewPropCategory] = useState<'urbano' | 'rural'>('urbano');
@@ -217,6 +219,7 @@ export function JobCreationOnboarding({
   const [newPropUsefulArea, setNewPropUsefulArea] = useState('');
 
   const fillStep3 = useCallback(() => {
+    setPropertyId('');
     setNewPropCategory(scenario.property.category);
     setNewPropType(scenario.property.propertyType);
     setNewPropTitle(scenario.property.title);
@@ -245,7 +248,7 @@ export function JobCreationOnboarding({
       { field: 'newPropBuiltArea', run: () => setNewPropBuiltArea('') },
       { field: 'newPropUsefulArea', run: () => setNewPropUsefulArea('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 4 - Caracteristicas tecnicas ----------------
   const [constructiveStandard, setConstructiveStandard] = useState('');
@@ -260,7 +263,7 @@ export function JobCreationOnboarding({
   const [surroundings, setSurroundings] = useState('');
 
   const fillStep4 = useCallback(() => {
-    setConstructiveStandard(scenario.property.constructiveStandard || '');
+    setConstructiveStandard(scenario.property.constructiveStandard === 'Médio' ? 'Medio' : scenario.property.constructiveStandard || '');
     setConservationState(scenario.property.conservationState || '');
     setApparentAge(String(scenario.property.apparentAge ?? ''));
     setParkingSpaces(String(scenario.property.parkingSpaces ?? ''));
@@ -286,17 +289,19 @@ export function JobCreationOnboarding({
       { field: 'infrastructure', run: () => setInfrastructure('') },
       { field: 'surroundings', run: () => setSurroundings('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 5 - Documentos e evidencias ----------------
   // Os documentos de demonstracao sao exemplos ilustrativos (metadata_only), sem arquivo real.
   const fillStep5 = useCallback(() => {
+    setDemoDocumentsPreview(true);
     markDemoFilled(5, ['documents']);
   }, []);
 
   const clearStep5 = useCallback(() => {
+    setDemoDocumentsPreview(false);
     clearDemoStep(5, [{ field: 'documents', run: () => {} }]);
-  }, []);
+  }, [demoFilled]);
 
   // ---------------- Etapa 6 - Parametros da avaliacao ----------------
   const [valuationMethod, setValuationMethod] = useState<ValuationMethod>('comparativo_direto');
@@ -307,13 +312,18 @@ export function JobCreationOnboarding({
   const [restrictions, setRestrictions] = useState('');
 
   const fillStep6 = useCallback(() => {
-    setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
-    setObjective(scenario.job.objective || '');
-    setDueDate(scenario.job.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
-    setMarketInfo('Comparáveis de imóveis similares na mesma região (dados de teste).');
+    const isValuation = modality.startsWith('avaliacao');
+    const demoJob = isValuation ? scenario.job : scenario.inspectionJob;
+    if (isValuation) setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
+    setObjective(demoJob.objective || '');
+    setDueDate(demoJob.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    setArtRrtNumber(scenario.technicalResponsible.artRrtPlaceholder);
+    setMarketInfo(isValuation
+      ? 'Comparáveis de imóveis similares na mesma região (dados de teste).'
+      : 'Ambientes, elementos e condições a verificar no local (dados de teste).');
     setRestrictions('Acesso ao imóvel a combinar com o contratante.');
-    markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'marketInfo', 'restrictions']);
-  }, [scenario]);
+    markDemoFilled(6, ['objective', 'dueDate', 'artRrtNumber', 'marketInfo', 'restrictions', ...(isValuation ? ['valuationMethod'] : [])]);
+  }, [scenario, modality]);
 
   const clearStep6 = useCallback(() => {
     clearDemoStep(6, [
@@ -324,7 +334,7 @@ export function JobCreationOnboarding({
       { field: 'marketInfo', run: () => setMarketInfo('') },
       { field: 'restrictions', run: () => setRestrictions('') },
     ]);
-  }, []);
+  }, [demoFilled]);
 
   // Preenche todas as etapas de uma vez (usado na revisao para popular o cenario de teste completo).
   const fillAllSteps = useCallback(() => {
@@ -365,7 +375,7 @@ export function JobCreationOnboarding({
       case 5:
         return null; // documentos são opcionais
       case 6:
-        if (!objective.trim()) return 'Informe o objetivo da avaliação.';
+        if (!objective.trim()) return `Informe o objetivo ${modality.startsWith('avaliacao') ? 'da avaliação' : modality.startsWith('vistoria') ? 'da vistoria' : 'técnico'}.`;
         return null;
       case 7:
         return null;
@@ -403,7 +413,7 @@ export function JobCreationOnboarding({
           phone: newClientPhone.trim() || undefined,
           city: newPropCity.trim() || undefined,
           state: newPropState.trim() || undefined,
-          notes: `${DEMO_NOTE} Cliente cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
+          notes: demoDataUsed ? `${DEMO_NOTE} Cliente cadastrado durante a criação do trabalho.` : 'Cliente cadastrado durante a criação do trabalho.',
           isDemo: demoDataUsed,
         });
         resolvedClientId = id;
@@ -421,6 +431,7 @@ export function JobCreationOnboarding({
           propertyType: newPropType.trim() || 'Apartamento',
           purpose,
           clientId: resolvedClientId,
+          requesterName: requesterName.trim() || newClientName.trim() || undefined,
           address: newPropAddress.trim() || undefined,
           street: newPropAddress.trim() || undefined,
           neighborhood: newPropNeighborhood.trim() || undefined,
@@ -441,7 +452,7 @@ export function JobCreationOnboarding({
           topography: topography.trim() || undefined,
           infrastructure: infrastructure.trim() || undefined,
           surroundings: surroundings.trim() || undefined,
-          notes: `${DEMO_NOTE} Imovel cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
+          notes: demoDataUsed ? `${DEMO_NOTE} Imóvel cadastrado durante a criação do trabalho.` : 'Imóvel cadastrado durante a criação do trabalho.',
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
@@ -458,12 +469,14 @@ export function JobCreationOnboarding({
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
         purpose: purpose.trim() || undefined,
-        objective: jobDescription.trim() || objective.trim() || undefined,
+        objective: objective.trim() || jobDescription.trim() || undefined,
+        marketInfo: marketInfo.trim() || undefined,
+        restrictions: restrictions.trim() || undefined,
         referenceDate,
         dueDate: dueDate || undefined,
         artRrtNumber: artRrtNumber.trim() || undefined,
-        valuationMethod,
-        notes: `${(jobDescription.trim() || objective.trim() || '').slice(0, 300)}${demoDataUsed ? ' [Demonstração]' : ''}`,
+        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        notes: `${jobDescription.trim() ? `Contexto inicial: ${jobDescription.trim().slice(0, 300)}` : ''}${demoDataUsed ? ' [Demonstração]' : ''}`.trim() || undefined,
         isDemo,
       });
 
@@ -476,10 +489,14 @@ export function JobCreationOnboarding({
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
         purpose: purpose.trim() || undefined,
-        objective: jobDescription.trim() || objective.trim() || undefined,
+        objective: objective.trim() || jobDescription.trim() || undefined,
+        marketInfo: marketInfo.trim() || undefined,
+        restrictions: restrictions.trim() || undefined,
         referenceDate,
         dueDate: dueDate || undefined,
-        valuationMethod,
+        artRrtNumber: artRrtNumber.trim() || undefined,
+        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        notes: `${jobDescription.trim() ? `Contexto inicial: ${jobDescription.trim().slice(0, 300)}` : ''}${demoDataUsed ? ' [Demonstração]' : ''}`.trim() || undefined,
         createdBy: '',
         createdAt: new Date().toISOString(),
       };
@@ -497,7 +514,7 @@ export function JobCreationOnboarding({
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
     apparentAge, parkingSpaces, bedrooms, bathrooms, floors, topography, infrastructure,
     surroundings, purpose, jobDescription, objective, modality, referenceDate, dueDate,
-    artRrtNumber, valuationMethod, demoDataUsed,
+    artRrtNumber, valuationMethod, marketInfo, restrictions, demoDataUsed,
   ]);
 
   // ---------------- Resumo da revisao ----------------
@@ -506,7 +523,7 @@ export function JobCreationOnboarding({
     items.push({ label: 'Trabalho', value: jobTitle.trim() || '(não informado)' });
     items.push({ label: 'Modalidade', value: MODALITY_LABELS[modality] });
     if (purpose.trim()) items.push({ label: 'Finalidade', value: purpose.trim() });
-    if (jobDescription.trim()) items.push({ label: 'Descrição / objetivo', value: jobDescription.trim() });
+    if (jobDescription.trim()) items.push({ label: 'Contexto inicial', value: jobDescription.trim() });
     const clientLabel =
       clients.find((c) => c.id === clientId)?.name ||
       (newClientName.trim() || '(não definido)');
@@ -525,9 +542,9 @@ export function JobCreationOnboarding({
     if (newPropPrivateArea.trim()) items.push({ label: 'Área privativa (m²)', value: newPropPrivateArea.trim() });
     if (newPropBuiltArea.trim()) items.push({ label: 'Área construída (m²)', value: newPropBuiltArea.trim() });
     if (parkingSpaces.trim()) items.push({ label: 'Vagas de garagem', value: parkingSpaces.trim() });
-    if (objective.trim()) items.push({ label: 'Objetivo da avaliação', value: objective.trim() });
-    items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
-    if (marketInfo.trim()) items.push({ label: 'Pesquisa de mercado', value: marketInfo.trim() });
+    if (objective.trim()) items.push({ label: modality.startsWith('avaliacao') ? 'Objetivo da avaliação' : modality.startsWith('vistoria') ? 'Objetivo da vistoria' : 'Objetivo técnico', value: objective.trim() });
+    if (modality.startsWith('avaliacao')) items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
+    if (marketInfo.trim()) items.push({ label: modality.startsWith('avaliacao') ? 'Pesquisa de mercado' : 'Informações técnicas complementares', value: marketInfo.trim() });
     if (restrictions.trim()) items.push({ label: 'Restrições', value: restrictions.trim() });
     if (demoDataUsed) items.push({ label: 'Tipo', value: 'Demonstração (fictício)' });
     return items;
@@ -764,7 +781,7 @@ export function JobCreationOnboarding({
           </select>
         </div>
         <div>
-          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Descrição / objetivo inicial</label>
+          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Contexto inicial / informações de referência</label>
           <textarea
             rows={3}
             value={jobDescription}
@@ -791,7 +808,10 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cliente cadastrado</label>
             <select
               value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
+              onChange={(e) => {
+              setClientId(e.target.value);
+              if (e.target.value) clearStep2();
+            }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar cliente existente</option>
@@ -804,7 +824,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo do novo cliente</label>
             <select
               value={newClientType}
-              onChange={(e) => setNewClientType(e.target.value as 'PF' | 'PJ')}
+              onChange={(e) => { setNewClientType(e.target.value as 'PF' | 'PJ'); setClientId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
             >
               <option value="PF">Pessoa física</option>
@@ -817,7 +837,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Nome *</label>
             <input
               value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
+              onChange={(e) => { setNewClientName(e.target.value); setClientId(''); }}
               placeholder={newClientType === 'PF' ? 'Maria Silva Santos' : 'Construtora Exemplo Ltda.'}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -826,7 +846,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Documento (CPF/CNPJ) *</label>
             <input
               value={newClientDocument}
-              onChange={(e) => setNewClientDocument(e.target.value)}
+              onChange={(e) => { setNewClientDocument(e.target.value); setClientId(''); }}
               placeholder="111.222.333-44 ou 00.000.000/0001-00"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
             />
@@ -837,7 +857,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">E-mail</label>
             <input
               value={newClientEmail}
-              onChange={(e) => setNewClientEmail(e.target.value)}
+              onChange={(e) => { setNewClientEmail(e.target.value); setClientId(''); }}
               placeholder="maria@exemplo.local"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -846,7 +866,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Telefone</label>
             <input
               value={newClientPhone}
-              onChange={(e) => setNewClientPhone(e.target.value)}
+              onChange={(e) => { setNewClientPhone(e.target.value); setClientId(''); }}
               placeholder="(11) 98765-4321"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -878,7 +898,10 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Imóvel cadastrado</label>
             <select
               value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
+              onChange={(e) => {
+              setPropertyId(e.target.value);
+              if (e.target.value) clearStep3();
+            }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar imóvel existente</option>
@@ -891,7 +914,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Categoria</label>
             <select
               value={newPropCategory}
-              onChange={(e) => setNewPropCategory(e.target.value as 'urbano' | 'rural')}
+              onChange={(e) => { setNewPropCategory(e.target.value as 'urbano' | 'rural'); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
             >
               <option value="urbano">Urbano</option>
@@ -903,7 +926,7 @@ export function JobCreationOnboarding({
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Identificação / título do imóvel *</label>
           <input
             value={newPropTitle}
-            onChange={(e) => setNewPropTitle(e.target.value)}
+            onChange={(e) => { setNewPropTitle(e.target.value); setPropertyId(''); }}
             placeholder="Ex.: Apartamento Residencial — Jardim Paulista"
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
           />
@@ -913,7 +936,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipologia</label>
             <input
               value={newPropType}
-              onChange={(e) => setNewPropType(e.target.value)}
+              onChange={(e) => { setNewPropType(e.target.value); setPropertyId(''); }}
               placeholder="Apartamento, Casa, Terreno..."
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -922,7 +945,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Endereço</label>
             <input
               value={newPropAddress}
-              onChange={(e) => setNewPropAddress(e.target.value)}
+              onChange={(e) => { setNewPropAddress(e.target.value); setPropertyId(''); }}
               placeholder="Alameda Exemplo, 420, apto 82"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
@@ -933,7 +956,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Bairro / distrito</label>
             <input
               value={newPropNeighborhood}
-              onChange={(e) => setNewPropNeighborhood(e.target.value)}
+              onChange={(e) => { setNewPropNeighborhood(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
           </div>
@@ -941,7 +964,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Município *</label>
             <input
               value={newPropCity}
-              onChange={(e) => setNewPropCity(e.target.value)}
+              onChange={(e) => { setNewPropCity(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
             />
           </div>
@@ -949,10 +972,10 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">UF *</label>
             <select
               value={newPropState}
-              onChange={(e) => setNewPropState(e.target.value)}
+              onChange={(e) => { setNewPropState(e.target.value); setPropertyId(''); }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono bg-[var(--bg-surface)]"
             >
-              {['SP','RJ','MG','RS','PR','SC','BA','GO','DF'].map((uf) => (
+              {['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map((uf) => (
                 <option key={uf} value={uf}>{uf}</option>
               ))}
             </select>
@@ -961,7 +984,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">CEP</label>
             <input
               value={newPropZip}
-              onChange={(e) => setNewPropZip(e.target.value)}
+              onChange={(e) => { setNewPropZip(e.target.value); setPropertyId(''); }}
               placeholder="01426-000"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
             />
@@ -972,7 +995,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área privativa (m²)</label>
             <input
               value={newPropPrivateArea}
-              onChange={(e) => setNewPropPrivateArea(e.target.value)}
+              onChange={(e) => { setNewPropPrivateArea(e.target.value); setPropertyId(''); }}
               placeholder="80"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
@@ -981,7 +1004,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área construída (m²)</label>
             <input
               value={newPropBuiltArea}
-              onChange={(e) => setNewPropBuiltArea(e.target.value)}
+              onChange={(e) => { setNewPropBuiltArea(e.target.value); setPropertyId(''); }}
               placeholder="142"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
@@ -990,7 +1013,7 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Área útil (m²)</label>
             <input
               value={newPropUsefulArea}
-              onChange={(e) => setNewPropUsefulArea(e.target.value)}
+              onChange={(e) => { setNewPropUsefulArea(e.target.value); setPropertyId(''); }}
               placeholder="75"
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono tabular-nums"
             />
@@ -1123,37 +1146,44 @@ export function JobCreationOnboarding({
     return (
       <div className="space-y-4">
         <p className="text-[14px] text-[var(--text-muted)]">
-          Nesta etapa de demonstracao os documentos sao exemplos ilustrativos (registro apenas,
-          sem arquivo real). Em um trabalho real, anexe os documentos originais no dossie.
+          Os documentos e evidências abaixo são registros ilustrativos de demonstração, sem arquivos oficiais.
+          Clique em preencher para carregar a prévia; nada será persistido nesta etapa.
         </p>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
-          <p className="font-medium text-[14px] text-[var(--text-primary)]">Documentos de exemplo vinculados ao imóvel:</p>
-          {scenario.documents.map((d) => (
-            <div key={d.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
-              <div className="min-w-0">
-                <p className="font-medium text-[var(--text-primary)] truncate">{d.name}</p>
-                <p className="text-[12px] text-[var(--text-muted)]">{d.category} · {d.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : d.storageBackend}</p>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+        {demoDocumentsPreview ? (
+          <>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
+              <p className="font-medium text-[14px] text-[var(--text-primary)]">Documentos de exemplo vinculados ao imóvel:</p>
+              {scenario.documents.map((d) => (
+                <div key={d.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)] truncate">{d.name}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">{d.category} · {d.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : d.storageBackend}</p>
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
-          <p className="font-medium text-[14px] text-[var(--text-primary)]">Evidências de exemplo:</p>
-          {scenario.evidence.map((e) => (
-            <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
-              <div className="min-w-0">
-                <p className="font-medium text-[var(--text-primary)] truncate">{e.title}</p>
-                <p className="text-[12px] text-[var(--text-muted)]">{e.kind} · {e.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : e.storageBackend}</p>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 space-y-2">
+              <p className="font-medium text-[14px] text-[var(--text-primary)]">Evidências de exemplo:</p>
+              {scenario.evidence.map((e) => (
+                <div key={e.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px] border-b border-[var(--border-subtle)] last:border-b-0">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)] truncate">{e.title}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">{e.kind} · {e.storageBackend === 'metadata_only' ? 'registro apenas (sem arquivo)' : e.storageBackend}</p>
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">demo</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="text-[13px] text-[var(--text-muted)]">
-          Nenhum arquivo real e simulado. Os documentos acima sao identificados como ficticios e
-          nao constituem documentos oficiais.
-        </p>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Nenhum arquivo real é simulado. Os itens são metadados ilustrativos e não constituem documentos oficiais.
+            </p>
+          </>
+        ) : (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-5 text-[13px] text-[var(--text-muted)]">
+            A prévia de documentos e evidências de demonstração ainda não foi carregada.
+          </div>
+        )}
         {demoButtons(fillStep5, clearStep5, 'documentos')}
       </div>
     );
@@ -1161,10 +1191,12 @@ export function JobCreationOnboarding({
 
   function renderStep6() {
     const err = validateStep(6);
+    const isValuation = modality.startsWith('avaliacao');
+    const objectiveLabel = isValuation ? 'Objetivo da avaliação *' : modality.startsWith('vistoria') ? 'Objetivo da vistoria *' : 'Objetivo técnico *';
     return (
       <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
+          {isValuation && <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Metodo inicialmente considerado</label>
             <select
               value={valuationMethod}
@@ -1175,7 +1207,7 @@ export function JobCreationOnboarding({
                 <option key={m} value={m}>{METHOD_LABELS[m]}</option>
               ))}
             </select>
-          </div>
+          </div>}
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Prazo de entrega</label>
             <input
@@ -1187,7 +1219,7 @@ export function JobCreationOnboarding({
           </div>
         </div>
         <div>
-          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Objetivo da avaliacao *</label>
+          <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">{objectiveLabel}</label>
           <textarea
             rows={3}
             value={objective}
@@ -1207,7 +1239,7 @@ export function JobCreationOnboarding({
             />
           </div>
           <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Informacoes para pesquisa de mercado</label>
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">{isValuation ? 'Informações para pesquisa de mercado' : 'Informações técnicas complementares'}</label>
             <input
               value={marketInfo}
               onChange={(e) => setMarketInfo(e.target.value)}

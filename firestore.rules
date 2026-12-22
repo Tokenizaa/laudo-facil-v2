@@ -1239,7 +1239,11 @@ service cloud.firestore {
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cnpj', 'city', 'state', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'cnpj', 'city', 'state', 'address', 'phone', 'email',
+          'technicalResponsible', 'professionalRegistration',
+          'onboardingCompleted', 'onboardingStep', 'updatedAt'
+        ]);
       allow delete: if false;
 
       // Members subcollection (RBAC)
