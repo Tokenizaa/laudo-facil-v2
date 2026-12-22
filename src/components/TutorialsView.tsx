@@ -13,6 +13,7 @@ import {
   Layers,
   PlayCircle,
   Search,
+  Share2,
   Video,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -46,33 +47,82 @@ import { AlertBanner, Button, Card, Input } from './ui/DesignSystem';
 
 type TutorialDetailTab = 'guia_visual' | 'video_roteiro' | 'pdf';
 
+const GUEST_TUTORIAL_PROGRESS_KEY = 'laudo_facil_guest_tutorials_v1';
+
+function loadGuestTutorialProgress(): TutorialProgressRecord {
+  if (typeof localStorage === 'undefined') return EMPTY_TUTORIAL_PROGRESS;
+  try {
+    const raw = localStorage.getItem(GUEST_TUTORIAL_PROGRESS_KEY);
+    if (!raw) return EMPTY_TUTORIAL_PROGRESS;
+    const parsed = JSON.parse(raw) as Partial<TutorialProgressRecord>;
+    return {
+      completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
+      lastTutorialId: typeof parsed.lastTutorialId === 'string' ? parsed.lastTutorialId : undefined,
+      updatedAtIso: typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
+    };
+  } catch {
+    return EMPTY_TUTORIAL_PROGRESS;
+  }
+}
+
+function saveGuestTutorialProgress(record: TutorialProgressRecord): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(GUEST_TUTORIAL_PROGRESS_KEY, JSON.stringify(record));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface TutorialsViewProps {
-  org: Organization;
-  userId: string;
+  mode?: 'authenticated' | 'public';
+  org?: Organization;
+  userId?: string;
+  initialTutorialId?: string | null;
+  onSelectTutorialRoute?: (tutorialId: string | null) => void;
   onNavigateToSection?: (
     navKey: NonNullable<TutorialItem['targetNavKey']>,
   ) => void;
+  onBackToDocs?: () => void;
 }
 
-export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsViewProps) {
+export function TutorialsView({
+  mode = 'authenticated',
+  org,
+  userId,
+  initialTutorialId = null,
+  onSelectTutorialRoute,
+  onNavigateToSection,
+  onBackToDocs,
+}: TutorialsViewProps) {
+  const isPublic = mode === 'public' || !org || !userId;
   const [progress, setProgress] = useState<TutorialProgressRecord>(EMPTY_TUTORIAL_PROGRESS);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<TutorialCategoryId | 'todos'>('todos');
-  const [activeTutorialId, setActiveTutorialId] = useState<string | null>(null);
+  const [activeTutorialId, setActiveTutorialId] = useState<string | null>(initialTutorialId);
   const [detailTab, setDetailTab] = useState<TutorialDetailTab>('guia_visual');
   const [pdfPreview, setPdfPreview] = useState<GeneratedTutorialPdf | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
+    setActiveTutorialId(initialTutorialId ?? null);
+  }, [initialTutorialId]);
+
+  useEffect(() => {
+    if (isPublic) {
+      setProgress(loadGuestTutorialProgress());
+      return;
+    }
     let active = true;
-    void loadTutorialProgress(userId, org.id).then((loaded) => {
+    void loadTutorialProgress(userId!, org!.id).then((loaded) => {
       if (active) setProgress(loaded);
     });
     return () => {
       active = false;
     };
-  }, [userId, org.id]);
+  }, [isPublic, userId, org?.id]);
 
   // Revoke previous PDF object URL to avoid memory leaks
   useEffect(() => {
@@ -132,23 +182,48 @@ export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsVie
     return map;
   }, [progress.completedIds]);
 
+  const persistProgress = (nextProgress: TutorialProgressRecord) => {
+    setProgress(nextProgress);
+    if (isPublic) {
+      saveGuestTutorialProgress(nextProgress);
+    } else {
+      void saveTutorialProgress(userId!, org!.id, nextProgress);
+    }
+  };
+
   const openTutorial = (tutorialId: string, initialTab: TutorialDetailTab = 'guia_visual') => {
     setActiveTutorialId(tutorialId);
     setDetailTab(initialTab);
     setPdfError(null);
+    onSelectTutorialRoute?.(tutorialId);
     const nextProgress: TutorialProgressRecord = {
       ...progress,
       lastTutorialId: tutorialId,
       updatedAtIso: new Date().toISOString(),
     };
-    setProgress(nextProgress);
-    void saveTutorialProgress(userId, org.id, nextProgress);
+    persistProgress(nextProgress);
+  };
+
+  const handleCloseTutorial = () => {
+    setActiveTutorialId(null);
+    onSelectTutorialRoute?.(null);
+  };
+
+  const handleCopyShareLink = async (tutorialId: string) => {
+    if (typeof window === 'undefined' || !navigator.clipboard) return;
+    const shareUrl = `${window.location.origin}/documentacao/tutoriais/${encodeURIComponent(tutorialId)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // ignore clipboard restrictions
+    }
   };
 
   const handleToggleCompleted = (tutorialId: string) => {
     const updated = applyToggleCompleted(progress, tutorialId);
-    setProgress(updated);
-    void saveTutorialProgress(userId, org.id, updated);
+    persistProgress(updated);
   };
 
   const handleDownloadPdf = (tutorial: TutorialItem) => {
@@ -186,7 +261,7 @@ export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsVie
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setActiveTutorialId(null)}
+            onClick={handleCloseTutorial}
             className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -194,7 +269,15 @@ export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsVie
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activeTutorial.targetNavKey && onNavigateToSection && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleCopyShareLink(activeTutorial.id)}
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              {copiedLink ? 'Link copiado' : 'Compartilhar link'}
+            </Button>
+            {!isPublic && activeTutorial.targetNavKey && onNavigateToSection && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -533,7 +616,7 @@ export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsVie
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => setActiveTutorialId(null)}>
+            <Button variant="primary" onClick={handleCloseTutorial}>
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Finalizar trilha
             </Button>
@@ -549,9 +632,19 @@ export function TutorialsView({ org, userId, onNavigateToSection }: TutorialsVie
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
+          {onBackToDocs && (
+            <button
+              type="button"
+              onClick={onBackToDocs}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-3 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Central de Documentação
+            </button>
+          )}
           <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--accent-primary-fg)] mb-1.5">
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
-            Central de Tutoriais e Aprendizagem
+            Central de Tutoriais e Aprendizagem{isPublic ? ' · Acesso público' : ''}
           </div>
           <h1 className="font-display text-[26px] sm:text-[30px] font-bold text-[var(--text-primary)] tracking-tight">
             Tutoriais do Laudo Fácil

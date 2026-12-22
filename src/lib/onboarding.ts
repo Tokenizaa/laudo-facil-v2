@@ -120,6 +120,7 @@ export interface OnboardingDraft {
     notes: string;
   };
   attachedDocs?: OnboardingAttachedDocSummary[];
+  demoFilledSteps?: OnboardingStepNumber[];
   guideSession?: {
     messages: Array<{
       id: string;

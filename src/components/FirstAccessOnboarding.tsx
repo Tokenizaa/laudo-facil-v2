@@ -7,17 +7,38 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileText,
+  FlaskConical,
   Home,
   LogOut,
   Paperclip,
   RefreshCw,
   Scale,
   ShieldCheck,
+  Trash2,
   Upload,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  buildDemoReportDraft,
+  buildDemoScenario,
+  DEMO_DATA_ORIGIN,
+  DEMO_DOCUMENT_BANNER,
+  DEMO_IDS,
+  DEMO_PREFIX,
+  getFirstAccessOnboardingDemoData,
+} from '../data/demoFixtures';
+import {
+  DEMO_IMAGE_BANNER,
+  selectDemoImagesForScenario,
+  type DemoImageCatalogItem,
+} from '../data/demoImageCatalog';
+import {
+  buildJobPhotosFromDemoCatalog,
+  runIdempotentCatalogSync,
+} from '../lib/demoImageService';
+import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import {
   createOrganization,
   createPropertyDocument,
@@ -258,6 +279,53 @@ export function FirstAccessOnboarding({
     initialDraft.guideSession?.isOpen ?? true,
   );
 
+  // Centralized coherent demonstration scenario (never mutates DB until user saves)
+  const demoScenario = useMemo(
+    () => buildDemoScenario(org?.id || DEMO_IDS.organization, user.uid),
+    [org?.id, user.uid],
+  );
+  const demoData = useMemo(
+    () => getFirstAccessOnboardingDemoData(demoScenario),
+    [demoScenario],
+  );
+  const [demoFilledSteps, setDemoFilledSteps] = useState<Set<OnboardingStepNumber>>(
+    () => new Set<OnboardingStepNumber>(initialDraft.demoFilledSteps ?? []),
+  );
+  const [demoResponsiblePreview, setDemoResponsiblePreview] = useState<boolean>(
+    () => Boolean(initialDraft.demoFilledSteps?.includes(2)),
+  );
+  const [stagedDemoDocs, setStagedDemoDocs] = useState<OnboardingAttachedDocSummary[]>([]);
+  const [stagedDemoImages, setStagedDemoImages] = useState<DemoImageCatalogItem[]>([]);
+  const [demoReviewPreview, setDemoReviewPreview] = useState<boolean>(
+    () => Boolean(initialDraft.demoFilledSteps?.includes(7)),
+  );
+  const [savingDemoDocs, setSavingDemoDocs] = useState(false);
+  const [savingDemoPdf, setSavingDemoPdf] = useState(false);
+
+  const resolveDemoScenarioImages = () => {
+    const typeText = propertyForm.propertyType.toLowerCase();
+    const mappedType: 'apartamento' | 'comercial' | 'rural' =
+      propertyForm.category === 'rural'
+        ? 'rural'
+        : typeText.includes('comercial') || typeText.includes('sala') || typeText.includes('loja')
+          ? 'comercial'
+          : 'apartamento';
+    const isInspection = jobForm.family === 'vistoria';
+    return selectDemoImagesForScenario({
+      propertyType: mappedType,
+      purpose: isInspection ? 'vistoria' : 'avaliacao',
+      includeIllustrativePathologies: isInspection,
+    });
+  };
+
+  const markDemoStep = (stepNumber: OnboardingStepNumber) => {
+    setDemoFilledSteps((prev) => {
+      const next = new Set(prev);
+      next.add(stepNumber);
+      return next;
+    });
+  };
+
   // Sync existingOrg prop if parent changes it
   useEffect(() => {
     if (existingOrg && !org) {
@@ -278,6 +346,7 @@ export function FirstAccessOnboarding({
       jobId: savedJobRecord?.id || savedJobId || undefined,
       jobForm,
       attachedDocs,
+      demoFilledSteps: Array.from(demoFilledSteps),
       guideSession: {
         messages: guideMessages.slice(-30),
         isOpen: guideOpen,
@@ -298,6 +367,7 @@ export function FirstAccessOnboarding({
     savedJobRecord?.id,
     jobForm,
     attachedDocs,
+    demoFilledSteps,
     guideMessages,
     guideOpen,
   ]);
@@ -484,6 +554,10 @@ export function FirstAccessOnboarding({
     }
     setBusy(true);
     try {
+      const isDemoClient =
+        demoFilledSteps.has(3) ||
+        clientForm.name.toUpperCase().includes(DEMO_PREFIX) ||
+        clientForm.notes.includes(DEMO_DATA_ORIGIN);
       const payload = {
         type: clientForm.type,
         name: clientForm.name.trim().slice(0, 180),
@@ -492,9 +566,13 @@ export function FirstAccessOnboarding({
         phone: clientForm.phone.trim() || undefined,
         address: clientForm.address.trim() || undefined,
         notes: clientForm.notes.trim() || undefined,
+        ...(isDemoClient ? { isDemo: true } : {}),
       };
+      // Never overwrite an unrelated real record when saving demo data
       const existingClientId =
-        savedClientRecord?.id && !existingClients.some((c) => c.id === savedClientRecord.id && c.id !== selectedClientId)
+        savedClientRecord?.id &&
+        (!isDemoClient || Boolean(savedClientRecord.isDemo)) &&
+        !existingClients.some((c) => c.id === savedClientRecord.id && c.id !== selectedClientId)
           ? savedClientRecord.id
           : undefined;
       const clientId = await saveClient(org.id, payload, existingClientId);
@@ -555,6 +633,10 @@ export function FirstAccessOnboarding({
     }
     setBusy(true);
     try {
+      const isDemoProperty =
+        demoFilledSteps.has(4) ||
+        computedTitle.toUpperCase().includes(DEMO_PREFIX) ||
+        propertyForm.notes.includes(DEMO_DATA_ORIGIN);
       const payload = {
         title: computedTitle.slice(0, 180),
         category: propertyForm.category,
@@ -572,8 +654,13 @@ export function FirstAccessOnboarding({
         clientId: activeClient?.id || undefined,
         onboardingCompleted: true,
         onboardingStep: 5,
+        ...(isDemoProperty ? { isDemo: true } : {}),
       };
-      const existingPropId = savedPropertyRecord?.id || undefined;
+      // Never overwrite a real property when saving demo data
+      const existingPropId =
+        savedPropertyRecord?.id && (!isDemoProperty || Boolean(savedPropertyRecord.isDemo))
+          ? savedPropertyRecord.id
+          : undefined;
       const propertyId = await saveProperty(org.id, payload, existingPropId);
       const record: Property = {
         id: propertyId,
@@ -620,6 +707,10 @@ export function FirstAccessOnboarding({
     }
     setBusy(true);
     try {
+      const isDemoJob =
+        demoFilledSteps.has(5) ||
+        title.toUpperCase().includes(DEMO_PREFIX) ||
+        jobForm.notes.includes(DEMO_DATA_ORIGIN);
       const payload = {
         title,
         modality: jobForm.modality,
@@ -632,8 +723,15 @@ export function FirstAccessOnboarding({
         valuationMethod:
           jobForm.family === 'avaliacao' ? jobForm.valuationMethod : undefined,
         notes: jobForm.notes.trim().slice(0, 2000) || undefined,
+        ...(isDemoJob ? { isDemo: true } : {}),
       };
-      const existingJobId = savedJobRecord?.id || savedJobId || undefined;
+      // Never overwrite a real job when saving demo data
+      const existingJobId =
+        savedJobRecord?.id && (!isDemoJob || Boolean(savedJobRecord.isDemo))
+          ? savedJobRecord.id
+          : !isDemoJob
+            ? savedJobId || undefined
+            : undefined;
       const jobId = await saveJob(org.id, payload, existingJobId);
       const record: TechnicalJob = {
         id: jobId,
@@ -746,6 +844,146 @@ export function FirstAccessOnboarding({
     if (!org) return;
     await persistStepProgress(org.id, step);
     onPauseToDashboard?.({ ...org, onboardingStep: step });
+  };
+
+  const handleFillDemoForCurrentStep = () => {
+    setError(null);
+    if (step === 1) {
+      setOrgForm(demoData.step1OrgForm);
+      markDemoStep(1);
+      setInfoMessage(
+        org
+          ? 'Dados fictícios preenchidos apenas localmente para teste. Revise antes de salvar para não alterar sua organização real.'
+          : 'Dados fictícios da empresa preenchidos (domínio reservado @example.invalid). Revise, edite se desejar e clique em "Criar empresa e continuar".',
+      );
+      return;
+    }
+    if (step === 2) {
+      setDemoResponsiblePreview(true);
+      markDemoStep(2);
+      setInfoMessage(
+        'Prévia do responsável fictício exibida abaixo. Sua conta autenticada real e seu vínculo não foram alterados.',
+      );
+      return;
+    }
+    if (step === 3) {
+      setClientMode('new');
+      const nextClient =
+        clientForm.type === 'PJ' ? demoData.step3ClientFormPJ : demoData.step3ClientFormPF;
+      setClientForm(nextClient);
+      markDemoStep(3);
+      setInfoMessage(
+        `Cliente ${nextClient.type} fictício preenchido (${DEMO_PREFIX}). Nada foi salvo ainda — revise e clique em "Salvar cliente e avançar".`,
+      );
+      return;
+    }
+    if (step === 4) {
+      setPropertyMode('new');
+      setPropertyForm(demoData.step4PropertyForm);
+      markDemoStep(4);
+      setInfoMessage(
+        `Imóvel residencial fictício preenchido (${DEMO_PREFIX}), coerente com o cliente e com proprietário independente. Nada foi salvo ainda.`,
+      );
+      return;
+    }
+    if (step === 5) {
+      const nextJob =
+        jobForm.family === 'vistoria'
+          ? demoData.step5JobFormInspection
+          : demoData.step5JobFormValuation;
+      setJobForm(nextJob);
+      markDemoStep(5);
+      setInfoMessage(
+        `Dados fictícios de ${nextJob.family === 'vistoria' ? 'vistoria' : 'avaliação'} preenchidos (${DEMO_PREFIX}). Revise e clique em "Criar trabalho e avançar".`,
+      );
+      return;
+    }
+    if (step === 6) {
+      setDocScope(demoData.step6DocumentForm.scope);
+      setDocCategory(demoData.step6DocumentForm.category);
+      setDocLabel(demoData.step6DocumentForm.label);
+      setStagedDemoDocs(demoData.step6DocumentForm.previewDocs);
+      runIdempotentCatalogSync();
+      const selectedImages = resolveDemoScenarioImages();
+      setStagedDemoImages(selectedImages);
+      markDemoStep(6);
+      setInfoMessage(
+        `Metadados fictícios e ${selectedImages.length} imagem(ns) ilustrativa(s) preparados localmente. Nenhum arquivo binário ou Base64 foi gravado no banco.`,
+      );
+      return;
+    }
+    setDemoReviewPreview(true);
+    markDemoStep(7);
+    setInfoMessage(
+      'Modo de revisão de demonstração ativado. Você pode baixar um PDF de demonstração identificado antes de concluir.',
+    );
+  };
+
+  const handlePersistStagedDemoDocs = async () => {
+    if (!org || !activeProperty || stagedDemoDocs.length === 0) {
+      setError('Para gravar metadados de demonstração, conclua antes o cadastro do imóvel (etapa 4).');
+      return;
+    }
+    setError(null);
+    setSavingDemoDocs(true);
+    try {
+      const persisted: OnboardingAttachedDocSummary[] = [];
+      for (const item of stagedDemoDocs) {
+        const docId = await createPropertyDocument(org.id, activeProperty.id, {
+          name: item.name,
+          category: item.category,
+          conferenceStatus: 'pendente',
+          statementNature: 'informacao_documental',
+          sourceOrigin: DEMO_DATA_ORIGIN,
+          storageBackend: 'metadata_only',
+          notes: `${DEMO_DOCUMENT_BANNER}. Registro ilustrativo de metadados sem arquivo oficial.`,
+          isDemo: true,
+        });
+        persisted.push({ ...item, id: docId });
+      }
+      setAttachedDocs((prev) => [...prev, ...persisted]);
+      setStagedDemoDocs([]);
+      setInfoMessage(`${persisted.length} documento(s) de demonstração (metadata_only) registrado(s) com isDemo: true.`);
+    } catch (err) {
+      console.error('[Onboarding] Erro ao registrar documentos demo:', err);
+      setError(toUserFriendlyError(err, 'Não foi possível registrar os metadados de demonstração.'));
+    } finally {
+      setSavingDemoDocs(false);
+    }
+  };
+
+  const handleDownloadDemoPdf = async () => {
+    setError(null);
+    setSavingDemoPdf(true);
+    try {
+      const report = buildDemoReportDraft(demoScenario);
+      const selectedImages =
+        stagedDemoImages.length > 0 ? stagedDemoImages : resolveDemoScenarioImages();
+      const photos = await buildJobPhotosFromDemoCatalog(selectedImages, {
+        takenDate: new Date().toISOString().slice(0, 10),
+        includeDataUrls: true,
+      });
+      const pdf = generateTechnicalReportPdf({
+        organization: demoFilledSteps.has(1) ? demoScenario.organization : org ?? demoScenario.organization,
+        job: savedJobRecord?.isDemo ? savedJobRecord : demoScenario.job,
+        report,
+        client: activeClient?.isDemo ? activeClient : demoScenario.client,
+        property: activeProperty?.isDemo ? activeProperty : demoScenario.property,
+        samples: demoScenario.samples,
+        calculations: [demoScenario.calculation],
+        findings: demoScenario.findings,
+        photos,
+      });
+      pdf.save('laudo-facil-demonstracao-onboarding.pdf');
+      setInfoMessage(
+        `PDF de demonstração gerado com ${photos.length} imagem(ns) ilustrativa(s) e tarjas permanentes de dados fictícios.`,
+      );
+    } catch (err) {
+      console.error('[Onboarding] Falha ao gerar PDF demo:', err);
+      setError('Não foi possível gerar o PDF de demonstração neste navegador.');
+    } finally {
+      setSavingDemoPdf(false);
+    }
   };
 
   const currentStepMeta = ONBOARDING_STEPS[step - 1];
@@ -1000,13 +1238,27 @@ export function FirstAccessOnboarding({
 
         {/* Active step card */}
         <Card className="p-5 sm:p-7 space-y-6">
-          <div className="space-y-1 border-b border-[var(--border-subtle)] pb-4">
-            <h2 className="font-display text-[21px] sm:text-[23px] font-semibold text-[var(--text-primary)]">
-              {currentStepMeta.title}
-            </h2>
-            <p className="text-[14px] sm:text-[15px] text-[var(--text-secondary)]">
-              {currentStepMeta.description}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div className="space-y-1 min-w-0 flex-1">
+              <h2 className="font-display text-[21px] sm:text-[23px] font-semibold text-[var(--text-primary)]">
+                {currentStepMeta.title}
+              </h2>
+              <p className="text-[14px] sm:text-[15px] text-[var(--text-secondary)]">
+                {currentStepMeta.description}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy || uploadingDoc || savingDemoDocs}
+              onClick={handleFillDemoForCurrentStep}
+              className="shrink-0"
+              data-testid={`fill-demo-step-${step}`}
+            >
+              <FlaskConical className="h-4 w-4 text-[var(--accent-primary-fg)]" aria-hidden="true" />
+              Preencher com dados de teste
+            </Button>
           </div>
 
           {/* STEP 1 — Empresa */}
@@ -1183,6 +1435,24 @@ export function FirstAccessOnboarding({
                   Seus dados ficam isolados nesta organização. As próximas etapas só são liberadas depois que o vínculo ativo é confirmado com segurança.
                 </p>
               </div>
+
+              {demoResponsiblePreview && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2 text-[13px]">
+                  <p className="font-semibold text-[var(--status-warning-fg)]">
+                    {DEMO_DOCUMENT_BANNER}
+                  </p>
+                  <p className="text-[var(--text-primary)]">
+                    <strong>Responsável fictício:</strong> {demoData.step2ResponsiblePreview.displayName} ·{' '}
+                    <span className="font-mono">{demoData.step2ResponsiblePreview.registrationNumber}</span>
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    {demoData.step2ResponsiblePreview.formation} · {demoData.step2ResponsiblePreview.email}
+                  </p>
+                  <p className="text-[var(--text-muted)]">
+                    {demoData.step2ResponsiblePreview.note}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1704,6 +1974,94 @@ export function FirstAccessOnboarding({
                 </div>
               )}
 
+              {stagedDemoDocs.length > 0 && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] font-semibold text-[var(--status-warning-fg)]">
+                      Prévia local de documentos fictícios ({stagedDemoDocs.length}) — não salvos automaticamente
+                    </p>
+                    {activeProperty && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={savingDemoDocs}
+                        onClick={() => void handlePersistStagedDemoDocs()}
+                      >
+                        <Paperclip className="h-4 w-4" aria-hidden="true" />
+                        {savingDemoDocs ? 'Registrando...' : 'Registrar metadados demo'}
+                      </Button>
+                    )}
+                  </div>
+                  <ul className="space-y-1.5 text-[13px] text-[var(--text-secondary)]">
+                    {stagedDemoDocs.map((d) => (
+                      <li key={d.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate">{d.name}</span>
+                        <StatusBadge tone="warning">metadata_only</StatusBadge>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {stagedDemoImages.length > 0 && (
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[14px] font-semibold text-[var(--text-primary)]">
+                        Galeria ilustrativa de demonstração ({stagedDemoImages.length})
+                      </p>
+                      <p className="text-[12px] font-medium text-[var(--status-warning-fg)] mt-0.5">
+                        {DEMO_IMAGE_BANNER} · Não gravadas em Base64 no banco
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {stagedDemoImages.map((img, idx) => (
+                      <div
+                        key={img.id}
+                        className="rounded-lg border border-[var(--border-subtle)] overflow-hidden bg-[var(--bg-surface-subtle)] flex flex-col"
+                      >
+                        <div className="aspect-[4/3] bg-[var(--bg-canvas)] overflow-hidden">
+                          <img
+                            src={img.storagePath}
+                            alt={img.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <p className="text-[12px] font-semibold text-[var(--text-primary)]">
+                              Figura {String(idx + 1).padStart(2, '0')} — {img.environment}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] line-clamp-2">
+                              {img.recommendedCaption}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                            <span className="text-[11px] text-[var(--text-muted)] capitalize">
+                              {img.condition.replace(/_/g, ' ')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStagedDemoImages((prev) => prev.filter((item) => item.id !== img.id))
+                              }
+                              aria-label={`Remover imagem ${img.environment}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--status-danger-fg)] hover:underline cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Remover
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {attachedDocs.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -1791,6 +2149,29 @@ export function FirstAccessOnboarding({
                   </p>
                 </Card>
               </div>
+
+              {(demoReviewPreview || demoFilledSteps.size > 0) && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <p className="text-[13px] font-bold text-[var(--status-warning-fg)]">
+                      {DEMO_DOCUMENT_BANNER}
+                    </p>
+                    <p className="text-[13px] text-[var(--text-secondary)]">
+                      {demoData.step7ReviewSummary.note}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={savingDemoPdf}
+                    onClick={() => void handleDownloadDemoPdf()}
+                  >
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                    {savingDemoPdf ? 'Gerando PDF...' : 'Baixar PDF de demonstração'}
+                  </Button>
+                </div>
+              )}
 
               <div className="flex items-start gap-2.5 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] p-4 text-[14px]">
                 <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />

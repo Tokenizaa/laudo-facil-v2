@@ -14,6 +14,9 @@ import {
   type TechnicalJob,
   type TechnicalReport,
 } from '../types/domain.ts';
+import { DEMO_DOCUMENT_BANNER, isDemoMarked } from '../data/demoFixtures.ts';
+import { DEMO_IMAGE_BANNER } from '../data/demoImageCatalog.ts';
+import { fitImageBoxMm } from '../lib/demoImageService.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
 
 export interface PdfBuildPayload {
@@ -30,6 +33,13 @@ export interface PdfBuildPayload {
 
 export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
   const { organization, job, report, client, property, samples, calculations, findings, photos } = payload;
+  const isDemoReport =
+    isDemoMarked(organization) ||
+    isDemoMarked(job) ||
+    isDemoMarked(report) ||
+    isDemoMarked(client) ||
+    isDemoMarked(property) ||
+    samples.some((s) => isDemoMarked(s));
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -236,33 +246,62 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
       y = doc.lastAutoTable.finalY + 8;
     }
 
-    // Auto-insert Photo Annex
+    // Auto-insert Photo Annex with preserved aspect ratio, figure numbering & demo identification
     if (sec.autoSource === 'photos' && photos.length > 0) {
       photos.forEach((p, idx) => {
-        ensureSpace(72);
+        ensureSpace(74);
+        const extended = p as JobPhoto & {
+          naturalWidth?: number;
+          naturalHeight?: number;
+          isDemo?: boolean;
+        };
+        const photoIsDemo = isDemoReport || extended.isDemo === true || p.caption.includes('DEMONSTRA');
+        const boxW = 72;
+        const boxH = 54;
         doc.setDrawColor(226, 232, 240);
-        doc.rect(margin, y, usableWidth, 62);
+        doc.rect(margin, y, usableWidth, 64);
         if (p.dataUrl && p.dataUrl.startsWith('data:image/')) {
           try {
             const fmt = p.dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
-            doc.addImage(p.dataUrl, fmt, margin + 4, y + 4, 72, 54);
+            const fit = fitImageBoxMm({
+              sourceWidth: extended.naturalWidth,
+              sourceHeight: extended.naturalHeight,
+              maxWidthMm: boxW,
+              maxHeightMm: boxH,
+            });
+            doc.addImage(
+              p.dataUrl,
+              fmt,
+              margin + 4 + fit.offsetX,
+              y + 4 + fit.offsetY,
+              fit.widthMm,
+              fit.heightMm,
+            );
           } catch {
             doc.setFontSize(8);
             doc.text('[Imagem não renderizável]', margin + 12, y + 32);
           }
         }
+        const figLabel = `Figura ${String(p.number ?? idx + 1).padStart(2, '0')} — ${p.room}`;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9.5);
         doc.setTextColor(15, 23, 42);
-        doc.text(`Foto ${String(p.number ?? idx + 1).padStart(2, '0')} — ${p.room}`, margin + 82, y + 12);
+        doc.text(figLabel, margin + 82, y + 12);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.8);
+        doc.setFontSize(8.6);
         doc.setTextColor(51, 65, 85);
         doc.text(doc.splitTextToSize(p.caption, usableWidth - 88), margin + 82, y + 20);
-        doc.setFontSize(8);
+        if (photoIsDemo) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.4);
+          doc.setTextColor(180, 83, 9);
+          doc.text(DEMO_IMAGE_BANNER, margin + 82, y + 48);
+        }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
         doc.setTextColor(100, 116, 139);
-        doc.text(`Data do registro: ${p.takenDate || 'Não informada'}`, margin + 82, y + 52);
-        y += 68;
+        doc.text(`Data do registro: ${p.takenDate || 'Não informada'}`, margin + 82, y + 56);
+        y += 70;
       });
     }
 
@@ -325,7 +364,22 @@ export function generateTechnicalReportPdf(payload: PdfBuildPayload): jsPDF {
     );
     doc.text(`Página ${i} de ${totalPages}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
 
-    if (report.status === 'rascunho' || report.status === 'em_revisao') {
+    if (isDemoReport) {
+      doc.setFillColor(180, 83, 9);
+      doc.rect(0, 0, pageWidth, 8.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.setTextColor(255, 255, 255);
+      doc.text(DEMO_DOCUMENT_BANNER, pageWidth / 2, 5.7, { align: 'center' });
+
+      doc.setTextColor(253, 230, 138);
+      doc.setFontSize(40);
+      doc.setFont('helvetica', 'bold');
+      doc.text('DEMONSTRAÇÃO', pageWidth / 2, pageHeight / 2 + 12, {
+        align: 'center',
+        angle: 35,
+      });
+    } else if (report.status === 'rascunho' || report.status === 'em_revisao') {
       doc.setTextColor(226, 232, 240);
       doc.setFontSize(46);
       doc.setFont('helvetica', 'bold');

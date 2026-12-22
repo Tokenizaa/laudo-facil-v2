@@ -42,11 +42,13 @@ type AuthSubView = 'login' | 'register' | 'reset';
 
 interface AuthGateProps {
   mode: 'login' | 'verify_email' | 'onboarding';
+  initialSubView?: AuthSubView;
   pendingUser?: User | null;
   onVerified?: (user: User) => void;
   onOrgReady: (org: Organization) => void;
   availableOrgs?: Organization[];
   onSelectOrg?: (org: Organization) => void;
+  onNavigatePublic?: (path: string) => void;
 }
 
 function GoogleIcon() {
@@ -81,13 +83,18 @@ const STRENGTH_BAR_COLORS: Record<string, string> = {
 
 export function AuthGate({
   mode,
+  initialSubView = 'login',
   pendingUser,
   onVerified,
   onOrgReady,
   availableOrgs = [],
   onSelectOrg,
+  onNavigatePublic,
 }: AuthGateProps) {
-  const [subView, setSubView] = useState<AuthSubView>('login');
+  const [subView, setSubView] = useState<AuthSubView>(initialSubView);
+  useEffect(() => {
+    setSubView(initialSubView);
+  }, [initialSubView]);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -345,6 +352,16 @@ export function AuthGate({
             </span>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {onNavigatePublic && (
+              <button
+                type="button"
+                onClick={() => onNavigatePublic('/')}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Início
+              </button>
+            )}
             <ThemeSwitcher variant="compact" />
             <PWAInstallButton />
           </div>

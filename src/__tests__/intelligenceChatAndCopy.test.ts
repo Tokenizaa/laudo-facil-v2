@@ -51,14 +51,14 @@ describe('Identidade humana dos especialistas', () => {
     }
   });
 
-  it('mantém exatamente 6 retratos fotográficos locais distintos para a equipe principal', () => {
-    expect(CORE_PORTRAIT_AGENT_IDS).toHaveLength(6);
+  it('mantém 12 retratos fotográficos locais distintos para a liderança, líderes de departamento e especialistas prioritários', () => {
+    expect(CORE_PORTRAIT_AGENT_IDS).toHaveLength(12);
     const urls = CORE_PORTRAIT_AGENT_IDS.map((id) => getAgentPortrait(id));
     for (const url of urls) {
       expect(typeof url).toBe('string');
       expect((url ?? '').length).toBeGreaterThan(0);
     }
-    expect(new Set(urls).size).toBe(6);
+    expect(new Set(urls).size).toBe(12);
   });
 });
 

@@ -1,5 +1,6 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  BookOpen,
   BrainCircuit,
   Briefcase,
   Building2,
@@ -7,6 +8,7 @@ import {
   ChevronDown,
   FileText,
   GraduationCap,
+  Home,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -24,11 +26,22 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
 import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
-import { IntelligenceCenterView } from './components/IntelligenceCenterView';
+import {
+  IntelligenceCenterView,
+  type IntelligenceMetaCounts,
+  type IntelligenceSection,
+} from './components/IntelligenceCenterView';
 import { JobDetailView } from './components/JobDetailView';
 import { JobsListView } from './components/JobsListView';
+import { LandingPageView } from './components/LandingPageView';
 import { OfflineConflictReview } from './components/OfflineConflictReview';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { PublicShell } from './components/public/PublicShell';
+import {
+  NotFoundPublicView,
+  PublicDocsCenterView,
+  PublicGuideDetailView,
+} from './components/PublicDocsCenterView';
 import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
@@ -36,6 +49,14 @@ import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { TutorialsView } from './components/TutorialsView';
 import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
 import { isEmailVerificationPending } from './lib/authValidation';
+import {
+  getTutorialPublicPath,
+  navigateToPath,
+  parseAppRoute,
+  PUBLIC_STATIC_PATHS,
+  type PublicRoute,
+} from './lib/publicRoutes';
+import { applySeoMetadata } from './lib/seoHead';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
 import {
   determineInitialOnboardingStep,
@@ -113,6 +134,9 @@ const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDa
 ];
 
 export default function App() {
+  const [route, setRoute] = useState<PublicRoute>(() =>
+    typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : { kind: 'landing', path: '/' },
+  );
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(false);
@@ -126,6 +150,13 @@ export default function App() {
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
+  const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(true);
+  const [intelligenceSection, setIntelligenceSection] = useState<IntelligenceSection>('chat');
+  const [intelligenceCounts, setIntelligenceCounts] = useState<IntelligenceMetaCounts>({
+    activeAgents: 0,
+    tasks: 0,
+    pendingApprovals: 0,
+  });
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
 
   const [clients, setClients] = useState<Client[]>([]);
@@ -179,6 +210,29 @@ export default function App() {
       console.error('Erro ao carregar perfil:', err);
     }
   }, []);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setRoute(parseAppRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
+
+  useEffect(() => {
+    applySeoMetadata(route);
+  }, [route]);
+
+  useEffect(() => {
+    if (
+      authReady &&
+      user &&
+      (!isEmailVerificationPending(user) || emailVerifiedOverride) &&
+      (route.kind === 'auth_login' || route.kind === 'auth_register')
+    ) {
+      navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+    }
+  }, [authReady, user, emailVerifiedOverride, route.kind]);
 
   useEffect(() => {
     testFirestoreConnection();
@@ -456,6 +510,71 @@ export default function App() {
     setNav(key);
   };
 
+  const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
+
+  if (route.kind === 'landing') {
+    return (
+      <ErrorBoundary>
+        <LandingPageView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'docs_home') {
+    return (
+      <ErrorBoundary>
+        <PublicDocsCenterView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'guide_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicGuideDetailView
+          slug={route.slug}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'tutorials_index' || route.kind === 'tutorial_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicShell
+          isAuthenticated={isVerifiedSession}
+          activeSection="tutorials"
+          onNavigate={navigateToPath}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+            <TutorialsView
+              mode="public"
+              initialTutorialId={route.kind === 'tutorial_detail' ? route.slug : null}
+              onSelectTutorialRoute={(tutId) =>
+                navigateToPath(tutId ? getTutorialPublicPath(tutId) : PUBLIC_STATIC_PATHS.tutorials)
+              }
+              onBackToDocs={() => navigateToPath(PUBLIC_STATIC_PATHS.docs)}
+            />
+          </div>
+        </PublicShell>
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'not_found') {
+    return (
+      <ErrorBoundary>
+        <NotFoundPublicView
+          path={route.path}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
   if (!authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-ink-muted">
@@ -467,7 +586,15 @@ export default function App() {
   if (!user) {
     return (
       <ErrorBoundary>
-        <AuthGate mode="login" onOrgReady={(org) => setActiveOrg(org)} />
+        <AuthGate
+          mode="login"
+          initialSubView={route.kind === 'auth_register' ? 'register' : 'login'}
+          onNavigatePublic={navigateToPath}
+          onOrgReady={(org) => {
+            setActiveOrg(org);
+            navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+          }}
+        />
       </ErrorBoundary>
     );
   }
@@ -701,6 +828,104 @@ export default function App() {
                     </div>
                   );
                 }
+                if (item.key === 'intelligence') {
+                  const subItems: Array<{
+                    key: IntelligenceSection;
+                    label: string;
+                    count?: number;
+                    highlight?: boolean;
+                  }> = [
+                    { key: 'chat', label: 'Conversas' },
+                    {
+                      key: 'team',
+                      label: 'Equipe de especialistas',
+                      count: intelligenceCounts.activeAgents || undefined,
+                    },
+                    {
+                      key: 'activity',
+                      label: 'Atividades',
+                      count: intelligenceCounts.tasks || undefined,
+                    },
+                    {
+                      key: 'approvals',
+                      label: 'Aprovações',
+                      count: intelligenceCounts.pendingApprovals || undefined,
+                      highlight: intelligenceCounts.pendingApprovals > 0,
+                    },
+                    { key: 'history', label: 'Histórico' },
+                  ];
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={intelligenceMenuOpen}
+                        onClick={() => {
+                          setIntelligenceMenuOpen((open) => !open);
+                          if (nav !== 'intelligence') navigateTo('intelligence');
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left truncate">Central de Inteligência</span>
+                        {intelligenceCounts.pendingApprovals > 0 && !intelligenceMenuOpen && (
+                          <span className="text-[11px] font-semibold tabular-nums text-[var(--status-warning-fg)]">
+                            {intelligenceCounts.pendingApprovals}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                            intelligenceMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {intelligenceMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          {subItems.map((sub) => {
+                            const subActive =
+                              nav === 'intelligence' &&
+                              !selectedJob &&
+                              !selectedProperty &&
+                              intelligenceSection === sub.key;
+                            return (
+                              <button
+                                key={sub.key}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedJob(null);
+                                  setSelectedProperty(null);
+                                  setIntelligenceSection(sub.key);
+                                  setNav('intelligence');
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                  subActive
+                                    ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                    : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                                }`}
+                              >
+                                <span className="truncate">{sub.label}</span>
+                                {typeof sub.count === 'number' && sub.count > 0 && (
+                                  <span
+                                    className={`text-[11px] tabular-nums shrink-0 ${
+                                      sub.highlight
+                                        ? 'font-semibold text-amber-300'
+                                        : 'text-[var(--text-sidebar-muted)]'
+                                    }`}
+                                  >
+                                    {sub.count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 return (
                   <button
                     key={item.key}
@@ -720,6 +945,30 @@ export default function App() {
             </nav>
 
             <div className="px-3 pt-2 pb-3 border-t border-[var(--border-sidebar)] mt-auto space-y-2.5">
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={PUBLIC_STATIC_PATHS.home}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.home);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                  Início
+                </a>
+                <a
+                  href={PUBLIC_STATIC_PATHS.docs}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.docs);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  Docs
+                </a>
+              </div>
               <ThemeSwitcher variant="sidebar" className="w-full" />
               <div className="px-1 text-xs">
                 <p className="font-medium text-white truncate">{activeOrg.name}</p>
@@ -748,6 +997,19 @@ export default function App() {
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('intelligence')}
+                aria-label="Abrir Central de Inteligência"
+                title="Central de Inteligência"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'intelligence'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <BrainCircuit className="h-4 w-4" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={() => navigateTo('tutorials')}
@@ -786,8 +1048,35 @@ export default function App() {
             }}
           />
 
-          {/* Main Viewport */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
+          {/* Main Viewport — Intelligence Center gets full edge-to-edge workspace width & height */}
+          {nav === 'intelligence' && !selectedJob && !selectedProperty && (
+            <div className="lg:hidden shrink-0 border-b border-line bg-surface px-3 py-2 flex items-center gap-2 overflow-x-auto">
+              <label htmlFor="mobile-intel-section" className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                Central:
+              </label>
+              <select
+                id="mobile-intel-section"
+                value={intelligenceSection}
+                onChange={(e) => setIntelligenceSection(e.target.value as IntelligenceSection)}
+                className="flex-1 min-w-0 h-8 rounded-lg border border-line bg-surface-subtle px-2.5 text-xs font-medium text-ink"
+              >
+                <option value="chat">Conversas</option>
+                <option value="team">Equipe de especialistas</option>
+                <option value="activity">Atividades</option>
+                <option value="approvals">
+                  Aprovações{intelligenceCounts.pendingApprovals > 0 ? ` (${intelligenceCounts.pendingApprovals})` : ''}
+                </option>
+                <option value="history">Histórico</option>
+              </select>
+            </div>
+          )}
+          <main
+            className={
+              nav === 'intelligence' && !selectedJob && !selectedProperty
+                ? 'flex-1 w-full max-w-none p-0 min-h-0 h-[calc(100dvh-7.25rem-3rem)] lg:h-screen overflow-hidden'
+                : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
+            }
+          >
             {loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
@@ -933,6 +1222,9 @@ export default function App() {
                 currentUserName={user.displayName || user.email || 'Você'}
                 properties={properties}
                 jobs={jobs}
+                activeSection={intelligenceSection}
+                onSectionChange={setIntelligenceSection}
+                onCountsChange={setIntelligenceCounts}
                 initialPropertyId={null}
                 onOpenPropertyDossier={openPropertyDossier}
               />
@@ -1018,7 +1310,7 @@ export default function App() {
             aria-modal="true"
             aria-label="Central de Inteligência"
           >
-            <section className="flex h-full w-full flex-col overflow-hidden bg-surface shadow-2xl lg:max-w-4xl lg:rounded-2xl lg:border lg:border-line">
+            <section className="flex h-full w-full flex-col overflow-hidden bg-surface shadow-2xl lg:max-w-5xl lg:rounded-2xl lg:border lg:border-line">
               <div className="flex h-13 shrink-0 items-center justify-between border-b border-line bg-surface px-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <BrainCircuit className="h-4 w-4 text-brand-ink" />
@@ -1033,7 +1325,7 @@ export default function App() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 p-2 sm:p-3 bg-canvas">
+              <div className="min-h-0 flex-1 bg-canvas">
                 <IntelligenceCenterView
                   org={activeOrg}
                   role={role}

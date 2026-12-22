@@ -72,7 +72,7 @@ export function MessageBubble({ message, onRetry, onOpenActivity }: MessageBubbl
       )}
 
       <div
-        className={`flex flex-col max-w-[85%] sm:max-w-[78%] ${
+        className={`flex flex-col max-w-[88%] sm:max-w-[78%] lg:max-w-[720px] ${
           isHuman ? 'items-end' : 'items-start'
         }`}
       >

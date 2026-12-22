@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getAgentIdentity, type AgentHumanIdentity } from '../../agents/identities';
 import { getAgentPortrait } from '../../agents/portraits';
 
@@ -31,6 +31,10 @@ export function AgentAvatar({ agentId, size = 'md', className = '' }: AgentAvata
   const portraitUrl = getAgentPortrait(agentId);
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [portraitUrl]);
+
   if (portraitUrl && !imgFailed) {
     return (
       <img
@@ -38,8 +42,9 @@ export function AgentAvatar({ agentId, size = 'md', className = '' }: AgentAvata
         alt={identity.name}
         title={`${identity.name} — ${identity.roleTitle}`}
         referrerPolicy="no-referrer"
+        loading="lazy"
         onError={() => setImgFailed(true)}
-        className={`${SIZE_CLASSES[size]} rounded-full object-cover object-top shrink-0 border border-line bg-surface-subtle ${className}`}
+        className={`${SIZE_CLASSES[size]} aspect-square rounded-full object-cover object-top shrink-0 border border-line bg-surface-subtle ${className}`}
       />
     );
   }
