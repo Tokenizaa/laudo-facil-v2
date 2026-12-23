@@ -246,6 +246,8 @@ export function TutorialsView({
         : null;
     const isCompleted = progress.completedIds.includes(activeTutorial.id);
     const categoryMeta = getCategoryMeta(activeTutorial.category);
+    const courseLessons = TUTORIALS_CATALOG.filter((item) => item.category === activeTutorial.category);
+    const courseCompletedCount = courseLessons.filter((item) => progress.completedIds.includes(item.id)).length;
     const relatedItems = activeTutorial.relatedIds
       .map((id) => getTutorialById(id))
       .filter((x): x is TutorialItem => Boolean(x));
@@ -297,6 +299,8 @@ export function TutorialsView({
           </div>
         </div>
 
+        <div className="grid xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8 min-w-0 space-y-5">
         {/* Tutorial header card */}
         <Card className="p-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -568,6 +572,61 @@ export function TutorialsView({
             ) : null}
           </Card>
         )}
+
+          </div>
+          <aside className="xl:col-span-4 xl:sticky xl:top-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+            <div className="p-4 border-b border-[var(--border-subtle)]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-primary-fg)]">Trilha de aprendizagem</p>
+              <h2 className="mt-1 text-[16px] font-semibold text-[var(--text-primary)]">Conteúdo do curso</h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {courseCompletedCount} de {courseLessons.length} aulas concluídas
+              </p>
+              <div className="mt-3 h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
+                <div
+                  className="h-full bg-[var(--accent-primary)]"
+                  style={{ width: `${courseLessons.length ? (courseCompletedCount / courseLessons.length) * 100 : 0}%` }}
+                />
+              </div>
+            </div>
+            <div className="max-h-[min(62vh,680px)] overflow-y-auto p-2 space-y-1">
+              {courseLessons.map((lesson) => {
+                const lessonDone = progress.completedIds.includes(lesson.id);
+                const lessonActive = lesson.id === activeTutorial.id;
+                return (
+                  <button
+                    key={lesson.id}
+                    type="button"
+                    onClick={() => openTutorial(lesson.id)}
+                    aria-current={lessonActive ? 'step' : undefined}
+                    className={`w-full flex items-start gap-3 rounded-lg p-3 text-left transition-colors cursor-pointer ${
+                      lessonActive
+                        ? 'bg-[var(--accent-primary-soft)] ring-1 ring-[var(--accent-primary)]/30'
+                        : 'hover:bg-[var(--bg-surface-subtle)]'
+                    }`}
+                  >
+                    <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                      lessonDone
+                        ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
+                        : lessonActive
+                          ? 'bg-[var(--accent-primary)] text-white'
+                          : 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]'
+                    }`}>
+                      {lessonDone ? <CheckCircle2 className="h-4 w-4" /> : <span className="text-xs font-semibold">{lesson.order}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[13px] font-semibold leading-snug ${
+                        lessonActive ? 'text-[var(--accent-primary-fg)]' : 'text-[var(--text-primary)]'
+                      }`}>{lesson.title}</span>
+                      <span className="mt-1 flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                        <Clock className="h-3 w-3" /> {lesson.estimatedMinutes} min
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
 
         {/* Related tutorials */}
         {relatedItems.length > 0 && (
