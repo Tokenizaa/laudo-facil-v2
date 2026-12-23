@@ -79,6 +79,8 @@ interface TutorialsViewProps {
   org?: Organization;
   userId?: string;
   initialTutorialId?: string | null;
+  initialCategory?: TutorialCategoryId | null;
+  onSelectCategory?: (category: TutorialCategoryId | null) => void;
   onSelectTutorialRoute?: (tutorialId: string | null) => void;
   onNavigateToSection?: (
     navKey: NonNullable<TutorialItem['targetNavKey']>,
@@ -91,6 +93,8 @@ export function TutorialsView({
   org,
   userId,
   initialTutorialId = null,
+  initialCategory = null,
+  onSelectCategory,
   onSelectTutorialRoute,
   onNavigateToSection,
   onBackToDocs,
@@ -98,7 +102,7 @@ export function TutorialsView({
   const isPublic = mode === 'public' || !org || !userId;
   const [progress, setProgress] = useState<TutorialProgressRecord>(EMPTY_TUTORIAL_PROGRESS);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<TutorialCategoryId | 'todos'>('todos');
+  const [selectedCategory, setSelectedCategory] = useState<TutorialCategoryId | 'todos'>(initialCategory ?? 'todos');
   const [activeTutorialId, setActiveTutorialId] = useState<string | null>(initialTutorialId);
   const [detailTab, setDetailTab] = useState<TutorialDetailTab>('guia_visual');
   const [pdfPreview, setPdfPreview] = useState<GeneratedTutorialPdf | null>(null);
@@ -109,6 +113,10 @@ export function TutorialsView({
   useEffect(() => {
     setActiveTutorialId(initialTutorialId ?? null);
   }, [initialTutorialId]);
+
+  useEffect(() => {
+    setSelectedCategory(initialCategory ?? 'todos');
+  }, [initialCategory]);
 
   useEffect(() => {
     if (isPublic) {
@@ -168,19 +176,6 @@ export function TutorialsView({
     () => filterTutorials(searchQuery, selectedCategory),
     [searchQuery, selectedCategory],
   );
-
-  const categoryCounts = useMemo(() => {
-    const completedSet = new Set(progress.completedIds);
-    const map: Record<string, { total: number; done: number }> = {};
-    for (const cat of TUTORIAL_CATEGORIES) {
-      const items = TUTORIALS_CATALOG.filter((t) => t.category === cat.id);
-      map[cat.id] = {
-        total: items.length,
-        done: items.filter((t) => completedSet.has(t.id)).length,
-      };
-    }
-    return map;
-  }, [progress.completedIds]);
 
   const persistProgress = (nextProgress: TutorialProgressRecord) => {
     setProgress(nextProgress);
@@ -626,35 +621,50 @@ export function TutorialsView({
     );
   }
 
-  // --- Library Home View ---
+  // --- Academy Home / Course Catalog ---
+  const selectedCategoryMeta =
+    selectedCategory === 'todos' ? null : getCategoryMeta(selectedCategory);
+  const selectedCategoryTutorials =
+    selectedCategory === 'todos'
+      ? []
+      : filteredTutorials.filter((item) => item.category === selectedCategory);
+  const selectedCategoryAll =
+    selectedCategory === 'todos'
+      ? []
+      : TUTORIALS_CATALOG.filter((item) => item.category === selectedCategory);
+  const selectedCategoryCompleted = selectedCategoryAll.filter((item) =>
+    progress.completedIds.includes(item.id),
+  ).length;
+  const categoryArtwork = [
+    'from-blue-600 to-indigo-800',
+    'from-violet-600 to-fuchsia-800',
+    'from-emerald-600 to-teal-800',
+    'from-amber-500 to-orange-700',
+    'from-cyan-600 to-blue-800',
+    'from-rose-600 to-red-800',
+    'from-purple-600 to-indigo-800',
+    'from-slate-600 to-slate-900',
+    'from-sky-600 to-cyan-800',
+    'from-stone-600 to-zinc-900',
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          {onBackToDocs && (
-            <button
-              type="button"
-              onClick={onBackToDocs}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-3 cursor-pointer"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Central de Documentação
-            </button>
-          )}
-          <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--accent-primary-fg)] mb-1.5">
+    <div className="space-y-8">
+      <header className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
+        <div className="max-w-3xl">
+          <div className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary-fg)] mb-2">
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
-            Central de Tutoriais e Aprendizagem{isPublic ? ' · Acesso público' : ''}
+            Academia Laudo Fácil
           </div>
-          <h1 className="font-display text-[26px] sm:text-[30px] font-bold text-[var(--text-primary)] tracking-tight">
-            Tutoriais do Laudo Fácil
+          <h1 className="font-display text-[30px] sm:text-[36px] font-bold text-[var(--text-primary)] tracking-tight">
+            {selectedCategoryMeta?.label ?? 'Aprenda no seu ritmo'}
           </h1>
-          <p className="mt-1.5 text-[15px] text-[var(--text-secondary)] max-w-2xl leading-relaxed">
-            Aprenda a operar cada módulo com o curso completo sequencial ou abra guias avulsos com esquema visual ilustrado, PDF para download e roteiro de vídeo.
+          <p className="mt-2 text-[15px] text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+            {selectedCategoryMeta?.description ??
+              'Cursos práticos para dominar os recursos do Laudo Fácil, acompanhar seus trabalhos e evoluir em cada etapa.'}
           </p>
         </div>
-
-        <div className="relative w-full md:w-80">
+        <div className="relative w-full xl:w-80 shrink-0">
           <Search
             className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -663,209 +673,206 @@ export function TutorialsView({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar aula, módulo ou tema..."
-            aria-label="Buscar tutoriais"
+            placeholder={selectedCategoryMeta ? 'Buscar aula neste curso...' : 'Buscar um curso...'}
+            aria-label="Buscar cursos e aulas"
             className="pl-9"
           />
         </div>
-      </div>
+      </header>
 
-      {/* Featured Full Course Card */}
-      <Card className="p-6 border-[var(--accent-primary)]/30 bg-[var(--bg-surface)]">
-        <div className="grid lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-8 space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5 text-[12px]">
-              <span className="font-semibold uppercase tracking-[0.06em] text-[var(--accent-primary-fg)]">
-                Curso completo · {TUTORIALS_CATALOG.length} aulas sequenciais
-              </span>
-              <span className="text-[var(--text-muted)]">·</span>
-              <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                ~{totalMinutes} min no total
-              </span>
-              <span className="text-[var(--text-muted)]">·</span>
-              <span className="text-[var(--text-muted)]">v{FULL_COURSE_META.version}</span>
-            </div>
-
-            <h2 className="font-display text-[22px] sm:text-[24px] font-bold text-[var(--text-primary)] tracking-tight">
-              {FULL_COURSE_META.title}
-            </h2>
-            <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-              {FULL_COURSE_META.description}
-            </p>
-
-            {/* Progress bar */}
-            <div className="pt-1 space-y-1.5 max-w-xl">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-medium text-[var(--text-secondary)]">
-                  Progresso da trilha
-                </span>
-                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  {courseProgress.completedCount} de {courseProgress.totalCount} ({courseProgress.percent}%)
-                </span>
+      {selectedCategory === 'todos' ? (
+        <>
+          <Card className="overflow-hidden p-0 border-[var(--border-subtle)]">
+            <div className="grid lg:grid-cols-12">
+              <div className="lg:col-span-8 p-6 sm:p-8 space-y-4">
+                <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-primary-fg)]">
+                  <span>Trilha completa</span>
+                  <span className="text-[var(--text-muted)]">•</span>
+                  <span>{TUTORIALS_CATALOG.length} aulas</span>
+                  <span className="text-[var(--text-muted)]">•</span>
+                  <span>~{totalMinutes} minutos</span>
+                </div>
+                <h2 className="font-display text-[24px] sm:text-[30px] font-bold text-[var(--text-primary)] tracking-tight">
+                  {FULL_COURSE_META.title}
+                </h2>
+                <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+                  {FULL_COURSE_META.description}
+                </p>
+                <div className="max-w-xl space-y-2">
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="font-medium text-[var(--text-secondary)]">Seu progresso</span>
+                    <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                      {courseProgress.completedCount} de {courseProgress.totalCount} aulas · {courseProgress.percent}%
+                    </span>
+                  </div>
+                  <div
+                    className="h-2.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden"
+                    role="progressbar"
+                    aria-valuenow={courseProgress.percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                      style={{ width: `${courseProgress.percent}%` }}
+                    />
+                  </div>
+                </div>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => openTutorial(resumeTutorialId ?? TUTORIALS_CATALOG[0].id)}
+                >
+                  <PlayCircle className="h-5 w-5" aria-hidden="true" />
+                  {progress.lastTutorialId || courseProgress.completedCount > 0
+                    ? 'Continuar aprendendo'
+                    : 'Começar curso'}
+                </Button>
               </div>
-              <div className="h-2 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] overflow-hidden">
+              <div className="hidden lg:flex lg:col-span-4 bg-gradient-to-br from-blue-700 via-indigo-800 to-slate-950 items-center justify-center p-8">
+                <div className="text-center text-white space-y-3">
+                  <GraduationCap className="h-20 w-20 mx-auto opacity-90" strokeWidth={1.2} />
+                  <p className="text-sm font-semibold tracking-wide">FORMAÇÃO COMPLETA</p>
+                  <p className="text-xs text-white/70">Do primeiro acesso à entrega do laudo</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <section className="space-y-4">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-[var(--text-primary)]">Explore os cursos</h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">Escolha um assunto para ver as aulas e materiais.</p>
+              </div>
+              <span className="text-xs text-[var(--text-muted)]">{TUTORIAL_CATEGORIES.length} cursos</span>
+            </div>
+            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {TUTORIAL_CATEGORIES.filter((category) =>
+                `${category.label} ${category.description}`.toLowerCase().includes(searchQuery.toLowerCase()),
+              ).map((category, index) => {
+                const lessons = TUTORIALS_CATALOG.filter((item) => item.category === category.id);
+                const completed = lessons.filter((item) => progress.completedIds.includes(item.id)).length;
+                const minutes = lessons.reduce((sum, item) => sum + item.estimatedMinutes, 0);
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(category.id);
+                      onSelectCategory?.(category.id);
+                    }}
+                    className="group overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left hover:border-[var(--accent-primary)]/60 hover:shadow-[var(--shadow-elevated)] transition-all cursor-pointer"
+                  >
+                    <div className={`h-28 bg-gradient-to-br ${categoryArtwork[index % categoryArtwork.length]} flex items-center justify-between px-5 text-white`}>
+                      <span className="text-[11px] font-semibold tracking-[0.14em] uppercase opacity-85">CURSO {String(index + 1).padStart(2, '0')}</span>
+                      <BookOpen className="h-10 w-10 opacity-80" strokeWidth={1.3} />
+                    </div>
+                    <div className="p-5 space-y-3">
+                      <div>
+                        <h3 className="font-semibold text-[16px] text-[var(--text-primary)] group-hover:text-[var(--accent-primary-fg)]">{category.label}</h3>
+                        <p className="text-[13px] text-[var(--text-secondary)] mt-1 leading-relaxed min-h-[40px]">{category.description}</p>
+                      </div>
+                      <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+                        <span>{lessons.length} {lessons.length === 1 ? 'aula' : 'aulas'} · {minutes} min</span>
+                        <span>{completed}/{lessons.length} concluídas</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
+                        <div className="h-full bg-[var(--accent-primary)]" style={{ width: `${lessons.length ? (completed / lessons.length) * 100 : 0}%` }} />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelectedCategory('todos');
+                onSelectCategory?.(null);
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Todos os cursos
+            </Button>
+            <span className="text-xs text-[var(--text-muted)]">
+              {selectedCategoryCompleted} de {selectedCategoryAll.length} aulas concluídas
+            </span>
+          </div>
+
+          <Card className="p-5 sm:p-7 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-primary-fg)]">
+              <span>Curso</span>
+              <span className="text-[var(--text-muted)]">•</span>
+              <span>{selectedCategoryAll.length} {selectedCategoryAll.length === 1 ? 'aula' : 'aulas'}</span>
+              <span className="text-[var(--text-muted)]">•</span>
+              <span>{selectedCategoryAll.reduce((sum, item) => sum + item.estimatedMinutes, 0)} min</span>
+            </div>
+            <h2 className="font-display text-[24px] sm:text-[28px] font-bold text-[var(--text-primary)]">
+              {selectedCategoryMeta?.label}
+            </h2>
+            <p className="text-[14px] text-[var(--text-secondary)] max-w-3xl leading-relaxed">
+              {selectedCategoryMeta?.description}
+            </p>
+            <div className="max-w-xl space-y-2">
+              <div className="flex justify-between text-[13px]">
+                <span className="text-[var(--text-secondary)]">Progresso deste curso</span>
+                <strong className="text-[var(--text-primary)]">{selectedCategoryCompleted}/{selectedCategoryAll.length}</strong>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
                 <div
-                  className="h-full bg-[var(--accent-primary)] transition-all duration-300"
-                  style={{ width: `${courseProgress.percent}%` }}
+                  className="h-full bg-[var(--accent-primary)]"
+                  style={{ width: `${selectedCategoryAll.length ? (selectedCategoryCompleted / selectedCategoryAll.length) * 100 : 0}%` }}
                 />
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:items-end">
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full sm:w-auto lg:w-full"
-              onClick={() => openTutorial(resumeTutorialId ?? TUTORIALS_CATALOG[0].id)}
-            >
-              <PlayCircle className="h-5 w-5" aria-hidden="true" />
-              {courseProgress.completedCount > 0 || progress.lastTutorialId
-                ? 'Continuar de onde parou'
-                : 'Começar curso completo'}
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              className="w-full sm:w-auto lg:w-full"
-              onClick={() => openTutorial(TUTORIALS_CATALOG[0].id, 'pdf')}
-            >
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-              Abrir PDF da Aula 01
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Category filters with progress counts */}
-      <div className="flex flex-wrap gap-2" role="navigation" aria-label="Categorias de tutoriais">
-        <button
-          type="button"
-          onClick={() => setSelectedCategory('todos')}
-          className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors cursor-pointer ${
-            selectedCategory === 'todos'
-              ? 'bg-[var(--accent-primary)] text-white'
-              : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'
-          }`}
-        >
-          Todas ({courseProgress.completedCount}/{courseProgress.totalCount})
-        </button>
-
-        {TUTORIAL_CATEGORIES.map((cat) => {
-          const stats = categoryCounts[cat.id] ?? { total: 0, done: 0 };
-          const isSelected = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors cursor-pointer ${
-                isSelected
-                  ? 'bg-[var(--accent-primary)] text-white'
-                  : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'
-              }`}
-            >
-              {cat.label} ({stats.done}/{stats.total})
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tutorials Grid */}
-      {filteredTutorials.length === 0 ? (
-        <Card className="p-8 text-center space-y-2">
-          <p className="text-[16px] font-semibold text-[var(--text-primary)]">
-            Nenhum tutorial encontrado
-          </p>
-          <p className="text-[14px] text-[var(--text-secondary)]">
-            Tente outro termo de busca ou selecione "Todas" nas categorias.
-          </p>
-        </Card>
-      ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredTutorials.map((item) => {
-            const done = progress.completedIds.includes(item.id);
-            const category = getCategoryMeta(item.category);
-            return (
-              <Card
-                key={item.id}
-                className="p-5 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent-primary-fg)]">
-                      Aula {String(item.order).padStart(2, '0')} · {category?.label}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCompleted(item.id)}
-                      aria-label={done ? 'Desmarcar como concluído' : 'Marcar como concluído'}
-                      title={done ? 'Concluído' : 'Marcar como concluído'}
-                      className="text-[var(--text-muted)] hover:text-[var(--accent-primary-fg)] cursor-pointer shrink-0"
-                    >
-                      {done ? (
-                        <CheckCircle2 className="h-5 w-5 text-[var(--status-success-fg)]" aria-hidden="true" />
-                      ) : (
-                        <Circle className="h-5 w-5" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-
-                  <h3 className="font-display text-[17px] font-semibold text-[var(--text-primary)] leading-snug">
-                    {item.title}
-                  </h3>
-                  <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
-                    {item.shortDescription}
-                  </p>
-                </div>
-
-                <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
-                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                      Guia visual
-                    </span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                      PDF
-                    </span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                      {item.videoStatus === 'disponivel' ? 'Vídeo' : 'Roteiro'}
-                    </span>
-                    <span className="ml-auto inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      {item.estimatedMinutes} min
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => openTutorial(item.id, 'guia_visual')}
-                    >
-                      Abrir aula
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      aria-label={`Baixar PDF de ${item.title}`}
-                      title="Baixar PDF"
-                      onClick={() => handleDownloadPdf(item)}
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
+          <section className="space-y-3">
+            <h3 className="text-lg font-semibold text-[var(--text-primary)]">Conteúdo do curso</h3>
+            {selectedCategoryTutorials.length === 0 ? (
+              <Card className="p-7 text-center space-y-2">
+                <p className="font-semibold text-[var(--text-primary)]">Nenhuma aula encontrada</p>
+                <p className="text-sm text-[var(--text-secondary)]">Altere a busca para localizar outra aula deste curso.</p>
               </Card>
-            );
-          })}
-        </div>
+            ) : (
+              <div className="space-y-2">
+                {selectedCategoryTutorials.map((item) => {
+                  const done = progress.completedIds.includes(item.id);
+                  return (
+                    <div key={item.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:px-5 hover:border-[var(--border-strong)] transition-colors">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${done ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]'}`}>
+                          {done ? <CheckCircle2 className="h-5 w-5" /> : <PlayCircle className="h-5 w-5" />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Aula {String(item.order).padStart(2, '0')}</p>
+                          <h4 className="font-semibold text-[15px] text-[var(--text-primary)]">{item.title}</h4>
+                          <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">{item.shortDescription}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between sm:justify-end gap-3 sm:pl-4">
+                        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {item.estimatedMinutes} min
+                        </span>
+                        <Button variant="primary" size="sm" onClick={() => openTutorial(item.id)}>
+                          {done ? 'Revisar aula' : 'Iniciar aula'}
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
       )}
     </div>
   );
