@@ -47,6 +47,7 @@ import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components
 import { SettingsView } from './components/SettingsView';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { TutorialsView } from './components/TutorialsView';
+import { TUTORIAL_CATEGORIES, type TutorialCategoryId } from './data/tutorialsCatalog';
 import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
 import { isEmailVerificationPending } from './lib/authValidation';
 import {
@@ -119,7 +120,7 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   { key: 'clients', label: 'Clientes', icon: Users },
   { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
   { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
-  { key: 'tutorials', label: 'Tutoriais', icon: GraduationCap },
+  { key: 'tutorials', label: 'Academia', icon: GraduationCap },
   { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
@@ -152,6 +153,8 @@ export default function App() {
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(true);
+  const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(true);
+  const [tutorialCategory, setTutorialCategory] = useState<TutorialCategoryId | null>(null);
   const [intelligenceSection, setIntelligenceSection] = useState<IntelligenceSection>('chat');
   const [intelligenceCounts, setIntelligenceCounts] = useState<IntelligenceMetaCounts>({
     activeAgents: 0,
@@ -850,6 +853,71 @@ export default function App() {
                     </div>
                   );
                 }
+                if (item.key === 'tutorials') {
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={tutorialsMenuOpen}
+                        onClick={() => {
+                          setTutorialsMenuOpen((open) => !open);
+                          setSelectedJob(null);
+                          setSelectedProperty(null);
+                          setNav('tutorials');
+                          setTutorialCategory(null);
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left">Academia</span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-150 ${tutorialsMenuOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {tutorialsMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedJob(null);
+                              setSelectedProperty(null);
+                              setTutorialCategory(null);
+                              setNav('tutorials');
+                            }}
+                            className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                              nav === 'tutorials' && !tutorialCategory
+                                ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                            }`}
+                          >
+                            Visão geral
+                          </button>
+                          {TUTORIAL_CATEGORIES.map((course) => (
+                            <button
+                              key={course.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedJob(null);
+                                setSelectedProperty(null);
+                                setTutorialCategory(course.id);
+                                setNav('tutorials');
+                              }}
+                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                nav === 'tutorials' && tutorialCategory === course.id
+                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                  : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                              }`}
+                            >
+                              {course.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (item.key === 'intelligence') {
                   const subItems: Array<{
                     key: IntelligenceSection;
@@ -1031,19 +1099,6 @@ export default function App() {
                 }`}
               >
                 <BrainCircuit className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateTo('tutorials')}
-                aria-label="Abrir Tutoriais"
-                title="Tutoriais"
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
-                  nav === 'tutorials'
-                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
-                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
-                }`}
-              >
-                <GraduationCap className="h-4 w-4" aria-hidden="true" />
               </button>
               <ThemeSwitcher variant="compact" />
               <PWAInstallButton />
@@ -1254,6 +1309,8 @@ export default function App() {
               <TutorialsView
                 org={activeOrg}
                 userId={user.uid}
+                initialCategory={tutorialCategory}
+                onSelectCategory={setTutorialCategory}
                 onNavigateToSection={(target) => navigateTo(target)}
               />
             ) : nav === 'team' ? (
