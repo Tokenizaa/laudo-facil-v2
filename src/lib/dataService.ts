@@ -1280,6 +1280,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     const clientExists = await exists('organizations', orgId, 'clients', DEMO_IDS.client);
     if (!clientExists) {
       await saveClient(orgId, client as Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>);
+      result.created.clients++;
     } else {
       result.existing.clients++;
     }
