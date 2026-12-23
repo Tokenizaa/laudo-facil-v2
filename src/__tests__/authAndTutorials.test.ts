@@ -203,9 +203,11 @@ describe('Delegação 2 — Central de Tutoriais e Aprendizagem (12 cenários)',
     });
   });
 
-  it('1. Sidebar expõe acesso direto ao módulo Tutoriais', () => {
+  it('1. Sidebar expõe a Academia com navegação hierárquica dos cursos', () => {
     const appCode = readProjectFile('src/App.tsx');
-    expect(appCode).toContain("{ key: 'tutorials', label: 'Tutoriais', icon: GraduationCap }");
+    expect(appCode).toContain("{ key: 'tutorials', label: 'Academia', icon: GraduationCap }");
+    expect(appCode).toContain('tutorialsMenuOpen');
+    expect(appCode).toContain('TUTORIAL_CATEGORIES.map((course)');
     expect(appCode).toContain('<TutorialsView');
   });
 
@@ -308,13 +310,15 @@ describe('Delegação 2 — Central de Tutoriais e Aprendizagem (12 cenários)',
     expect(partial.nextTutorialId).toBe('03-configuracao-inicial');
   });
 
-  it('10. Interface de tutoriais possui suporte responsivo e tokens de tema claro/escuro', () => {
+  it('10. Academia possui catálogo de cursos, player com currículo lateral e temas responsivos', () => {
     const viewCode = readProjectFile('src/components/TutorialsView.tsx');
-    expect(viewCode).toContain('md:grid-cols-2');
+    expect(viewCode).toContain('sm:grid-cols-2');
     expect(viewCode).toContain('xl:grid-cols-3');
+    expect(viewCode).toContain('xl:grid-cols-12');
+    expect(viewCode).toContain('Conteúdo do curso');
+    expect(viewCode).toContain('Continuar aprendendo');
     expect(viewCode).toContain('var(--bg-surface)');
     expect(viewCode).toContain('var(--text-primary)');
-    expect(viewCode).toContain('Continuar de onde parou');
   });
 
   it('11. Regras do Firestore isolam tutorialProgress ao próprio usuário autenticado', () => {
