@@ -1100,6 +1100,24 @@ export default function App() {
               >
                 <BrainCircuit className="h-4 w-4" aria-hidden="true" />
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedJob(null);
+                  setSelectedProperty(null);
+                  setTutorialCategory(null);
+                  setNav('tutorials');
+                }}
+                aria-label="Abrir Academia"
+                title="Academia"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'tutorials'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              </button>
               <ThemeSwitcher variant="compact" />
               <PWAInstallButton />
               <button
